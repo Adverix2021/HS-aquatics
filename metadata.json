@@ -1,0 +1,6 @@
+{
+  "name": "HS Aquatics",
+  "description": "A premium aquarium livestock store showcasing fish, shrimps, snails, plants, and equipment with a high-end visual identity.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

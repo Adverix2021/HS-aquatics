@@ -1,0 +1,383 @@
+import React, { useState } from 'react';
+import { motion } from 'motion/react';
+import { Plane, Calendar, ShieldCheck, HelpCircle, Package, Truck, Compass, Heart, Award } from 'lucide-react';
+
+interface SectionsProps {
+  section: string;
+  onAddToCart?: (item: any, qty: number) => void;
+}
+
+export default function Sections({ section, onAddToCart }: SectionsProps) {
+  // --- PLANTS VIEW ---
+  if (section === 'Plants') {
+    const plants = [
+      { id: 'plant-bucephalandra', name: 'Bucephalandra "Kedagang"', price: 450, category: 'Rare', metadata: 'Clump', inStock: true, info: 'Stunning premium metallic blue-purple leaves.' },
+      { id: 'plant-anubias-nana', name: 'Anubias Nana Petite', price: 180, category: 'Anubias', metadata: 'Potted', inStock: true, info: 'Perfect miniature foreground plant.' },
+      { id: 'plant-monte-carlo', name: 'Micranthemum "Monte Carlo"', price: 150, category: 'Carpeting', metadata: 'Tissue Culture', inStock: true, info: 'Bright green carpet, high success rate.' },
+      { id: 'plant-java-fern', name: 'Java Fern "Windelov"', price: 200, category: 'Ferns', metadata: 'Rhizome', inStock: true, info: 'Unique lace-like split leaf tips.' },
+      { id: 'plant-ludwigia-pantanal', name: 'Ludwigia Pantanal', price: 350, category: 'Rare Stem', metadata: '3 Stems', inStock: true, info: 'Intense crimson red with feather-like leaves.' },
+      { id: 'plant-[#0055FF]-flame', name: 'Fissidens Fontanus (Phoenix Moss)', price: 250, category: 'Moss', metadata: 'Mesh Pad', inStock: true, info: 'Elegantly arching deep green moss branches.' }
+    ];
+
+    return (
+      <div className="w-full">
+        <div className="mb-10 text-center sm:text-left">
+          <div className="flex items-center justify-center sm:justify-start gap-3 mb-2">
+            <span className="h-[2px] w-8 bg-gradient-to-r from-[#0055FF] to-transparent"></span>
+            <span className="text-xs font-display tracking-[0.3em] text-[#0055FF] uppercase font-bold">Lush Aqua Flora</span>
+          </div>
+          <h2 className="font-serif text-3xl sm:text-4xl text-white font-semibold">Premium Aquatic Plants</h2>
+          <p className="mt-2 text-sm text-white/40 max-w-xl">
+            In-vitro tissue culture and potted specimens free from algae, snails, and pesticides.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {plants.map((plant) => (
+            <div key={plant.id} className="bg-[#080C16] rounded-2xl p-6 border border-[#001C44] hover:border-[#0055FF]/30 transition-all duration-300 flex flex-col justify-between">
+              <div>
+                <span className="text-[10px] font-display uppercase tracking-widest bg-[#0055FF]/10 text-[#0055FF] px-2.5 py-1 rounded-md border border-[#0055FF]/20">
+                  {plant.category}
+                </span>
+                <h3 className="font-serif text-lg text-white font-medium mt-4">{plant.name}</h3>
+                <p className="text-xs text-white/40 mt-1">Form: {plant.metadata}</p>
+                <p className="text-sm text-white/60 mt-3 italic">"{plant.info}"</p>
+              </div>
+              <div className="mt-6 pt-4 border-t border-white/5 flex items-center justify-between">
+                <span className="text-xl font-serif text-white">₹{plant.price}</span>
+                <button
+                  onClick={() => onAddToCart && onAddToCart({ ...plant, inStock: true }, 1)}
+                  className="px-4 py-2 bg-gradient-to-r from-[#0055FF]/90 to-[#0055FF] text-white text-xs font-display tracking-widest font-semibold uppercase rounded-xl hover:shadow-[0_0_15px_rgba(0,85,255,0.25)] transition-all duration-300"
+                >
+                  Add to Cart
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // --- EQUIPMENT VIEW ---
+  if (section === 'Equipment') {
+    const gear = [
+      { id: 'eq-tank', name: 'HS Premium Ultra-Clear Rimless Tank (ADA Style)', price: 4200, category: 'Enclosures', metadata: '45x30x30cm (40L)', info: 'High-transparency low-iron glass with polished mitered edges.' },
+      { id: 'eq-light', name: 'HS Spectra RGB+W Smart LED Controller', price: 6800, category: 'Lighting', metadata: '60cm / APP Control', info: 'Full spectrum lighting with programmed sunrise/sunset cycles.' },
+      { id: 'eq-filter', name: 'HS Crystal Canister Filter Pro', price: 3900, category: 'Filtration', metadata: '800 L/H', info: 'Ultra-quiet multi-stage external filtration for crystal waters.' },
+      { id: 'eq-co2', name: 'Professional Dual-Gauge CO2 Regulator', price: 5200, category: 'Co2', metadata: 'Solenoid 12v', info: 'Precision bubble adjustment with integrated quiet electronic valve.' }
+    ];
+
+    return (
+      <div className="w-full">
+        <div className="mb-10 text-center sm:text-left">
+          <div className="flex items-center justify-center sm:justify-start gap-3 mb-2">
+            <span className="h-[2px] w-8 bg-gradient-to-r from-[#0055FF] to-transparent"></span>
+            <span className="text-xs font-display tracking-[0.3em] text-[#0055FF] uppercase font-bold">Premium Scaping Tech</span>
+          </div>
+          <h2 className="font-serif text-3xl sm:text-4xl text-white font-semibold">Pro Aquarium Equipment</h2>
+          <p className="mt-2 text-sm text-white/40 max-w-xl">
+            Selected professional machinery to create, maintain, and sustain your high-end biotope or aquascape.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {gear.map((item) => (
+            <div key={item.id} className="bg-[#080C16] rounded-2xl p-6 border border-[#001C44] hover:border-[#0055FF]/30 transition-all duration-300 flex flex-col justify-between">
+              <div>
+                <span className="text-[10px] font-display uppercase tracking-widest bg-[#000000]/40 border border-[#001C44] text-white/60 px-2.5 py-1 rounded-md">
+                  {item.category}
+                </span>
+                <h3 className="font-serif text-lg text-white font-semibold mt-4">{item.name}</h3>
+                <p className="text-xs text-white/40 mt-1">Specs: {item.metadata}</p>
+                <p className="text-sm text-white/60 mt-3">{item.info}</p>
+              </div>
+              <div className="mt-6 pt-4 border-t border-white/5 flex items-center justify-between">
+                <span className="text-xl font-serif text-white">₹{item.price}</span>
+                <button
+                  onClick={() => onAddToCart && onAddToCart({ ...item, inStock: true }, 1)}
+                  className="px-4 py-2.5 bg-[#000000] border border-[#001C44] hover:border-[#0055FF]/50 hover:bg-white/5 text-white text-xs font-display tracking-widest font-semibold uppercase rounded-xl transition-all duration-300"
+                >
+                  Order System
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // --- MERCHANDISE VIEW ---
+  if (section === 'Merchandise') {
+    const merch = [
+      { id: 'merch-tools', name: 'HS Scaper Tool Set (Black Carbon)', price: 1499, info: 'Aesthetic matte black carbon steel curved tweezers, sand flattener, and spring scissors in a leather roll pouch.' },
+      { id: 'merch-[#0055FF]', name: 'HS Origin Premium Heavyweight Tee', price: 899, info: 'Ultra-soft 240GSM cotton screen-printed with the iconic geometric angelfish emblem.' }
+    ];
+
+    return (
+      <div className="w-full">
+        <div className="mb-10 text-center sm:text-left">
+          <div className="flex items-center justify-center sm:justify-start gap-3 mb-2">
+            <span className="h-[2px] w-8 bg-gradient-to-r from-[#0055FF] to-transparent"></span>
+            <span className="text-xs font-display tracking-[0.3em] text-[#0055FF] uppercase font-bold">Brand Artifacts</span>
+          </div>
+          <h2 className="font-serif text-3xl sm:text-4xl text-white font-semibold">Exquisite Merchandise</h2>
+          <p className="mt-2 text-sm text-white/40 max-w-xl">
+            Sleek tools and heavy-knit apparel customized for the refined aquarium scaping culture.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          {merch.map((item) => (
+            <div key={item.id} className="bg-[#080C16] rounded-2xl p-6 border border-[#001C44] hover:border-[#0055FF]/30 transition-all duration-300 flex flex-col justify-between">
+              <div>
+                <h3 className="font-serif text-lg text-white font-semibold">{item.name}</h3>
+                <p className="text-sm text-white/50 mt-3">{item.info}</p>
+              </div>
+              <div className="mt-6 pt-4 border-t border-white/5 flex items-center justify-between">
+                <span className="text-xl font-serif text-white">₹{item.price}</span>
+                <button
+                  onClick={() => onAddToCart && onAddToCart({ ...item, inStock: true }, 1)}
+                  className="px-4 py-2 bg-gradient-to-r from-[#0055FF]/90 to-[#0055FF] text-white text-xs font-display tracking-widest font-semibold uppercase rounded-xl transition-all duration-300"
+                >
+                  Add to Cart
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // --- SHIPPING VIEW ---
+  if (section === 'Shipping') {
+    const [selectedState, setSelectedState] = useState('Delhi');
+
+    const stateShippingInfo: Record<string, { days: string; cost: number; method: string }> = {
+      'Delhi': { days: 'Same-day or 1 Day', cost: 150, method: 'Direct Air-Conditioned Courier' },
+      'Mumbai': { days: '1 - 2 Days', cost: 350, method: 'Next-Flight Cargo Express' },
+      'Bengaluru': { days: '1 - 2 Days', cost: 380, method: 'Next-Flight Cargo Express' },
+      'Chennai': { days: '1 - 2 Days', cost: 380, method: 'Next-Flight Cargo Express' },
+      'Kolkata': { days: '1 - 2 Days', cost: 350, method: 'Next-Flight Cargo Express' },
+      'Other': { days: '2 Days Max', cost: 450, method: 'Premium Insulated Air Freight' }
+    };
+
+    return (
+      <div className="w-full max-w-4xl mx-auto">
+        <div className="mb-10 text-center">
+          <div className="flex items-center justify-center gap-3 mb-2">
+            <span className="h-[2px] w-8 bg-gradient-to-r from-[#0055FF] to-transparent"></span>
+            <span className="text-xs font-display tracking-[0.3em] text-[#0055FF] uppercase font-bold">Climate Controlled Logistics</span>
+            <span className="h-[2px] w-8 bg-gradient-to-l from-[#0055FF] to-transparent"></span>
+          </div>
+          <h2 className="font-serif text-3xl sm:text-4xl text-white font-semibold">Shipping Standards</h2>
+          <p className="mt-2 text-sm text-white/40">
+            How we safely deliver delicate living aquatic ecosystems right to your doorstep.
+          </p>
+        </div>
+
+        {/* Packing details bento-grid */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+          <div className="bg-[#080C16] rounded-2xl p-6 border border-[#001C44]">
+            <div className="w-12 h-12 rounded-xl bg-[#0055FF]/10 flex items-center justify-center mb-4 border border-[#001C44]">
+              <Package className="w-6 h-6 text-[#0055FF]" />
+            </div>
+            <h3 className="font-serif text-lg text-white font-medium">Insulated Styrofoam</h3>
+            <p className="text-xs text-white/40 mt-1">Double wall protection</p>
+            <p className="text-sm text-white/60 mt-3">
+              All livestock orders are enclosed inside durable 30mm thick medical-grade Styrofoam coolers. This regulates the ambient temperature against external fluctuations.
+            </p>
+          </div>
+
+          <div className="bg-[#080C16] rounded-2xl p-6 border border-[#001C44]">
+            <div className="w-12 h-12 rounded-xl bg-[#D00000]/10 flex items-center justify-center mb-4 border border-[#D00000]/20">
+              <Truck className="w-6 h-6 text-[#D00000]" />
+            </div>
+            <h3 className="font-serif text-lg text-white font-medium">Pure Oxygen & Water</h3>
+            <p className="text-xs text-white/40 mt-1">Acclimation defense</p>
+            <p className="text-sm text-white/60 mt-3">
+              Fish are packed in high-density leak-proof bags filled with pure oxygen gas. We inject therapeutic electrolytes and stress-guard buffers into the pure water.
+            </p>
+          </div>
+
+          <div className="bg-[#080C16] rounded-2xl p-6 border border-[#001C44]">
+            <div className="w-12 h-12 rounded-xl bg-[#0055FF]/10 flex items-center justify-center mb-4 border border-[#001C44]">
+              <Plane className="w-6 h-6 text-[#0055FF]" />
+            </div>
+            <h3 className="font-serif text-lg text-white font-medium">Climate Heat/Ice Packs</h3>
+            <p className="text-xs text-white/40 mt-1">Seasonal adjustments</p>
+            <p className="text-sm text-white/60 mt-3">
+              Depending on the seasonal weather of your location, we automatically include either continuous-release heat packs (winter) or cooling gel packs (summer) at zero charge.
+            </p>
+          </div>
+        </div>
+
+        {/* Interactive Zone Calculator */}
+        <div className="bg-[#080C16] p-6 sm:p-8 rounded-2xl border border-[#001C44] shadow-md">
+          <h3 className="font-serif text-xl text-white font-semibold mb-6 flex items-center gap-2">
+            <Compass className="w-5 h-5 text-[#0055FF]" /> Shipping Cost & Time Estimator
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+            <div>
+              <label className="block text-xs font-display tracking-wider text-white/40 uppercase mb-3">Select Delivery Hub</label>
+              <div className="space-y-2">
+                {['Delhi', 'Mumbai', 'Bengaluru', 'Chennai', 'Kolkata', 'Other'].map((st) => (
+                  <button
+                    key={st}
+                    onClick={() => setSelectedState(st)}
+                    className={`w-full text-left px-4 py-3 rounded-xl text-xs font-display uppercase tracking-widest font-semibold border transition-all ${
+                      selectedState === st
+                        ? 'bg-[#0055FF]/10 border-[#0055FF] text-white shadow-[0_0_15px_rgba(0,85,255,0.15)]'
+                        : 'bg-[#000000] border-[#001C44] text-white/50 hover:text-white hover:border-white/10'
+                    }`}
+                  >
+                    {st === 'Other' ? 'All Other States in India' : st}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-[#000000] border border-[#001C44] rounded-2xl p-6">
+              <h4 className="text-xs font-display tracking-widest text-[#0055FF] uppercase font-bold mb-4">Logistics Routing</h4>
+              <div className="space-y-4">
+                <div>
+                  <span className="text-[10px] font-display text-white/30 uppercase tracking-widest block">Transit Time</span>
+                  <span className="text-lg font-serif text-white">{stateShippingInfo[selectedState].days}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-display text-white/30 uppercase tracking-widest block">Transit Cost</span>
+                  <span className="text-xl font-mono font-bold text-white">₹{stateShippingInfo[selectedState].cost}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-display text-white/30 uppercase tracking-widest block">Packaging Protocol</span>
+                  <span className="text-sm text-white/70">{stateShippingInfo[selectedState].method}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- POLICY VIEW ---
+  if (section === 'Policy') {
+    return (
+      <div className="w-full max-w-4xl mx-auto">
+        <div className="mb-10 text-center">
+          <div className="flex items-center justify-center gap-3 mb-2">
+            <span className="h-[2px] w-8 bg-gradient-to-r from-[#D00000] to-transparent"></span>
+            <span className="text-xs font-display tracking-[0.3em] text-[#D00000] uppercase font-bold">Safe Arrival Policy</span>
+            <span className="h-[2px] w-8 bg-gradient-to-l from-[#D00000] to-transparent"></span>
+          </div>
+          <h2 className="font-serif text-3xl sm:text-4xl text-white font-semibold">100% Live Arrival Guarantee</h2>
+          <p className="mt-2 text-sm text-white/40">
+            Learn about our ironclad Dead-On-Arrival (DOA) credit and claim policy.
+          </p>
+        </div>
+
+        <div className="space-y-6">
+          <div className="bg-[#16171A] p-6 sm:p-8 rounded-2xl border border-white/5">
+            <h3 className="font-serif text-lg text-white font-medium flex items-center gap-2.5">
+              <ShieldCheck className="w-5 h-5 text-emerald-400" /> How to Claim a DOA Credit
+            </h3>
+            <p className="text-sm text-white/60 mt-4 leading-relaxed">
+              In the extremely rare event that any of your specimens arrive dead, we provide a full refund/credit for the deceased livestock. To file a successful DOA claim, please execute the following:
+            </p>
+            <ol className="mt-4 space-y-3.5 text-sm text-white/70 pl-5 list-decimal">
+              <li>
+                <strong className="text-white font-display uppercase text-xs tracking-wider">Do Not Open the Bag:</strong> Take a clear photo and a 5-second video of the specimen inside the unopened, original sealed plastic packing bag within 2 hours of delivery receipt.
+              </li>
+              <li>
+                <strong className="text-white font-display uppercase text-xs tracking-wider">Contact our team:</strong> Email or WhatsApp us your order details and the media evidence.
+              </li>
+              <li>
+                <strong className="text-white font-display uppercase text-xs tracking-wider">Direct Credit Issued:</strong> We will issue an immediate direct store credit or coupon equivalent to the cost of the deceased item, or ship out a replacement immediately.
+              </li>
+            </ol>
+          </div>
+
+          <div className="bg-[#080C16] p-6 sm:p-8 rounded-2xl border border-[#001C44]">
+            <h3 className="font-serif text-lg text-white font-medium flex items-center gap-2.5">
+              <HelpCircle className="w-5 h-5 text-[#0055FF]" /> Frequently Asked Policies
+            </h3>
+            <div className="mt-6 space-y-6">
+              <div>
+                <h4 className="text-sm font-display text-white uppercase tracking-wider">Can I modify or cancel my live order?</h4>
+                <p className="text-sm text-white/50 mt-1">
+                  Once livestock packaging has begun (typically 12 hours prior to scheduled flight dispatch), we are unable to accept cancellations. This maintains the health of acclimated specimens.
+                </p>
+              </div>
+              <div>
+                <h4 className="text-sm font-display text-white uppercase tracking-wider">Do you ship during severe weather?</h4>
+                <p className="text-sm text-white/50 mt-1">
+                  If major heatwaves or extreme storms hit the shipping corridors, we will proactively contact you to postpone dispatch. The safety of the livestock is always our first priority.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- ABOUT US VIEW ---
+  if (section === 'About Us') {
+    return (
+      <div className="w-full max-w-4xl mx-auto">
+        <div className="mb-12 text-center">
+          <div className="flex items-center justify-center gap-3 mb-2">
+            <span className="h-[2px] w-8 bg-gradient-to-r from-[#0055FF] to-transparent"></span>
+            <span className="text-xs font-display tracking-[0.3em] text-[#0055FF] uppercase font-bold">Behind HS Aquatics</span>
+            <span className="h-[2px] w-8 bg-gradient-to-l from-[#0055FF] to-transparent"></span>
+          </div>
+          <h2 className="font-serif text-3xl sm:text-4xl text-white font-semibold">Our Obsession with Perfection</h2>
+          <p className="mt-2 text-sm text-white/40">
+            How we grew from a private collection to India's premier high-end aquarium catalog.
+          </p>
+        </div>
+
+        {/* Narrative */}
+        <div className="bg-[#080C16] rounded-2xl p-6 sm:p-8 border border-[#001C44] mb-10">
+          <p className="text-white/80 text-sm leading-relaxed">
+            HS Aquatics was established with a singular mission: to provide aquascapers and tropical fish enthusiasts with healthy, ethically sourced, and exceptionally bred aquatic specimens. We do not operate a standard mass-market warehouse. Every single tank in our facility is handled as a separate biological system, fully automated and monitored.
+          </p>
+          <p className="text-white/80 text-sm leading-relaxed mt-4">
+            Our quarantine protocols are considered the gold standard in the industry. Upon arrival at our facility, all imports undergo a strict 14-day quarantine regimen consisting of prophylactic anti-parasitic treatment, internal gut cleansing, and general observation in low-stress environments.
+          </p>
+        </div>
+
+        {/* Values bento */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div className="bg-[#080C16] p-6 rounded-2xl border border-[#001C44] text-center">
+            <div className="w-12 h-12 rounded-full bg-[#0055FF]/10 flex items-center justify-center mx-auto mb-4 border border-[#001C44]">
+              <Award className="w-6 h-6 text-[#0055FF]" />
+            </div>
+            <h3 className="font-serif text-white font-medium text-lg">Strict Quarantine</h3>
+            <p className="text-xs text-white/40 mt-1">14-Day medical observation</p>
+          </div>
+
+          <div className="bg-[#080C16] p-6 rounded-2xl border border-[#001C44] text-center">
+            <div className="w-12 h-12 rounded-full bg-[#0055FF]/10 flex items-center justify-center mx-auto mb-4 border border-[#001C44]">
+              <Heart className="w-6 h-6 text-[#0055FF]" />
+            </div>
+            <h3 className="font-serif text-white font-medium text-lg">Ethical Sourcing</h3>
+            <p className="text-xs text-white/40 mt-1">Sustainably collected wild species</p>
+          </div>
+
+          <div className="bg-[#080C16] p-6 rounded-2xl border border-[#001C44] text-center">
+            <div className="w-12 h-12 rounded-full bg-[#0055FF]/10 flex items-center justify-center mx-auto mb-4 border border-[#001C44]">
+              <Compass className="w-6 h-6 text-[#0055FF]" />
+            </div>
+            <h3 className="font-serif text-white font-medium text-lg">Scape Community</h3>
+            <p className="text-xs text-white/40 mt-1">Partnering with India's best scapers</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+}
