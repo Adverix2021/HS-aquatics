@@ -17,9 +17,9 @@ export const AnimatedButton = React.forwardRef<any, AnimatedButtonProps>(({
   const baseStyle = "relative overflow-hidden font-display tracking-widest text-xs uppercase font-semibold py-2.5 px-4 rounded-xl transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer select-none text-white disabled:opacity-30 disabled:cursor-not-allowed";
   
   const variantStyles = {
-    primary: "bg-gradient-to-r from-[#0055FF]/90 to-[#0055FF] hover:from-[#0055FF] hover:to-[#0055FF]/90 shadow-[0_0_15px_rgba(0,85,255,0.2)] hover:shadow-[0_0_25px_rgba(0,85,255,0.4)] border border-[#0055FF]/20",
-    secondary: "bg-[#080C16]/50 hover:bg-[#080C16]/70 border border-[#001C44] hover:border-[#0055FF]/50 shadow-inner",
-    danger: "bg-[#D00000]/20 hover:bg-[#D00000]/30 border border-[#D00000]/30 hover:border-[#D00000]/60 text-white"
+    primary: "bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 shadow-[0_4px_12px_rgba(0,85,255,0.15)] hover:shadow-[0_6px_20px_rgba(0,85,255,0.25)] border border-blue-600/10 text-white",
+    secondary: "bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-blue-400 text-blue-600 shadow-sm",
+    danger: "bg-red-50 hover:bg-red-100 border border-red-200 hover:border-red-300 text-red-700 font-semibold"
   };
 
   const combinedClassName = `${baseStyle} ${variantStyles[variant]} ${className}`;
@@ -30,7 +30,6 @@ export const AnimatedButton = React.forwardRef<any, AnimatedButtonProps>(({
     transition: { type: "spring", stiffness: 400, damping: 15 }
   };
 
-  // Add micro ripple glow overlay as visual ripple effect
   const rippleOverlay = (
     <span className="absolute inset-0 bg-white/10 opacity-0 active:opacity-100 transition-opacity duration-75 pointer-events-none" />
   );

@@ -1,0 +1,170 @@
+import Product from '../models/Product.js';
+import asyncHandler from 'express-async-handler';
+
+/**
+ * @desc    Get all products with filtering, search, and pagination
+ * @route   GET /api/products
+ * @access  Public
+ */
+export const getProducts = asyncHandler(async (req, res) => {
+  const { category, inStock, search, page = 1, limit = 20 } = req.query;
+
+  const query = {};
+
+  // Filter by category
+  if (category) {
+    query.category = category;
+  }
+
+  // Filter by stock status
+  if (inStock) {
+    query.inStock = inStock === 'true';
+  }
+
+  // Search by title (regex case-insensitive)
+  if (search) {
+    query.title = { $regex: search, $options: 'i' };
+  }
+
+  const pageNum = parseInt(page, 10) || 1;
+  const limitNum = parseInt(limit, 10) || 20;
+  const skip = (pageNum - 1) * limitNum;
+
+  const totalCount = await Product.countDocuments(query);
+  const products = await Product.find(query)
+    .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(limitNum);
+
+  const totalPages = Math.ceil(totalCount / limitNum);
+
+  res.json({
+    success: true,
+    products,
+    page: pageNum,
+    totalPages,
+    totalCount
+  });
+});
+
+/**
+ * @desc    Get single product by ID
+ * @route   GET /api/products/:id
+ * @access  Public
+ */
+export const getProductById = asyncHandler(async (req, res) => {
+  const product = await Product.findById(req.params.id);
+
+  if (product) {
+    res.json({
+      success: true,
+      product
+    });
+  } else {
+    res.status(404);
+    throw new Error('Product not found');
+  }
+});
+
+/**
+ * @desc    Create a product
+ * @route   POST /api/products
+ * @access  Private/Admin
+ */
+export const createProduct = asyncHandler(async (req, res) => {
+  const {
+    title,
+    description,
+    price,
+    category,
+    scientificName,
+    stockQuantity,
+    imageUrl,
+    liveArrivalGuarantee
+  } = req.body;
+
+  // Validation
+  if (!title || !description || price === undefined || !category || stockQuantity === undefined || !imageUrl) {
+    res.status(400);
+    throw new Error('Please fill in all required fields (title, description, price, category, stockQuantity, imageUrl)');
+  }
+
+  const product = new Product({
+    title,
+    description,
+    price,
+    category,
+    scientificName,
+    stockQuantity,
+    imageUrl,
+    liveArrivalGuarantee: liveArrivalGuarantee !== undefined ? liveArrivalGuarantee : true
+  });
+
+  const createdProduct = await product.save();
+
+  res.status(201).json({
+    success: true,
+    product: createdProduct
+  });
+});
+
+/**
+ * @desc    Update a product
+ * @route   PUT /api/products/:id
+ * @access  Private/Admin
+ */
+export const updateProduct = asyncHandler(async (req, res) => {
+  const {
+    title,
+    description,
+    price,
+    category,
+    scientificName,
+    stockQuantity,
+    imageUrl,
+    liveArrivalGuarantee
+  } = req.body;
+
+  const product = await Product.findById(req.params.id);
+
+  if (product) {
+    product.title = title || product.title;
+    product.description = description || product.description;
+    product.price = price !== undefined ? price : product.price;
+    product.category = category || product.category;
+    product.scientificName = scientificName !== undefined ? scientificName : product.scientificName;
+    product.stockQuantity = stockQuantity !== undefined ? stockQuantity : product.stockQuantity;
+    product.imageUrl = imageUrl || product.imageUrl;
+    product.liveArrivalGuarantee = liveArrivalGuarantee !== undefined ? liveArrivalGuarantee : product.liveArrivalGuarantee;
+
+    const updatedProduct = await product.save();
+
+    res.json({
+      success: true,
+      product: updatedProduct
+    });
+  } else {
+    res.status(404);
+    throw new Error('Product not found');
+  }
+});
+
+/**
+ * @desc    Delete a product
+ * @route   DELETE /api/products/:id
+ * @access  Private/Admin
+ */
+export const deleteProduct = asyncHandler(async (req, res) => {
+  const product = await Product.findById(req.params.id);
+
+  if (product) {
+    await Product.deleteOne({ _id: req.params.id });
+    res.json({
+      success: true,
+      message: 'Product removed'
+    });
+  } else {
+    res.status(404);
+    throw new Error('Product not found');
+  }
+});

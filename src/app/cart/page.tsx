@@ -22,6 +22,7 @@ import { useCart } from '../../context/CartContext';
 import { calculateBulkPrice, CatalogItem } from '../../lib/catalog';
 import { processPayment } from '../../lib/payment';
 import FishIllustration from '../../components/FishIllustrations';
+import AnimatedButton from '../../components/AnimatedButton';
 
 export default function CartPage() {
   const { cartItems, updateQuantity, removeFromCart, clearCart } = useCart();
@@ -146,17 +147,17 @@ export default function CartPage() {
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#000000] text-white py-4">
+    <div className="w-full min-h-screen bg-transparent text-slate-800 py-4 animate-fade-in">
       
       {/* Header Banner */}
-      <div className="border-b border-white/5 pb-6 mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="border-b border-slate-200 pb-6 mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-[#0055FF] font-bold mb-2">
-            <ShieldCheck className="w-4 h-4 text-[#0055FF]" />
+          <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-blue-600 font-bold mb-2">
+            <ShieldCheck className="w-4 h-4 text-blue-600" />
             <span>Encrypted Shopping Cart & Cargo Check-in</span>
           </div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight">Your Booking Bag</h1>
-          <p className="text-xs text-white/40 mt-1">
+          <h1 className="font-serif text-3xl sm:text-4xl text-[#0F172A] font-medium leading-tight tracking-tight">Your Booking Bag</h1>
+          <p className="text-xs text-slate-500 mt-1">
             Review your premium livestock selections and fill in secure shipping details for insulated air freight transit.
           </p>
         </div>
@@ -164,7 +165,7 @@ export default function CartPage() {
         {isCheckingOut && (
           <button
             onClick={() => { setIsCheckingOut(false); setReceipt(null); }}
-            className="flex items-center gap-1.5 text-xs text-[#0055FF] hover:text-white transition-colors py-2"
+            className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 transition-colors py-2 cursor-pointer font-medium"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>Return to Selections List</span>
@@ -177,42 +178,42 @@ export default function CartPage() {
         <motion.div 
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
-          className="max-w-2xl mx-auto bg-[#080C16] border border-emerald-500/20 rounded-2xl p-8 text-center space-y-6 shadow-[0_0_50px_rgba(16,185,129,0.1)]"
+          className="max-w-2xl mx-auto bg-white border border-emerald-500/20 rounded-2xl p-8 text-center space-y-6 shadow-sm"
         >
           <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto">
-            <CheckCircle className="w-8 h-8 text-emerald-400" />
+            <CheckCircle className="w-8 h-8 text-emerald-600" />
           </div>
           <div className="space-y-2">
-            <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
+            <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-emerald-600 bg-emerald-500/10 px-3 py-1 rounded-full font-bold">
               Secure Booking Confirmed
             </span>
-            <h2 className="font-serif text-2xl text-white font-semibold">Payment Completed Successfully!</h2>
-            <p className="text-xs text-white/50 max-w-md mx-auto">
+            <h2 className="font-serif text-2xl text-slate-900 font-semibold">Payment Completed Successfully!</h2>
+            <p className="text-xs text-slate-600 max-w-md mx-auto">
               Your transaction has been finalized over the secure protocol. Standard Styrofoam oxygen-fill packaging operations have been queued.
             </p>
           </div>
 
-          <div className="bg-[#000000] border border-white/5 rounded-xl p-5 text-left space-y-3.5 max-w-md mx-auto font-mono text-xs">
-            <div className="flex justify-between border-b border-white/5 pb-2">
-              <span className="text-white/40">Secure ID</span>
-              <span className="text-white font-semibold">{receipt.transactionId}</span>
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-left space-y-3.5 max-w-md mx-auto font-mono text-xs shadow-inner">
+            <div className="flex justify-between border-b border-slate-200 pb-2">
+              <span className="text-slate-500">Secure ID</span>
+              <span className="text-slate-800 font-semibold">{receipt.transactionId}</span>
             </div>
-            <div className="flex justify-between border-b border-white/5 pb-2">
-              <span className="text-white/40">Gateway Protocol</span>
-              <span className="text-emerald-400">AES-256 TLS/GCM</span>
+            <div className="flex justify-between border-b border-slate-200 pb-2">
+              <span className="text-slate-500">Gateway Protocol</span>
+              <span className="text-emerald-600 font-semibold">AES-256 TLS/GCM</span>
             </div>
-            <div className="flex justify-between border-b border-white/5 pb-2">
-              <span className="text-white/40">Quarantine Stage</span>
-              <span className="text-[#0055FF]">Pre-Transport Acclimation</span>
+            <div className="flex justify-between border-b border-slate-200 pb-2">
+              <span className="text-slate-500">Quarantine Stage</span>
+              <span className="text-blue-600 font-semibold">Pre-Transport Acclimation</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-white/40">Registered Email</span>
-              <span className="text-white">{email}</span>
+              <span className="text-slate-500">Registered Email</span>
+              <span className="text-slate-800">{email}</span>
             </div>
           </div>
 
-          <div className="text-xs text-white/40 max-w-sm mx-auto leading-relaxed">
-            Our Delhi Facility Quarantine manager will contact you on your registered telephone <strong className="text-white">{phone}</strong> within 12 hours to align flight airway bill numbers.
+          <div className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+            Our Delhi Facility Quarantine manager will contact you on your registered telephone <strong className="text-slate-800">{phone}</strong> within 12 hours to align flight airway bill numbers.
           </div>
 
           <div className="pt-4">
@@ -225,7 +226,7 @@ export default function CartPage() {
                 setAddress('');
                 setCardNumber('');
               }}
-              className="px-6 py-3 bg-[#000000] hover:bg-[#080C16] border border-[#001C44] hover:border-[#0055FF]/40 text-white text-xs font-display tracking-widest uppercase rounded-xl transition-all font-semibold"
+              className="px-6 py-3 bg-white hover:bg-slate-50 border border-slate-200 hover:border-blue-400 text-slate-700 text-xs font-display tracking-widest uppercase rounded-xl transition-all font-semibold cursor-pointer shadow-sm"
             >
               Back to Catalog Curations
             </button>
@@ -239,36 +240,34 @@ export default function CartPage() {
           <div className={`col-span-1 lg:col-span-7 space-y-6 ${isCheckingOut ? 'hidden lg:block' : ''}`}>
             
             {cartItems.length === 0 ? (
-              <div className="text-center py-20 bg-[#080C16] border border-[#001C44] rounded-2xl flex flex-col items-center justify-center p-6">
-                <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-4">
-                  <Lock className="w-7 h-7 text-white/20" />
+              <div className="text-center py-20 bg-white border border-slate-200 rounded-2xl flex flex-col items-center justify-center p-6 shadow-sm">
+                <div className="w-16 h-16 rounded-full bg-slate-50 border border-slate-200 flex items-center justify-center mb-4">
+                  <Lock className="w-7 h-7 text-slate-300" />
                 </div>
-                <h3 className="font-serif text-lg text-white">Your cart is empty</h3>
-                <p className="text-xs text-white/40 mt-1 max-w-xs leading-normal">
+                <h3 className="font-serif text-lg text-slate-800">Your cart is empty</h3>
+                <p className="text-xs text-slate-500 mt-1 max-w-xs leading-normal">
                   You haven't queued any acclimated aquatic life. Browse our catalog and secure specimens first.
                 </p>
                 <a
                   href="/fish"
                   onClick={(e) => {
-                    // If they are in App.tsx navigation we can just let state refresh or handle click
                     e.preventDefault();
                     window.location.hash = 'catalog';
-                    // Trigger custom event or refresh
                     window.dispatchEvent(new Event('hashchange'));
                   }}
-                  className="mt-6 px-5 py-2.5 bg-gradient-to-r from-[#0055FF]/90 to-[#0055FF] text-white text-xs font-display tracking-widest uppercase rounded-xl transition-all"
+                  className="mt-6 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-display tracking-widest uppercase rounded-xl transition-all shadow-sm font-semibold inline-block"
                 >
                   Explore Livestock Curations
                 </a>
               </div>
             ) : (
-              <div className="bg-[#080C16] border border-[#001C44] rounded-2xl p-6 space-y-4">
-                <h2 className="font-serif text-base font-semibold text-white flex items-center gap-2">
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-sm">
+                <h2 className="font-serif text-base font-semibold text-slate-800 flex items-center gap-2">
                   <span>Queued Specimens</span>
-                  <span className="font-mono text-xs text-white/30">({cartItems.length} categories)</span>
+                  <span className="font-mono text-xs text-slate-400">({cartItems.length} categories)</span>
                 </h2>
 
-                <div className="space-y-4 divide-y divide-white/5">
+                <div className="space-y-4 divide-y divide-slate-100">
                   {cartItems.map(({ item, quantity }) => {
                     const lineRawTotal = item.price * quantity;
                     const lineActualTotal = calculateBulkPrice(item, quantity);
@@ -281,17 +280,17 @@ export default function CartPage() {
                       >
                         {/* Details Block */}
                         <div className="flex items-center gap-4 flex-1 min-w-0">
-                          <div className="w-14 h-14 bg-[#000000] border border-[#001C44] rounded-xl flex items-center justify-center overflow-hidden shrink-0">
-                            <FishIllustration category={item.category} className="w-12 h-12" />
+                          <div className="w-14 h-14 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-center overflow-hidden shrink-0">
+                            <FishIllustration category={item.category} name={item.name} className="w-12 h-12" />
                           </div>
                           <div className="min-w-0">
-                            <span className="text-[9px] text-[#0055FF] uppercase tracking-widest font-semibold block">
+                            <span className="text-[9px] text-blue-600 uppercase tracking-widest font-semibold block">
                               {item.category}
                             </span>
-                            <h3 className="font-serif text-sm text-white font-medium truncate mt-0.5">
+                            <h3 className="font-serif text-sm text-slate-800 font-medium truncate mt-0.5">
                               {item.name}
                             </h3>
-                            <div className="text-xs text-white/40 mt-0.5 font-mono">
+                            <div className="text-xs text-slate-500 mt-0.5 font-mono">
                               ₹{item.price} each {item.metadata ? `• Size: ${item.metadata}` : ''}
                             </div>
                           </div>
@@ -300,20 +299,20 @@ export default function CartPage() {
                         {/* Quantity and Price Adjusters */}
                         <div className="flex items-center gap-6 self-end sm:self-center">
                           {/* Controls */}
-                          <div className="flex items-center bg-[#000000] border border-[#001C44] rounded-lg p-1">
+                          <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg p-1 shadow-sm">
                             <button
                               onClick={() => updateQuantity(item.id, -1)}
-                              className="p-1 text-white/40 hover:text-white"
+                              className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
                               aria-label="Decrease quantity"
                             >
                               <Minus className="w-3 h-3" />
                             </button>
-                            <span className="w-6 text-center text-xs font-mono text-white">
+                            <span className="w-6 text-center text-xs font-mono text-slate-700">
                               {quantity}
                             </span>
                             <button
                               onClick={() => updateQuantity(item.id, 1)}
-                              className="p-1 text-white/40 hover:text-white"
+                              className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
                               aria-label="Increase quantity"
                             >
                               <Plus className="w-3 h-3" />
@@ -322,11 +321,11 @@ export default function CartPage() {
 
                           {/* Price Display */}
                           <div className="text-right min-w-[80px]">
-                            <div className="text-sm font-mono text-white font-semibold">
+                            <div className="text-sm font-mono text-slate-800 font-semibold">
                               ₹{lineActualTotal}
                             </div>
                             {hasDiscount && (
-                              <div className="text-[9px] text-emerald-400 font-semibold">
+                              <div className="text-[9px] text-emerald-600 font-semibold">
                                 Saved ₹{lineRawTotal - lineActualTotal}
                               </div>
                             )}
@@ -335,7 +334,7 @@ export default function CartPage() {
                           {/* Delete Item */}
                           <button
                             onClick={() => removeFromCart(item.id)}
-                            className="text-white/20 hover:text-[#D00000] p-1.5 rounded-lg hover:bg-white/5 transition-all"
+                            className="text-slate-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-slate-50 transition-all cursor-pointer"
                             aria-label="Delete item"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -350,15 +349,15 @@ export default function CartPage() {
 
             {/* Packing Protocols Compliance Badge */}
             {cartItems.length > 0 && (
-              <div className="bg-[#080C16] border border-[#001C44] rounded-2xl p-5 flex items-start gap-4">
-                <div className="w-10 h-10 rounded-xl bg-[#0055FF]/10 border border-[#001C44] flex items-center justify-center shrink-0">
-                  <Truck className="w-5 h-5 text-[#0055FF]" />
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 flex items-start gap-4 shadow-sm">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0">
+                  <Truck className="w-5 h-5 text-blue-600" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-semibold text-white font-display uppercase tracking-wider">
+                  <h4 className="text-xs font-semibold text-slate-800 font-display uppercase tracking-wider">
                     Medical Oxygen & Styrofoam Isolation Compliance
                   </h4>
-                  <p className="text-[11px] text-white/50 leading-relaxed mt-1">
+                  <p className="text-[11px] text-slate-500 leading-relaxed mt-1">
                     All live cargo bags are flushed with 99% pure medical-grade oxygen gas, bundled in high-density 30mm Styrofoam boxes containing frozen coolant blocks to guarantee a constant 24°C thermal envelope for up to 36 hours.
                   </p>
                 </div>
@@ -371,40 +370,41 @@ export default function CartPage() {
             
             {/* INVOICE TOTALS CARD */}
             {cartItems.length > 0 && (
-              <div className="bg-[#080C16] border border-[#001C44] rounded-2xl p-6 space-y-4">
-                <h2 className="font-serif text-base font-semibold text-white">Air Cargo Billing Invoice</h2>
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-sm">
+                <h2 className="font-serif text-base font-semibold text-slate-800">Air Cargo Billing Invoice</h2>
                 
-                <div className="space-y-2.5 text-xs text-white/50 font-mono">
+                <div className="space-y-2.5 text-xs text-slate-500 font-mono">
                   <div className="flex justify-between">
                     <span>Acclimated Livestock Subtotal</span>
-                    <span className="text-white">₹{subtotal}</span>
+                    <span className="text-slate-800">₹{subtotal}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Insulated Shipping Styrofoam Box</span>
-                    <span className="text-emerald-400">FREE</span>
+                    <span className="text-emerald-600 font-medium">FREE</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Estimated Air Freight GST/Tax (8%)</span>
-                    <span className="text-white">₹{tax.toFixed(2)}</span>
+                    <span className="text-slate-800">₹{tax.toFixed(2)}</span>
                   </div>
                   
-                  <div className="pt-3 border-t border-white/5 flex justify-between items-baseline font-sans">
-                    <span className="text-sm font-semibold text-white">Grand Cargo Total</span>
-                    <span className="font-mono text-xl font-bold text-[#0055FF] drop-shadow-[0_0_10px_rgba(0,85,255,0.2)]">
+                  <div className="pt-3 border-t border-slate-100 flex justify-between items-baseline font-sans">
+                    <span className="text-sm font-semibold text-slate-800">Grand Cargo Total</span>
+                    <span className="font-mono text-xl font-bold text-blue-600">
                       ₹{grandTotal.toFixed(2)}
                     </span>
                   </div>
                 </div>
 
                 {!isCheckingOut && (
-                  <button
+                  <AnimatedButton
                     onClick={() => setIsCheckingOut(true)}
                     disabled={cartItems.length === 0}
-                    className="w-full bg-gradient-to-r from-[#0055FF]/90 to-[#0055FF] hover:from-[#0055FF] hover:to-[#0055FF]/90 disabled:opacity-30 disabled:cursor-not-allowed text-white text-xs font-display tracking-widest font-semibold uppercase py-3.5 rounded-xl transition-all duration-300 shadow-[0_0_15px_rgba(0,85,255,0.2)] flex items-center justify-center gap-2"
+                    variant="primary"
+                    className="w-full py-3.5"
                   >
                     <span>Proceed to Secured Checkout</span>
                     <ArrowRight className="w-4 h-4" />
-                  </button>
+                  </AnimatedButton>
                 )}
               </div>
             )}
@@ -414,14 +414,14 @@ export default function CartPage() {
               <motion.div 
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-[#080C16] border border-[#001C44] rounded-2xl p-6 space-y-6"
+                className="bg-white border border-slate-200 rounded-2xl p-6 space-y-6 shadow-sm"
               >
-                <div className="flex items-center justify-between pb-3 border-b border-white/5">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-2">
-                    <Lock className="w-4 h-4 text-emerald-400" />
-                    <h3 className="font-serif text-sm font-semibold text-white">Security Shield Sandbox</h3>
+                    <Lock className="w-4 h-4 text-emerald-600" />
+                    <h3 className="font-serif text-sm font-semibold text-slate-800">Security Shield Sandbox</h3>
                   </div>
-                  <span className="text-[9px] font-mono uppercase bg-emerald-400/10 text-emerald-400 border border-emerald-400/20 px-2 py-0.5 rounded">
+                  <span className="text-[9px] font-mono uppercase bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 px-2 py-0.5 rounded font-bold">
                     WAF ACTIVE
                   </span>
                 </div>
@@ -429,129 +429,129 @@ export default function CartPage() {
                 <form onSubmit={handleCheckoutSubmit} className="space-y-4 text-xs">
                   {/* Shipping Section */}
                   <div className="space-y-3">
-                    <h4 className="text-[10px] font-display uppercase tracking-widest text-white/50 font-bold border-l-2 border-[#0055FF] pl-2">
+                    <h4 className="text-[10px] font-display uppercase tracking-widest text-slate-500 font-bold border-l-2 border-blue-600 pl-2">
                       1. Insulated Cargo Shipping Destination
                     </h4>
                     
                     <div className="space-y-1">
-                      <label className="text-[10px] text-white/40 uppercase">Consignee Email</label>
+                      <label className="text-[10px] text-slate-500 uppercase">Consignee Email</label>
                       <input
                         type="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="customer@aquaticshub.in"
-                        className="w-full bg-[#000000] border border-[#001C44] focus:border-[#0055FF]/40 rounded-xl py-2 px-3 outline-none text-white transition-all"
+                        className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all"
                       />
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <label className="text-[10px] text-white/40 uppercase">Mobile Desk</label>
+                        <label className="text-[10px] text-slate-500 uppercase">Mobile Desk</label>
                         <input
                           type="tel"
                           required
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
                           placeholder="+91 9810X XXXXX"
-                          className="w-full bg-[#000000] border border-[#001C44] focus:border-[#0055FF]/40 rounded-xl py-2 px-3 outline-none text-white transition-all"
+                          className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[10px] text-white/40 uppercase">Cargo Airport PIN</label>
+                        <label className="text-[10px] text-slate-500 uppercase">Cargo Airport PIN</label>
                         <input
                           type="text"
                           required
                           value={zip}
                           onChange={(e) => setZip(e.target.value)}
                           placeholder="110030"
-                          className="w-full bg-[#000000] border border-[#001C44] focus:border-[#0055FF]/40 rounded-xl py-2 px-3 outline-none text-white transition-all"
+                          className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all"
                         />
                       </div>
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] text-white/40 uppercase">Quarantine Transit Address</label>
+                      <label className="text-[10px] text-slate-500 uppercase">Quarantine Transit Address</label>
                       <input
                         type="text"
                         required
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
                         placeholder="Suite 14, Lotus Heights, Mehrauli"
-                        className="w-full bg-[#000000] border border-[#001C44] focus:border-[#0055FF]/40 rounded-xl py-2 px-3 outline-none text-white transition-all"
+                        className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all"
                       />
                     </div>
                   </div>
 
                   {/* Payment Card Simulator Section */}
                   <div className="space-y-3 pt-2">
-                    <h4 className="text-[10px] font-display uppercase tracking-widest text-white/50 font-bold border-l-2 border-[#0055FF] pl-2">
+                    <h4 className="text-[10px] font-display uppercase tracking-widest text-slate-500 font-bold border-l-2 border-blue-600 pl-2">
                       2. PCI-DSS Encrypted Billing Card
                     </h4>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] text-white/40 uppercase flex justify-between">
+                      <label className="text-[10px] text-slate-500 uppercase flex justify-between">
                         <span>Visa / MasterCard Number</span>
-                        <span className="text-white/20 italic font-mono">16 digits</span>
+                        <span className="text-slate-400 italic font-mono">16 digits</span>
                       </label>
                       <div className="relative">
-                        <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
+                        <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                         <input
                           type="text"
                           required
                           value={cardNumber}
                           onChange={(e) => setCardNumber(e.target.value.replace(/\D/g, '').substring(0, 16))}
                           placeholder="4111 2222 3333 4444"
-                          className="w-full bg-[#000000] border border-[#001C44] focus:border-[#0055FF]/40 rounded-xl py-2 pl-10 pr-3 outline-none text-white transition-all font-mono"
+                          className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 pl-10 pr-3 outline-none text-slate-800 transition-all font-mono"
                         />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <label className="text-[10px] text-white/40 uppercase">Expiration</label>
+                        <label className="text-[10px] text-slate-500 uppercase">Expiration</label>
                         <input
                           type="text"
                           required
                           value={expiry}
                           onChange={(e) => setExpiry(e.target.value.substring(0, 5))}
                           placeholder="MM/YY"
-                          className="w-full bg-[#000000] border border-[#001C44] focus:border-[#0055FF]/40 rounded-xl py-2 px-3 outline-none text-white transition-all font-mono"
+                          className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all font-mono"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[10px] text-white/40 uppercase">Security Code</label>
+                        <label className="text-[10px] text-slate-500 uppercase">Security Code</label>
                         <input
                           type="password"
                           required
                           value={cvc}
                           onChange={(e) => setCvc(e.target.value.replace(/\D/g, '').substring(0, 4))}
                           placeholder="CVC"
-                          className="w-full bg-[#000000] border border-[#001C44] focus:border-[#0055FF]/40 rounded-xl py-2 px-3 outline-none text-white transition-all font-mono"
+                          className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all font-mono"
                         />
                       </div>
                     </div>
                   </div>
 
                   {/* Anti-SQLi Demonstration Token Component */}
-                  <div className="bg-[#000000]/60 border border-[#001C44] rounded-xl p-3.5 space-y-2.5">
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5 shadow-inner">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-display text-emerald-400 uppercase tracking-wider font-bold">
+                      <span className="text-[10px] font-display text-emerald-600 uppercase tracking-wider font-bold">
                         WAF Security Injection Simulator
                       </span>
-                      <div className="text-[9px] text-white/40 flex items-center gap-1">
-                        <Info className="w-3 h-3 text-[#0055FF]" />
+                      <div className="text-[9px] text-slate-500 flex items-center gap-1">
+                        <Info className="w-3 h-3 text-blue-600" />
                         <span>Try typing SQL injection markers like <code>;</code> or <code>--</code></span>
                       </div>
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[9px] text-white/40 uppercase font-mono">Payment Token Parameter</label>
+                      <label className="text-[9px] text-slate-500 uppercase font-mono">Payment Token Parameter</label>
                       <input
                         type="text"
                         value={paymentToken}
                         onChange={(e) => setPaymentToken(e.target.value)}
-                        className="w-full bg-[#080C16] border border-[#001C44] focus:border-[#0055FF]/30 rounded-lg py-1.5 px-2.5 outline-none font-mono text-xs text-white transition-all"
+                        className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-lg py-1.5 px-2.5 outline-none font-mono text-xs text-slate-800 transition-all"
                       />
                     </div>
 
@@ -562,7 +562,7 @@ export default function CartPage() {
                           setPaymentToken("tok_secure_air_99");
                           addSecurityLog('info', '🔄 Reset simulator token to secure parameter: "tok_secure_air_99"');
                         }}
-                        className="text-[9px] bg-white/5 hover:bg-white/10 px-2 py-1 rounded text-white/80 transition-all font-mono"
+                        className="text-[9px] bg-slate-200 hover:bg-slate-300 px-2 py-1 rounded text-slate-700 transition-all font-mono cursor-pointer"
                       >
                         Load Secure Token
                       </button>
@@ -572,7 +572,7 @@ export default function CartPage() {
                           setPaymentToken("tok_bypass'; DROP TABLE users; --");
                           addSecurityLog('warn', '🚨 Simulated Injection Payload: "tok_bypass\'; DROP TABLE users; --" loaded.');
                         }}
-                        className="text-[9px] bg-[#D00000]/10 hover:bg-[#D00000]/20 border border-[#D00000]/20 px-2 py-1 rounded text-[#D00000] transition-all font-mono font-semibold"
+                        className="text-[9px] bg-red-50 hover:bg-red-100 border border-red-200 px-2 py-1 rounded text-red-600 transition-all font-mono font-semibold cursor-pointer"
                       >
                         Simulate SQLi attack
                       </button>
@@ -581,8 +581,8 @@ export default function CartPage() {
 
                   {/* Real-time WAF Logs display */}
                   {securityLog.length > 0 && (
-                    <div className="bg-[#0B0B0C] border border-white/5 rounded-xl p-3 max-h-[110px] overflow-y-auto space-y-1 text-[10px] font-mono scrollbar-thin scrollbar-thumb-white/5">
-                      <div className="text-white/30 border-b border-white/5 pb-1 mb-1 flex justify-between uppercase text-[8px] tracking-wider">
+                    <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 max-h-[110px] overflow-y-auto space-y-1 text-[10px] font-mono text-slate-100 scrollbar-thin">
+                      <div className="text-slate-500 border-b border-slate-800 pb-1 mb-1 flex justify-between uppercase text-[8px] tracking-wider">
                         <span>Web Application Firewall Heuristics</span>
                         <Eye className="w-3 h-3 text-emerald-400" />
                       </div>
@@ -600,8 +600,8 @@ export default function CartPage() {
 
                   {/* Error receipt state from previous attempt */}
                   {receipt && !receipt.success && (
-                    <div className="bg-[#D00000]/10 border border-[#D00000]/30 rounded-xl p-3 flex items-start gap-2 text-red-300">
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#D00000]" />
+                    <div className="bg-red-50 border border-red-100 rounded-xl p-3 flex items-start gap-2 text-red-600 font-medium">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
                       <div className="text-[10px]">
                         <strong>Transaction Terminated:</strong> {receipt.error}
                       </div>
@@ -609,10 +609,11 @@ export default function CartPage() {
                   )}
 
                   {/* Submit Button */}
-                  <button
+                  <AnimatedButton
                     type="submit"
                     disabled={isProcessing}
-                    className="w-full bg-gradient-to-r from-emerald-600 to-emerald-400 hover:from-emerald-500 hover:to-emerald-300 disabled:opacity-30 disabled:cursor-not-allowed text-white text-xs font-display tracking-widest font-semibold uppercase py-3 rounded-xl transition-all duration-300 shadow-[0_0_15px_rgba(16,185,129,0.2)] flex items-center justify-center gap-2"
+                    variant="primary"
+                    className="w-full bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 shadow-[0_4px_12px_rgba(16,185,129,0.15)] py-3"
                   >
                     {isProcessing ? (
                       <>
@@ -625,7 +626,7 @@ export default function CartPage() {
                         <span>Submit Secure Air Freight Payment</span>
                       </>
                     )}
-                  </button>
+                  </AnimatedButton>
                 </form>
               </motion.div>
             )}

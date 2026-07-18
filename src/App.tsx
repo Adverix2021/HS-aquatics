@@ -76,22 +76,28 @@ export default function App() {
   const totalCartCount = cartItems.reduce((acc, curr) => acc + curr.quantity, 0);
 
   return (
-    <div className="min-h-screen bg-[#000000] text-white selection:bg-[#0055FF] selection:text-white flex flex-col justify-between font-sans relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#F0F4F8] text-slate-900 selection:bg-blue-100 selection:text-blue-900 flex flex-col justify-between font-sans relative overflow-x-hidden">
       
-      {/* Subtle animated background pattern */}
+      {/* Background Animated Pattern overlay */}
       <div 
-        className="absolute inset-0 pointer-events-none opacity-15 z-0"
+        className="absolute inset-0 pointer-events-none opacity-[0.03] z-0"
         style={{
           backgroundImage: 'radial-gradient(#0055FF 1.5px, transparent 1.5px)',
-          backgroundSize: '32px 32px',
-          backgroundPosition: 'center',
-          animation: 'bgPulse 60s infinite linear'
+          backgroundSize: '24px 24px',
+        }}
+      />
+      
+      {/* Subtle soft radial gradient that evokes pristine, crystal-clear water */}
+      <div 
+        className="absolute inset-x-0 top-0 h-[600px] pointer-events-none z-0 opacity-80"
+        style={{
+          background: 'radial-gradient(circle at 50% -10%, rgba(0, 85, 255, 0.05) 0%, rgba(240, 244, 248, 0) 70%)'
         }}
       />
       
       {/* 1. Preloader Screen Overlay */}
       <Preloader onComplete={() => setIsPreloaded(true)} />
-
+ 
       {/* 2. Main Page Layout (revealed only after preloader completes) */}
       <div className={`flex-1 flex flex-col justify-between transition-opacity duration-700 ${isPreloaded ? 'opacity-100' : 'opacity-0'}`}>
         <div>
@@ -102,32 +108,32 @@ export default function App() {
             cartCount={totalCartCount}
             onCartClick={() => setIsCartOpen(true)}
           />
-
+ 
           {/* Hero Banner Area (changes contextually based on section, hidden on PDP) */}
           {currentSection !== 'Cart' && !selectedProduct && (
-            <section className="relative overflow-hidden pt-12 pb-16 border-b border-white/5 bg-gradient-to-b from-[#16171A]/20 to-transparent">
+            <section className="relative overflow-hidden pt-20 pb-24 border-b border-slate-200/80 bg-transparent">
               {/* Background geometric accents */}
-              <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-[#0055FF]/5 rounded-full blur-[100px] pointer-events-none" />
-              <div className="absolute -bottom-20 left-1/4 w-[300px] h-[300px] bg-[#0055FF]/5 rounded-full blur-[80px] pointer-events-none" />
-
+              <div className="absolute top-0 right-1/4 w-[600px] h-[600px] bg-[#0055FF]/[0.01] rounded-full blur-[120px] pointer-events-none" />
+              <div className="absolute -bottom-20 left-1/4 w-[400px] h-[400px] bg-[#0055FF]/[0.005] rounded-full blur-[100px] pointer-events-none" />
+ 
               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center sm:text-left relative z-10">
-                <div className="inline-flex items-center gap-2 bg-[#16171A] border border-white/10 px-3 py-1 rounded-full text-[10px] font-display uppercase tracking-[0.2em] text-white/70 mb-4">
-                  <Sparkles className="w-3.5 h-3.5 text-[#0055FF]" />
-                  <span>Bespoke Living Water Artistry</span>
+                <div className="inline-flex items-center gap-2 bg-blue-100/80 border border-blue-200/80 px-4 py-1.5 rounded-full text-[10px] font-display uppercase tracking-[0.25em] text-[#0055FF] mb-6 shadow-sm">
+                  <Sparkles className="w-3.5 h-3.5 text-[#0055FF] animate-pulse" />
+                  <span>Living Water Artistry</span>
                 </div>
-                <h1 className="font-serif text-4xl sm:text-6xl text-white font-semibold leading-tight tracking-tight">
+                <h1 className="font-serif text-4xl sm:text-6xl text-slate-900 font-medium leading-tight tracking-tight mb-6">
                   The Curated <br className="hidden sm:inline" />
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-[#0055FF] to-[#0055FF]">Aquatic Standard</span>
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-slate-900 via-blue-600 to-blue-800 font-semibold italic">Aquatic Standard</span>
                 </h1>
-                <p className="mt-4 text-base sm:text-lg text-white/50 max-w-2xl font-light">
+                <p className="mt-4 text-base sm:text-lg text-slate-600 max-w-2xl font-light leading-relaxed">
                   Delivering highly acclimated, genetically immaculate specimens and pro-grade aquascaping gear across India. Every parcel is custom-insulated and oxygenated for prime health.
                 </p>
               </div>
             </section>
           )}
-
+ 
           {/* Core App Display Content */}
-          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
             {selectedProduct ? (
               <ProductPage
                 item={selectedProduct}
@@ -148,42 +154,42 @@ export default function App() {
             )}
           </main>
         </div>
-
+ 
         {/* Global Footer */}
-        <footer className="bg-[#16171A] border-t border-white/5 pt-16 pb-8 text-white/40">
+        <footer className="bg-slate-50 border-t border-slate-200/80 pt-16 pb-8 text-slate-500 shadow-inner">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-white/5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-10 pb-12 border-b border-slate-200/60">
               
               {/* Col 1: About Brand */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#0055FF] flex items-center justify-center">
-                    <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-                    </svg>
-                  </div>
-                  <span className="font-serif text-lg font-bold tracking-wider text-white">
-                    HS <span className="text-[#0055FF]">Aquatics</span>
+                  <img 
+                    src="/file_00000000de1871f484cd95c1375fa7ac (1).png" 
+                    alt="HS Aquatics Logo" 
+                    className="w-8 h-8 object-contain rounded-lg"
+                    referrerPolicy="no-referrer"
+                  />
+                  <span className="font-serif text-lg font-bold tracking-wider text-blue-600">
+                    Aquatics
                   </span>
                 </div>
-                <p className="text-xs leading-relaxed text-white/40">
+                <p className="text-xs leading-relaxed text-slate-500 font-light">
                   India’s foremost luxury source for acclimated ornamental livestock, delicate aquatic botany, and elite scaping materials.
                 </p>
                 <div className="flex gap-4 pt-2">
-                  <span className="text-[10px] font-display text-white/30 uppercase tracking-wider">EST. 2021</span>
-                  <span className="text-[10px] font-display text-[#0055FF] uppercase tracking-wider font-semibold">DELHI HUB</span>
+                  <span className="text-[10px] font-display text-slate-400 uppercase tracking-wider">EST. 2021</span>
                 </div>
               </div>
-
+ 
               {/* Col 2: Navigation Links */}
               <div>
-                <h4 className="text-white text-xs font-display tracking-widest uppercase font-semibold mb-4">Curations</h4>
+                <h4 className="text-slate-800 text-xs font-display tracking-widest uppercase font-semibold mb-4">Curations</h4>
                 <ul className="space-y-2.5 text-xs">
                   {['Fish', 'Shrimps', 'Snails', 'Plants'].map((link) => (
                     <li key={link}>
                       <button 
                         onClick={() => setCurrentSection(link)}
-                        className="hover:text-white transition-colors"
+                        className="hover:text-blue-600 transition-colors cursor-pointer"
                       >
                         {link} Collection
                       </button>
@@ -191,16 +197,16 @@ export default function App() {
                   ))}
                 </ul>
               </div>
-
+ 
               {/* Col 3: Operations & Support */}
               <div>
-                <h4 className="text-white text-xs font-display tracking-widest uppercase font-semibold mb-4">Operations</h4>
+                <h4 className="text-slate-800 text-xs font-display tracking-widest uppercase font-semibold mb-4">Operations</h4>
                 <ul className="space-y-2.5 text-xs">
                   {['Shipping', 'Policy', 'About Us'].map((link) => (
                     <li key={link}>
                       <button 
                         onClick={() => setCurrentSection(link)}
-                        className="hover:text-white transition-colors"
+                        className="hover:text-blue-600 transition-colors cursor-pointer"
                       >
                         {link} Hub
                       </button>
@@ -208,38 +214,21 @@ export default function App() {
                   ))}
                 </ul>
               </div>
-
-              {/* Col 4: Contact & Facilities */}
-              <div className="space-y-3.5">
-                <h4 className="text-white text-xs font-display tracking-widest uppercase font-semibold mb-2">Concierge Desk</h4>
-                <div className="flex items-center gap-2.5 text-xs">
-                  <Phone className="w-4 h-4 text-[#0055FF] shrink-0" />
-                  <span className="text-white/70 font-mono">+91 9810X XXXXX</span>
-                </div>
-                <div className="flex items-center gap-2.5 text-xs">
-                  <Mail className="w-4 h-4 text-[#0055FF] shrink-0" />
-                  <span className="text-white/70">concierge@hsaquatics.in</span>
-                </div>
-                <div className="flex items-center gap-2.5 text-xs">
-                  <MapPin className="w-4 h-4 text-[#0055FF] shrink-0" />
-                  <span className="text-white/70">Mehrauli, New Delhi, India</span>
-                </div>
-              </div>
-
+ 
             </div>
-
+ 
             {/* Bottom Credits */}
             <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] tracking-wider uppercase font-display">
               <p>© 2026 HS Aquatics Private Limited. All rights reserved.</p>
               <div className="flex gap-6">
                 <span>Climate Packing Certified</span>
-                <span className="text-white/60">Live arrival quarantine protocol</span>
+                <span className="text-slate-400">Live arrival quarantine protocol</span>
               </div>
             </div>
           </div>
         </footer>
       </div>
-
+ 
       {/* 3. Global Cart Sidebar Drawer */}
       <Cart
         isOpen={isCartOpen}
@@ -253,7 +242,7 @@ export default function App() {
           setCurrentSection('Cart');
         }}
       />
-
+ 
     </div>
   );
 }

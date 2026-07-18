@@ -15,13 +15,14 @@ import {
 import { CatalogItem, getItemsByCategory, PROCESSED_CATALOG } from '../../lib/catalog';
 import ProductCard from '../../components/ProductCard';
 
-// Exact 18 subcategories requested by user, alphabetized
+// Exact 19 subcategories, alphabetized
 const ALLOWED_SUBCATEGORIES = [
   'Algae Eaters',
   'Angels',
   'Barbs',
   'Betta',
   'Corydoras',
+  'Danio',
   'Dollar',
   'Flowerhorn',
   'Goby',
@@ -62,6 +63,34 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
   const [inStockOnly, setInStockOnly] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
 
+  // Listen to temporary filters from dropdown navigation clicks
+  useEffect(() => {
+    const checkTempFilter = () => {
+      const temp = localStorage.getItem('hs-aquatics-temp-filter');
+      if (temp) {
+        // Map 'Flower Horn' -> 'Flowerhorn'
+        const mapped = temp === 'Flower Horn' ? 'Flowerhorn' : temp;
+        setSelectedCategories([mapped]);
+        localStorage.removeItem('hs-aquatics-temp-filter');
+      }
+    };
+
+    checkTempFilter();
+
+    const handleCustomFilter = (e: Event) => {
+      const customEvent = e as CustomEvent;
+      if (customEvent.detail) {
+        const mapped = customEvent.detail === 'Flower Horn' ? 'Flowerhorn' : customEvent.detail;
+        setSelectedCategories([mapped]);
+      }
+    };
+
+    window.addEventListener('hs-fish-filter', handleCustomFilter);
+    return () => {
+      window.removeEventListener('hs-fish-filter', handleCustomFilter);
+    };
+  }, []);
+
   // 3. Fetch fish items using getItemsByCategory('Fish')
   const baseFishItems = useMemo(() => {
     return getItemsByCategory('Fish');
@@ -99,30 +128,6 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
     return items;
   }, [baseFishItems, selectedCategories, searchQuery, inStockOnly]);
 
-  // Handle local Cart persistence if no global onAddToCart is passed
-  const handleAddToCart = (item: CatalogItem, qty: number) => {
-    if (onAddToCart) {
-      onAddToCart(item, qty);
-    } else {
-      // Standalone mode cart handler
-      try {
-        const saved = localStorage.getItem('hs-aquatics-cart');
-        let cart = saved ? JSON.parse(saved) : [];
-        const existingIndex = cart.findIndex((i: any) => i.item.id === item.id);
-        if (existingIndex > -1) {
-          cart[existingIndex].quantity += qty;
-        } else {
-          cart.push({ item, quantity: qty });
-        }
-        localStorage.setItem('hs-aquatics-cart', JSON.stringify(cart));
-        window.dispatchEvent(new Event('storage')); // trigger update
-        alert(`✨ Success!\n\nAdded ${qty}x ${item.name} to your Booking Bag.`);
-      } catch (e) {
-        console.error('Error adding to local storage cart', e);
-      }
-    }
-  };
-
   const handleQtyChange = (itemId: string, delta: number) => {
     setQuantities(prev => {
       const current = prev[itemId] || 1;
@@ -145,7 +150,13 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
     setInStockOnly(false);
   };
 
-  // Keyboard support for sidebar closing on escape
+  const handleAddToCart = (item: CatalogItem, qty: number) => {
+    if (onAddToCart) {
+      onAddToCart(item, qty);
+    }
+  };
+
+  // Setup sidebar escape key listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && window.innerWidth < 1024 && isSidebarOpen) {
@@ -157,19 +168,19 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
   }, [isSidebarOpen]);
 
   return (
-    <div className="w-full min-h-screen bg-[#000000] text-white py-6 flex flex-col">
+    <div className="w-full min-h-screen bg-transparent text-slate-900 py-6 flex flex-col">
       
       {/* Header Panel */}
-      <div className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-white/5 pb-6">
+      <div className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200/60 pb-6">
         <div>
-          <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-[#0055FF] font-bold mb-2">
+          <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-blue-600 font-bold mb-2">
             <Sparkles className="w-3.5 h-3.5" />
             <span>India's Premium Livestock</span>
           </div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-white">
+          <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-slate-950">
             Fish Catalog Curations
           </h1>
-          <p className="text-xs text-white/40 mt-1 max-w-xl">
+          <p className="text-xs text-slate-500 mt-1 max-w-xl">
             Select high-grade, meticulously quarantined specimens. Filter by precise subcategories to design your masterwork aquascape.
           </p>
         </div>
@@ -181,96 +192,109 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
             aria-expanded={isSidebarOpen}
             aria-controls="fish-sidebar"
             aria-label={isSidebarOpen ? "Collapse sidebar filters" : "Expand sidebar filters"}
-            className="flex items-center gap-2 bg-[#16171A] hover:bg-[#1f2024] border border-white/10 hover:border-[#0055FF]/30 px-4 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all"
+            className="flex items-center gap-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-blue-400 text-slate-700 px-4 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer"
           >
-            <SlidersHorizontal className="w-4 h-4 text-[#0055FF]" />
+            <SlidersHorizontal className="w-4 h-4 text-blue-600" />
             <span>{isSidebarOpen ? "Hide Filters" : "Show Filters"}</span>
           </button>
         </div>
       </div>
 
       {/* Main Container Layout */}
-      <div className="flex-1 flex flex-col lg:flex-row gap-8 relative items-start">
+      <div className="flex-1 flex flex-col gap-8 w-full">
         
-        {/* Accessible Collapsible Sidebar */}
+        {/* Accessible Collapsible Horizontal Filter Panel */}
         <AnimatePresence initial={false}>
           {isSidebarOpen && (
             <motion.aside
               id="fish-sidebar"
               role="complementary"
               aria-label="Fish Subcategories"
-              initial={{ width: 0, opacity: 0, marginRight: 0 }}
-              animate={{ width: 280, opacity: 1, marginRight: 32 }}
-              exit={{ width: 0, opacity: 0, marginRight: 0 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 220 }}
-              className="w-full lg:w-[280px] shrink-0 bg-[#080C16] border border-[#001C44] rounded-2xl p-5 overflow-hidden flex flex-col self-stretch"
+              initial={{ height: 0, opacity: 0, marginBottom: 0 }}
+              animate={{ height: 'auto', opacity: 1, marginBottom: 12 }}
+              exit={{ height: 0, opacity: 0, marginBottom: 0 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 220 }}
+              className="w-full bg-slate-50 border border-slate-200/80 rounded-2xl p-5 md:p-6 overflow-hidden flex flex-col gap-5 self-stretch shadow-sm"
             >
-              <div className="flex items-center justify-between pb-4 border-b border-white/5 mb-5">
+              {/* Header and Quick Stats row */}
+              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-200/60 pb-4">
                 <div className="flex items-center gap-2">
-                  <Filter className="w-4 h-4 text-[#0055FF]" />
-                  <h2 className="font-serif text-base font-semibold text-white">Subcategories</h2>
+                  <Filter className="w-4 h-4 text-blue-600" />
+                  <h2 className="font-serif text-base font-semibold text-slate-900">Filter Curations</h2>
+                  <span className="text-[10px] font-mono text-blue-600 bg-blue-50 border border-blue-200/60 px-2 py-0.5 rounded-md font-medium uppercase tracking-wider">
+                    {filteredItems.length} found
+                  </span>
                 </div>
-                {(selectedCategories.length > 0 || searchQuery !== '' || inStockOnly) && (
-                  <button
-                    onClick={clearAllFilters}
-                    className="text-[10px] text-[#0055FF] hover:text-white uppercase tracking-wider font-semibold transition-colors flex items-center gap-1"
-                  >
-                    <RefreshCw className="w-3 h-3" />
-                    Reset
-                  </button>
-                )}
-              </div>
 
-              {/* In-sidebar Search */}
-              <div className="relative mb-5">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
-                <input
-                  type="text"
-                  placeholder="Search species..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-[#000000] border border-[#001C44] focus:border-[#0055FF]/40 rounded-xl py-2 pl-9 pr-3 text-xs text-white placeholder-white/30 outline-none transition-all duration-300"
-                />
-              </div>
+                <div className="flex flex-wrap items-center gap-3 w-full md:w-auto justify-between md:justify-end">
+                  {/* In-Stock filter */}
+                  <label className="flex items-center gap-2.5 bg-slate-100 border border-slate-300 px-3.5 py-2 rounded-xl text-xs text-slate-700 hover:text-slate-900 hover:border-blue-400 transition-all cursor-pointer select-none shadow-sm">
+                    <input
+                      type="checkbox"
+                      checked={inStockOnly}
+                      onChange={(e) => setInStockOnly(e.target.checked)}
+                      className="w-4 h-4 rounded border-slate-300 bg-white text-blue-600 focus:ring-blue-500 cursor-pointer accent-blue-600"
+                    />
+                    <span>In-Stock Only</span>
+                  </label>
 
-              {/* Subcategories Scroll list */}
-              <div className="flex-1 overflow-y-auto space-y-2.5 max-h-[420px] pr-1 scrollbar-thin scrollbar-thumb-white/10">
-                {ALLOWED_SUBCATEGORIES.map((category) => {
-                  const isChecked = selectedCategories.includes(category);
-                  return (
-                    <label
-                      key={category}
-                      className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all duration-200 border ${
-                        isChecked 
-                          ? 'bg-[#0055FF]/5 border-[#0055FF]/30 text-white' 
-                          : 'bg-[#000000]/40 border-transparent hover:border-[#001C44] text-white/60 hover:text-white'
-                      }`}
+                  {/* Reset Filters button */}
+                  {(selectedCategories.length > 0 || searchQuery !== '' || inStockOnly) && (
+                    <button
+                      onClick={clearAllFilters}
+                      className="text-[11px] bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white border border-blue-100 hover:border-transparent px-3.5 py-2 rounded-xl font-semibold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer"
                     >
-                      <div className="flex items-center gap-3">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCategory(category)}
-                          className="w-4 h-4 rounded border-white/10 bg-[#000000] text-[#0055FF] focus:ring-[#0055FF] focus:ring-offset-[#080C16] focus:ring-2 cursor-pointer accent-[#0055FF]"
-                        />
-                        <span className="text-xs font-medium tracking-wide">{category}</span>
-                      </div>
-                    </label>
-                  );
-                })}
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      Reset Filters
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {/* In stock switch */}
-              <div className="pt-4 border-t border-white/5 mt-5">
-                <label className="flex items-center justify-between cursor-pointer group">
-                  <span className="text-xs text-white/60 group-hover:text-white transition-colors">In-Stock Only</span>
+              {/* Input & Subcategories Grid / Row */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                
+                {/* Search species input */}
+                <div className="relative lg:col-span-3">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
-                    type="checkbox"
-                    checked={inStockOnly}
-                    onChange={(e) => setInStockOnly(e.target.checked)}
-                    className="w-4 h-4 rounded border-white/10 bg-[#000000] text-[#0055FF] focus:ring-[#0055FF] cursor-pointer accent-[#0055FF]"
+                    type="text"
+                    placeholder="Search species..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full bg-white border border-slate-200 focus:border-blue-500 text-xs text-slate-800 placeholder-slate-400 rounded-xl py-2.5 pl-10 pr-3 outline-none transition-all duration-300 shadow-sm"
                   />
-                </label>
+                </div>
+
+                {/* Subcategories Horizontal Scroll Area */}
+                <div className="lg:col-span-9 w-full flex flex-col gap-1.5 overflow-hidden">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-display uppercase tracking-widest text-slate-500">Select Subcategories</span>
+                    {selectedCategories.length > 0 && (
+                      <span className="text-[9px] font-mono text-blue-600">{selectedCategories.length} selected</span>
+                    )}
+                  </div>
+                  
+                  <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-slate-200 select-none w-full">
+                    {ALLOWED_SUBCATEGORIES.map((category) => {
+                      const isChecked = selectedCategories.includes(category);
+                      return (
+                        <button
+                          key={category}
+                          onClick={() => toggleCategory(category)}
+                          className={`flex-shrink-0 px-3.5 py-2 rounded-xl text-xs font-display tracking-wider font-semibold transition-all duration-300 border cursor-pointer ${
+                            isChecked 
+                              ? 'bg-blue-600 text-white border-transparent shadow-[0_4px_12px_rgba(0,85,255,0.15)]' 
+                              : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:border-blue-400'
+                          }`}
+                        >
+                          {category}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
               </div>
             </motion.aside>
           )}
@@ -281,16 +305,16 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
           {/* Active filter badges display */}
           {selectedCategories.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 mb-6">
-              <span className="text-[10px] font-display text-white/30 uppercase tracking-widest mr-1">Active:</span>
+              <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest mr-1">Active:</span>
               {selectedCategories.map(cat => (
                 <span 
                   key={cat} 
-                  className="inline-flex items-center gap-1.5 bg-[#0055FF]/10 border border-[#001C44] text-white text-xs px-2.5 py-1 rounded-full font-medium"
+                  className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-700 text-xs px-2.5 py-1 rounded-full font-medium"
                 >
                   {cat}
                   <button 
                     onClick={() => toggleCategory(cat)}
-                    className="text-white/40 hover:text-white"
+                    className="text-slate-400 hover:text-slate-800 cursor-pointer"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -298,7 +322,7 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
               ))}
               <button 
                 onClick={() => setSelectedCategories([])}
-                className="text-[10px] text-white/40 hover:text-white underline underline-offset-2 ml-1"
+                className="text-[10px] text-slate-500 hover:text-slate-800 underline underline-offset-2 ml-1 cursor-pointer"
               >
                 Clear all
               </button>
@@ -306,28 +330,28 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
           )}
 
           {/* Catalog Count Banner */}
-          <div className="mb-6 flex justify-between items-center text-xs text-white/40 font-mono">
+          <div className="mb-6 flex justify-between items-center text-xs text-slate-400 font-mono">
             <span>SHOWING {filteredItems.length} OF {selectedCategories.length > 0 ? 'UNION FILTERED' : baseFishItems.length} SELECTIONS</span>
             <span>CLIMATE PACKING COMPLIANT</span>
           </div>
 
           {/* Grid View */}
           {filteredItems.length === 0 ? (
-            <div className="text-center py-20 bg-[#080C16] rounded-2xl border border-[#001C44] flex flex-col items-center justify-center p-6">
-              <HelpCircle className="w-12 h-12 text-white/10 mb-4" />
-              <h3 className="font-serif text-lg text-white">No specimens found</h3>
-              <p className="text-xs text-white/40 mt-1 max-w-xs">
+            <div className="text-center py-20 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col items-center justify-center p-6 shadow-sm">
+              <HelpCircle className="w-12 h-12 text-slate-300 mb-4" />
+              <h3 className="font-serif text-lg text-slate-800">No specimens found</h3>
+              <p className="text-xs text-slate-500 mt-1 max-w-xs">
                 We couldn't find any premium specimens matching your selected subcategory filters or search queries.
               </p>
               <button
                 onClick={clearAllFilters}
-                className="mt-6 px-4 py-2 bg-[#000000] border border-[#001C44] hover:border-[#0055FF]/40 text-white text-xs font-display tracking-widest uppercase rounded-xl transition-all"
+                className="mt-6 px-4 py-2 bg-white border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-slate-700 text-xs font-display tracking-widest uppercase rounded-xl transition-all cursor-pointer"
               >
                 Clear Filters
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
               {filteredItems.map((item) => (
                 <ProductCard
                   key={item.id}
