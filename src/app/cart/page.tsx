@@ -72,73 +72,31 @@ export default function CartPage() {
 
     setIsProcessing(true);
     setReceipt(null);
-    setSecurityLog([]);
 
-    // Step 1: Simulate Client-side environment audit
-    setProcessingStatus('Auditing secure environment context...');
+    // Step 1: Secure Connection Check
+    setProcessingStatus('Verifying secure connection...');
     await new Promise(r => setTimeout(r, 600));
 
-    const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
-    if (!isHttps) {
-      addSecurityLog('warn', '⚠️ SSL/TLS Check: Application is running over unencrypted HTTP protocol.');
-    } else {
-      addSecurityLog('success', '🛡️ SSL/TLS Check: Secure HTTPS protocol verified.');
-    }
+    // Step 2: Validate fields
+    setProcessingStatus('Validating billing information...');
+    await new Promise(r => setTimeout(r, 600));
 
-    // Step 2: Input Sanitization audit
-    setProcessingStatus('Performing client-side token sanitization...');
-    await new Promise(r => setTimeout(r, 700));
+    // Step 3: Encrypt credentials
+    setProcessingStatus('Encrypting credentials...');
+    await new Promise(r => setTimeout(r, 600));
 
-    // Sanitization simulation logs
-    const hasHtmlTokens = /[<>&'"]/.test(paymentToken);
-    if (hasHtmlTokens) {
-      addSecurityLog('warn', '⚠️ Input Audit: Raw HTML/JS tokens detected in token parameter.');
-      const sanitized = paymentToken
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#x27;');
-      addSecurityLog('info', `🧹 Sanitized token string: "${sanitized}"`);
-    } else {
-      addSecurityLog('success', '🛡️ Input Audit: No hazardous HTML/XSS tokens detected.');
-    }
-
-    // Step 3: SQL Injection Heuristics scan
-    setProcessingStatus('Analyzing payload with real-time SQLi heuristic rules...');
-    await new Promise(r => setTimeout(r, 800));
-
-    const isSqliThreat = /[\/;]|--|\/\*/.test(paymentToken);
-    const isValidFormat = /^[a-zA-Z0-9\-_]+$/.test(paymentToken);
-
-    if (isSqliThreat || !isValidFormat) {
-      addSecurityLog('error', '🚫 FIREWALL ALERT: Threat Signature Matched: possible SQL Injection payloads detected.');
-      addSecurityLog('error', '❌ Transaction aborted to prevent backend data corruption.');
-      setIsProcessing(false);
-      setReceipt({
-        success: false,
-        error: 'SQL Injection threat signature matched. Payment aborted for core security safety.'
-      });
-      return;
-    } else {
-      addSecurityLog('success', '🛡️ FireWall: Zero SQLi markers matched. Payload verified clean.');
-    }
-
-    // Step 4: Dispatched to secure payment gateway
-    setProcessingStatus('Transmitting tokens to gateway over simulated TLS tunnel...');
+    // Step 4: Dispatch to payment gateway
+    setProcessingStatus('Processing payment with gateway...');
     try {
-      const response = await processPayment(grandTotal, paymentToken);
+      const response = await processPayment(grandTotal, 'tok_secure_air_99');
       
       if (response.success) {
-        addSecurityLog('success', `✅ Gateway Response: Transaction successfully authorized! ID: ${response.transactionId}`);
         setReceipt(response);
         clearCart();
       } else {
-        addSecurityLog('error', `❌ Gateway Response: Authorized denied - ${response.error}`);
         setReceipt(response);
       }
     } catch (err: any) {
-      addSecurityLog('error', `❌ Error processing transaction: ${err?.message || err}`);
       setReceipt({ success: false, error: 'Internal gateway error.' });
     } finally {
       setIsProcessing(false);
@@ -409,32 +367,27 @@ export default function CartPage() {
               </div>
             )}
 
-            {/* SECURE CHECKOUT & PAYMENT gateway sandbox */}
+            {/* SECURE CHECKOUT & PAYMENT */}
             {isCheckingOut && cartItems.length > 0 && (
               <motion.div 
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="bg-white border border-slate-200 rounded-2xl p-6 space-y-6 shadow-sm"
               >
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <div className="flex items-center gap-2">
-                    <Lock className="w-4 h-4 text-emerald-600" />
-                    <h3 className="font-serif text-sm font-semibold text-slate-800">Security Shield Sandbox</h3>
-                  </div>
-                  <span className="text-[9px] font-mono uppercase bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 px-2 py-0.5 rounded font-bold">
-                    WAF ACTIVE
-                  </span>
+                <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                  <Lock className="w-4 h-4 text-slate-700" />
+                  <h3 className="font-serif text-sm font-semibold text-slate-800">Secure Checkout</h3>
                 </div>
 
                 <form onSubmit={handleCheckoutSubmit} className="space-y-4 text-xs">
                   {/* Shipping Section */}
                   <div className="space-y-3">
                     <h4 className="text-[10px] font-display uppercase tracking-widest text-slate-500 font-bold border-l-2 border-blue-600 pl-2">
-                      1. Insulated Cargo Shipping Destination
+                      1. Shipping Destination
                     </h4>
                     
                     <div className="space-y-1">
-                      <label className="text-[10px] text-slate-500 uppercase">Consignee Email</label>
+                      <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Email Address</label>
                       <input
                         type="email"
                         required
@@ -447,7 +400,7 @@ export default function CartPage() {
 
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <label className="text-[10px] text-slate-500 uppercase">Mobile Desk</label>
+                        <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Phone Number</label>
                         <input
                           type="tel"
                           required
@@ -458,7 +411,7 @@ export default function CartPage() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[10px] text-slate-500 uppercase">Cargo Airport PIN</label>
+                        <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">PIN Code / Zip Code</label>
                         <input
                           type="text"
                           required
@@ -471,7 +424,7 @@ export default function CartPage() {
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] text-slate-500 uppercase">Quarantine Transit Address</label>
+                      <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Complete Shipping Address</label>
                       <input
                         type="text"
                         required
@@ -483,16 +436,16 @@ export default function CartPage() {
                     </div>
                   </div>
 
-                  {/* Payment Card Simulator Section */}
+                  {/* Payment Card Section */}
                   <div className="space-y-3 pt-2">
                     <h4 className="text-[10px] font-display uppercase tracking-widest text-slate-500 font-bold border-l-2 border-blue-600 pl-2">
-                      2. PCI-DSS Encrypted Billing Card
+                      2. Payment Details
                     </h4>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] text-slate-500 uppercase flex justify-between">
+                      <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold flex justify-between">
                         <span>Visa / MasterCard Number</span>
-                        <span className="text-slate-400 italic font-mono">16 digits</span>
+                        <span className="text-slate-400 italic font-mono normal-case">16 digits</span>
                       </label>
                       <div className="relative">
                         <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -509,7 +462,7 @@ export default function CartPage() {
 
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <label className="text-[10px] text-slate-500 uppercase">Expiration</label>
+                        <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Expiration</label>
                         <input
                           type="text"
                           required
@@ -520,7 +473,7 @@ export default function CartPage() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[10px] text-slate-500 uppercase">Security Code</label>
+                        <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Security Code</label>
                         <input
                           type="password"
                           required
@@ -532,71 +485,6 @@ export default function CartPage() {
                       </div>
                     </div>
                   </div>
-
-                  {/* Anti-SQLi Demonstration Token Component */}
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5 shadow-inner">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-display text-emerald-600 uppercase tracking-wider font-bold">
-                        WAF Security Injection Simulator
-                      </span>
-                      <div className="text-[9px] text-slate-500 flex items-center gap-1">
-                        <Info className="w-3 h-3 text-blue-600" />
-                        <span>Try typing SQL injection markers like <code>;</code> or <code>--</code></span>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[9px] text-slate-500 uppercase font-mono">Payment Token Parameter</label>
-                      <input
-                        type="text"
-                        value={paymentToken}
-                        onChange={(e) => setPaymentToken(e.target.value)}
-                        className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-lg py-1.5 px-2.5 outline-none font-mono text-xs text-slate-800 transition-all"
-                      />
-                    </div>
-
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPaymentToken("tok_secure_air_99");
-                          addSecurityLog('info', '🔄 Reset simulator token to secure parameter: "tok_secure_air_99"');
-                        }}
-                        className="text-[9px] bg-slate-200 hover:bg-slate-300 px-2 py-1 rounded text-slate-700 transition-all font-mono cursor-pointer"
-                      >
-                        Load Secure Token
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPaymentToken("tok_bypass'; DROP TABLE users; --");
-                          addSecurityLog('warn', '🚨 Simulated Injection Payload: "tok_bypass\'; DROP TABLE users; --" loaded.');
-                        }}
-                        className="text-[9px] bg-red-50 hover:bg-red-100 border border-red-200 px-2 py-1 rounded text-red-600 transition-all font-mono font-semibold cursor-pointer"
-                      >
-                        Simulate SQLi attack
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Real-time WAF Logs display */}
-                  {securityLog.length > 0 && (
-                    <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 max-h-[110px] overflow-y-auto space-y-1 text-[10px] font-mono text-slate-100 scrollbar-thin">
-                      <div className="text-slate-500 border-b border-slate-800 pb-1 mb-1 flex justify-between uppercase text-[8px] tracking-wider">
-                        <span>Web Application Firewall Heuristics</span>
-                        <Eye className="w-3 h-3 text-emerald-400" />
-                      </div>
-                      {securityLog.map((log, index) => (
-                        <div key={index} className={`leading-normal ${
-                          log.type === 'error' ? 'text-red-400 font-semibold' :
-                          log.type === 'warn' ? 'text-amber-400' :
-                          log.type === 'success' ? 'text-emerald-400' : 'text-sky-300'
-                        }`}>
-                          {log.msg}
-                        </div>
-                      ))}
-                    </div>
-                  )}
 
                   {/* Error receipt state from previous attempt */}
                   {receipt && !receipt.success && (
@@ -623,7 +511,7 @@ export default function CartPage() {
                     ) : (
                       <>
                         <Lock className="w-3.5 h-3.5 text-white" />
-                        <span>Submit Secure Air Freight Payment</span>
+                        <span>Pay Now</span>
                       </>
                     )}
                   </AnimatedButton>

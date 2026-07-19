@@ -19,15 +19,7 @@ const productSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      required: [true, 'Please specify a category'],
-      enum: {
-        values: [
-          'Tetra', 'Rasbora', 'Cichlid', 'Pleco', 'Shrimp', 'Snail', 'Rainbow', 
-          'Equipment', 'Angels', 'Gourami', 'Barbs', 'Dollar', 'Corydoras', 
-          'Betta', 'Loach', 'Killifish', 'Ricefish', 'Livebearers', 'Others'
-        ],
-        message: '{VALUE} is not a valid category'
-      }
+      required: [true, 'Please specify a category']
     },
     scientificName: {
       type: String

@@ -62,6 +62,13 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [inStockOnly, setInStockOnly] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 15;
+
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedCategories, searchQuery, inStockOnly]);
 
   // Listen to temporary filters from dropdown navigation clicks
   useEffect(() => {
@@ -127,6 +134,14 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
 
     return items;
   }, [baseFishItems, selectedCategories, searchQuery, inStockOnly]);
+
+  const totalPages = Math.ceil(filteredItems.length / ITEMS_PER_PAGE);
+  const activePage = Math.min(currentPage, Math.max(1, totalPages));
+
+  const paginatedItems = useMemo(() => {
+    const startIndex = (activePage - 1) * ITEMS_PER_PAGE;
+    return filteredItems.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  }, [filteredItems, activePage]);
 
   const handleQtyChange = (itemId: string, delta: number) => {
     setQuantities(prev => {
@@ -275,7 +290,7 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
                     )}
                   </div>
                   
-                  <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-slate-200 select-none w-full">
+                  <div className="flex items-center gap-2 overflow-x-auto pb-2.5 pt-1 px-1 -mx-1 scrollbar-thin scrollbar-thumb-slate-200 select-none w-full touch-pan-x">
                     {ALLOWED_SUBCATEGORIES.map((category) => {
                       const isChecked = selectedCategories.includes(category);
                       return (
@@ -285,7 +300,7 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
                           className={`flex-shrink-0 px-3.5 py-2 rounded-xl text-xs font-display tracking-wider font-semibold transition-all duration-300 border cursor-pointer ${
                             isChecked 
                               ? 'bg-blue-600 text-white border-transparent shadow-[0_4px_12px_rgba(0,85,255,0.15)]' 
-                              : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:border-blue-400'
+                              : 'bg-white border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-400'
                           }`}
                         >
                           {category}
@@ -331,7 +346,7 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
 
           {/* Catalog Count Banner */}
           <div className="mb-6 flex justify-between items-center text-xs text-slate-400 font-mono">
-            <span>SHOWING {filteredItems.length} OF {selectedCategories.length > 0 ? 'UNION FILTERED' : baseFishItems.length} SELECTIONS</span>
+            <span>SHOWING {filteredItems.length > 0 ? `${Math.min((activePage - 1) * ITEMS_PER_PAGE + 1, filteredItems.length)}–${Math.min(activePage * ITEMS_PER_PAGE, filteredItems.length)}` : 0} OF {filteredItems.length} SELECTIONS</span>
             <span>CLIMATE PACKING COMPLIANT</span>
           </div>
 
@@ -351,17 +366,78 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-              {filteredItems.map((item) => (
-                <ProductCard
-                  key={item.id}
-                  item={item}
-                  quantity={quantities[item.id] || 1}
-                  onQtyChange={(delta) => handleQtyChange(item.id, delta)}
-                  onAddToCart={handleAddToCart}
-                />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                {paginatedItems.map((item) => (
+                  <ProductCard
+                    key={item.id}
+                    item={item}
+                    quantity={quantities[item.id] || 1}
+                    onQtyChange={(delta) => handleQtyChange(item.id, delta)}
+                    onAddToCart={handleAddToCart}
+                  />
+                ))}
+              </div>
+
+              {/* Pagination Controls */}
+              {totalPages > 1 && (
+                <div className="mt-12 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white border border-slate-200/80 px-6 py-4 rounded-2xl shadow-sm">
+                  <div className="text-xs font-mono text-slate-500 tracking-wider uppercase">
+                    Showing {Math.min((activePage - 1) * ITEMS_PER_PAGE + 1, filteredItems.length)}–{Math.min(activePage * ITEMS_PER_PAGE, filteredItems.length)} of {filteredItems.length} specimens
+                  </div>
+                  
+                  <div className="flex items-center gap-1.5 select-none">
+                    <button
+                      onClick={() => {
+                        if (currentPage > 1) {
+                          setCurrentPage(currentPage - 1);
+                          window.scrollTo({ top: 300, behavior: 'smooth' });
+                        }
+                      }}
+                      disabled={activePage === 1}
+                      className="p-2 bg-slate-50 border border-slate-200 hover:border-blue-400 disabled:opacity-40 rounded-xl text-slate-600 hover:text-blue-600 transition-all cursor-pointer disabled:cursor-not-allowed"
+                      aria-label="Previous page"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+                      const isCurrent = page === activePage;
+                      return (
+                        <button
+                          key={page}
+                          onClick={() => {
+                            setCurrentPage(page);
+                            window.scrollTo({ top: 300, behavior: 'smooth' });
+                          }}
+                          className={`w-9 h-9 flex items-center justify-center rounded-xl text-xs font-display tracking-wider font-semibold transition-all border cursor-pointer ${
+                            isCurrent
+                              ? 'bg-blue-600 border-transparent text-white shadow-[0_4px_12px_rgba(0,85,255,0.15)]'
+                              : 'bg-white border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-400 hover:bg-blue-50/30'
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      onClick={() => {
+                        if (currentPage < totalPages) {
+                          setCurrentPage(currentPage + 1);
+                          window.scrollTo({ top: 300, behavior: 'smooth' });
+                        }
+                      }}
+                      disabled={activePage === totalPages}
+                      className="p-2 bg-slate-50 border border-slate-200 hover:border-blue-400 disabled:opacity-40 rounded-xl text-slate-600 hover:text-blue-600 transition-all cursor-pointer disabled:cursor-not-allowed"
+                      aria-label="Next page"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
 

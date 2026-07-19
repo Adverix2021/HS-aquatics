@@ -1,0 +1,367 @@
+import React, { useState, useEffect } from 'react';
+import { createProduct, updateProduct, fetchCategories } from '../services/api';
+import { X, Loader2, Save, Sparkles, Image as ImageIcon } from 'lucide-react';
+
+interface Product {
+  _id: string;
+  title: string;
+  description: string;
+  price: number;
+  category: string;
+  scientificName?: string;
+  stockQuantity: number;
+  imageUrl: string;
+  liveArrivalGuarantee: boolean;
+}
+
+interface ProductFormModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+  product?: Product | null;
+}
+
+export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onClose, onSuccess, product }) => {
+  const isEditMode = !!product;
+
+  // Form Fields
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [price, setPrice] = useState<number | ''>('');
+  const [category, setCategory] = useState('');
+  const [scientificName, setScientificName] = useState('');
+  const [stockQuantity, setStockQuantity] = useState<number | ''>('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [liveArrivalGuarantee, setLiveArrivalGuarantee] = useState(true);
+
+  // UI State
+  const [categories, setCategories] = useState<any[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const loadCategories = async () => {
+      try {
+        const data = await fetchCategories();
+        setCategories(data.categories || []);
+      } catch (err) {
+        console.error('Error fetching categories in modal:', err);
+      }
+    };
+    loadCategories();
+  }, []);
+
+  useEffect(() => {
+    if (product) {
+      setTitle(product.title || '');
+      setDescription(product.description || '');
+      setPrice(product.price !== undefined ? product.price : '');
+      setCategory(product.category || '');
+      setScientificName(product.scientificName || '');
+      setStockQuantity(product.stockQuantity !== undefined ? product.stockQuantity : '');
+      setImageUrl(prod => product.imageUrl || '');
+      setLiveArrivalGuarantee(product.liveArrivalGuarantee !== undefined ? product.liveArrivalGuarantee : true);
+    } else {
+      // Clear fields for add mode
+      setTitle('');
+      setDescription('');
+      setPrice('');
+      setCategory('');
+      setScientificName('');
+      setStockQuantity('');
+      setImageUrl('');
+      setLiveArrivalGuarantee(true);
+    }
+    setError(null);
+  }, [product, isOpen]);
+
+  // Option B: Placeholder for Cloudinary or direct file upload.
+  // Currently defaults to Option A (plain text paste) but can be easily swapped.
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setError(null);
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    // For now we explain how Option (B) works. To implement Option (B), 
+    // uncomment and plug in your Cloudinary upload url below:
+    /*
+    const file = files[0];
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('upload_preset', 'YOUR_UNSIGNED_PRESET');
+    
+    try {
+      setSubmitting(true);
+      const res = await fetch('https://api.cloudinary.com/v1_1/YOUR_CLOUD_NAME/image/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      setImageUrl(data.secure_url);
+    } catch (err) {
+      setError('File upload failed. Defaulting to URL mode.');
+    } finally {
+      setSubmitting(false);
+    }
+    */
+    
+    setError('Client-side file uploading requires third-party keys. Please paste an image URL in the designated field instead.');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    // Basic Validation
+    if (!title.trim() || !description.trim() || price === '' || !category || stockQuantity === '' || !imageUrl.trim()) {
+      setError('Please fill in all required fields (Name, Description, Price, Category, Stock, Image URL)');
+      return;
+    }
+
+    if (Number(price) < 0 || Number(stockQuantity) < 0) {
+      setError('Price and Stock Quantity cannot be negative values.');
+      return;
+    }
+
+    setSubmitting(true);
+
+    const payload = {
+      title,
+      description,
+      price: Number(price),
+      category,
+      scientificName: scientificName.trim() || undefined,
+      stockQuantity: Number(stockQuantity),
+      imageUrl,
+      liveArrivalGuarantee,
+    };
+
+    try {
+      if (isEditMode && product) {
+        await updateProduct(product._id, payload);
+      } else {
+        await createProduct(payload);
+      }
+      onSuccess();
+      onClose();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to submit product data. Please check your inputs.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        
+        {/* Modal Header */}
+        <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-teal-600" />
+            <h3 className="font-serif text-lg font-bold text-slate-800">
+              {isEditMode ? 'Modify Specimen Specs' : 'Introduce New Aquatic Specimen'}
+            </h3>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg border border-slate-100 hover:bg-slate-50 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Modal Form body */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+          
+          {error && (
+            <div className="p-4 bg-red-50 border border-red-200 text-red-700 text-xs font-semibold rounded-xl leading-relaxed">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            {/* Title / Name */}
+            <div className="sm:col-span-2">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Product Title / Common Name <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Blue Diamond Guppy"
+                required
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800"
+              />
+            </div>
+
+            {/* Scientific Name */}
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Scientific Name <span className="text-slate-400 text-[9px]">(Optional)</span>
+              </label>
+              <input
+                type="text"
+                value={scientificName}
+                onChange={(e) => setScientificName(e.target.value)}
+                placeholder="e.g. Poecilia reticulata"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800"
+              />
+            </div>
+
+            {/* Category selection */}
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Category <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                required
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-700 font-semibold cursor-pointer"
+              >
+                <option value="">Choose category...</option>
+                {categories.map((cat) => (
+                  <option key={cat._id} value={cat.name}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Price INR */}
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Price (INR ₹) <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={price}
+                onChange={(e) => setPrice(e.target.value !== '' ? Number(e.target.value) : '')}
+                placeholder="e.g. 299"
+                required
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-mono transition-all text-slate-800 font-bold"
+              />
+            </div>
+
+            {/* Stock quantity */}
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Stock Quantity <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={stockQuantity}
+                onChange={(e) => setStockQuantity(e.target.value !== '' ? Number(e.target.value) : '')}
+                placeholder="e.g. 50"
+                required
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-mono transition-all text-slate-800 font-bold"
+              />
+            </div>
+
+            {/* Image URL Input (Option A) */}
+            <div className="sm:col-span-2 space-y-2">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Image Source / URL <span className="text-red-500">*</span>
+              </label>
+              <div className="relative">
+                <ImageIcon className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  placeholder="https://example.com/specimen.jpg"
+                  required
+                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800"
+                />
+              </div>
+
+              {/* Real File Input Placeholder for Option B */}
+              <div className="flex items-center gap-3 pt-1">
+                <label className="text-[10px] bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-600 font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg cursor-pointer transition-all">
+                  Upload file...
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageUpload}
+                    className="hidden"
+                  />
+                </label>
+                <span className="text-[10px] text-slate-400 font-medium">Or choose a local file (Option B Cloudinary preset setup)</span>
+              </div>
+            </div>
+
+            {/* Description Textarea */}
+            <div className="sm:col-span-2">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Specimen Description <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Write detailed acclimatization notes, feeding specifications, care difficulty, water parameters..."
+                required
+                rows={4}
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800 leading-relaxed"
+              />
+            </div>
+
+            {/* Live Arrival Guarantee checkbox */}
+            <div className="sm:col-span-2 flex items-center gap-3 bg-slate-50 p-4 border border-slate-100 rounded-xl">
+              <input
+                type="checkbox"
+                id="liveArrivalGuarantee"
+                checked={liveArrivalGuarantee}
+                onChange={(e) => setLiveArrivalGuarantee(e.target.checked)}
+                className="w-4 h-4 text-teal-600 focus:ring-teal-500 border-slate-300 rounded cursor-pointer"
+              />
+              <label htmlFor="liveArrivalGuarantee" className="text-xs font-medium text-slate-700 select-none cursor-pointer">
+                Include <strong className="text-teal-700">Live Arrival Guarantee</strong> (Recommended for live specimens)
+              </label>
+            </div>
+
+          </div>
+
+          {/* Form Actions footer */}
+          <div className="flex gap-3 justify-end pt-4 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              className="px-5 py-2.5 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-600 font-semibold text-xs rounded-xl transition-all cursor-pointer disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-xl transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Submitting specs...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{isEditMode ? 'Apply Spec Edits' : 'Deploy Specimen'}</span>
+                </>
+              )}
+            </button>
+          </div>
+
+        </form>
+
+      </div>
+    </div>
+  );
+};
+
+export default ProductFormModal;

@@ -1,6 +1,6 @@
 {
   "name": "HS Aquatics",
-  "description": "A premium aquarium livestock store showcasing fish, shrimps, snails, plants, and equipment with a high-end visual identity.",
+  "description": "A premium aquarium livestock store with an integrated secure Admin Dashboard for managing products, categories, stock, and taxonomies.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -21,9 +21,14 @@ export const getProducts = asyncHandler(async (req, res) => {
     query.inStock = inStock === 'true';
   }
 
-  // Search by title (regex case-insensitive)
+  // Search by title, scientificName, category, or description (regex case-insensitive)
   if (search) {
-    query.title = { $regex: search, $options: 'i' };
+    query.$or = [
+      { title: { $regex: search, $options: 'i' } },
+      { scientificName: { $regex: search, $options: 'i' } },
+      { category: { $regex: search, $options: 'i' } },
+      { description: { $regex: search, $options: 'i' } }
+    ];
   }
 
   const pageNum = parseInt(page, 10) || 1;

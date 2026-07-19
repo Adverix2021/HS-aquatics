@@ -59,7 +59,7 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
             window.location.hash = `#/product/${item.id}`;
           }
         }}
-        className="relative h-44 bg-gradient-to-br from-blue-100/40 via-slate-100 to-blue-100/20 bg-[length:150%_150%] bg-[position:0%_0%] group-hover:bg-[position:100%_100%] transition-all duration-500 flex items-center justify-center overflow-hidden border-b border-slate-300 cursor-pointer block"
+        className="relative h-28 xs:h-36 sm:h-44 bg-gradient-to-br from-blue-100/40 via-slate-100 to-blue-100/20 bg-[length:150%_150%] bg-[position:0%_0%] group-hover:bg-[position:100%_100%] transition-all duration-500 flex items-center justify-center overflow-hidden border-b border-slate-300 cursor-pointer block"
       >
         {/* Subtle shine effect overlay */}
         <div className="absolute inset-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/10 to-transparent -skew-x-12 -translate-x-[150%] group-hover:translate-x-[250%] transition-transform duration-1000 ease-out pointer-events-none" />
@@ -68,41 +68,41 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
         <div className="absolute inset-0 bg-gradient-to-t from-transparent to-blue-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
         
         {/* Animated animal representation */}
-        <FishIllustration category={item.category} name={item.name} className="w-36 h-36 transform group-hover:scale-105 transition-transform duration-500" />
+        <FishIllustration category={item.category} name={item.name} className="w-20 h-20 xs:w-28 xs:h-28 sm:w-36 sm:h-36 transform group-hover:scale-105 transition-transform duration-500" />
 
         {/* Category Label */}
-        <span className="absolute top-3 left-3 bg-slate-200 border border-slate-300 text-slate-700 text-[9px] font-display uppercase tracking-widest px-2 py-0.5 rounded">
+        <span className="absolute top-1.5 left-1.5 xs:top-3 xs:left-3 bg-slate-200 border border-slate-300 text-slate-700 text-[8px] xs:text-[9px] font-display uppercase tracking-widest px-1.5 py-0.5 rounded">
           {item.category}
         </span>
 
         {/* Stock Status Badge */}
-        <span className="absolute top-3 right-3 flex items-center gap-1.5 px-2 py-0.5 rounded text-[9px] font-display uppercase tracking-widest font-semibold bg-slate-100/90 border border-slate-300 shadow-sm">
+        <span className="absolute top-1.5 right-1.5 xs:top-3 xs:right-3 flex items-center gap-1.5 px-1.5 py-0.5 rounded text-[8px] xs:text-[9px] font-display uppercase tracking-widest font-semibold bg-slate-100/90 border border-slate-300 shadow-sm">
           <span className={`w-1.5 h-1.5 rounded-full ${item.inStock ? 'bg-blue-600' : 'bg-red-600'} animate-pulse`} />
           <span className={item.inStock ? 'text-slate-800' : 'text-red-700'}>
-            {item.inStock ? 'In Stock' : 'Out of Stock'}
+            {item.inStock ? 'In' : 'Out'}
           </span>
         </span>
 
         {/* Out of stock cover overlay */}
         {!item.inStock && (
-          <div className="absolute inset-0 bg-white/95 border border-slate-200/60 flex flex-col items-center justify-center p-4 text-center z-10" onClick={(e) => e.preventDefault()}>
-            <p className="text-red-700 text-[10px] font-display tracking-widest font-bold uppercase mb-3 px-3 py-1 bg-red-50 border border-red-100 rounded-md">
-              Awaiting Quarantine Clearance
+          <div className="absolute inset-0 bg-white/95 border border-slate-200/60 flex flex-col items-center justify-center p-2.5 text-center z-10" onClick={(e) => e.preventDefault()}>
+            <p className="text-red-700 text-[8px] xs:text-[10px] font-display tracking-widest font-bold uppercase mb-2 px-2 py-0.5 bg-red-50 border border-red-100 rounded">
+              Quarantine Hold
             </p>
             <AnimatedButton
               onClick={handleJoinWaitingList}
               variant="danger"
-              className="px-3.5 py-2 text-[9px]"
+              className="px-2.5 py-1.5 text-[8px] xs:text-[9px]"
             >
-              <Bell className="w-3 h-3" />
-              Join Waiting List
+              <Bell className="w-2.5 h-2.5" />
+              Join List
             </AnimatedButton>
           </div>
         )}
       </a>
 
       {/* Details Box */}
-      <div className="p-5 flex-1 flex flex-col justify-between">
+      <div className="p-3 xs:p-4 sm:p-5 flex-1 flex flex-col justify-between">
         <a
           href={`#/product/${item.id}`}
           onClick={(e) => {
@@ -113,56 +113,58 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
           }}
           className="cursor-pointer block flex-1 group"
         >
-          <h3 className="font-serif text-base text-slate-800 font-semibold line-clamp-1 group-hover:text-blue-600 transition-colors duration-300">
+          <h3 className="font-serif text-xs xs:text-sm sm:text-base text-slate-800 font-semibold line-clamp-1 group-hover:text-blue-600 transition-colors duration-300">
             {item.name}
           </h3>
 
           {/* Size / Metadata */}
           {item.metadata ? (
-            <p className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
+            <p className="text-[10px] xs:text-xs text-slate-500 mt-1 flex items-center gap-1">
               <span className="w-1 h-1 rounded-full bg-blue-600" />
               Size: {item.metadata}
             </p>
           ) : (
-            <p className="text-xs text-slate-400 mt-1 italic">Standard Size Specimen</p>
+            <p className="text-[10px] xs:text-xs text-slate-400 mt-1 italic">Standard Size Specimen</p>
           )}
 
           {/* Pricing Row */}
-          <div className="mt-4 flex flex-col gap-1.5">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-xl font-bold text-blue-600">₹{item.price}</span>
-              <span className="text-[9px] text-slate-400 uppercase tracking-widest font-mono">INR per unit</span>
+          <div className="mt-2.5 sm:mt-4 flex flex-col gap-1">
+            <div className="flex items-baseline gap-1">
+              <span className="text-sm xs:text-base sm:text-xl font-bold text-blue-600">₹{item.price}</span>
+              <span className="text-[8px] xs:text-[9px] text-slate-400 uppercase tracking-widest font-mono">INR</span>
             </div>
             
             {/* Bulk Offer Area */}
-            <div className="h-5 flex items-center">
+            <div className="h-4 sm:h-5 flex items-center">
               {renderBulkOfferBadge()}
             </div>
           </div>
         </a>
 
         {/* Action Controls */}
-        <div className="mt-5 pt-4 border-t border-slate-300 flex items-center justify-between gap-2">
+        <div className="mt-3 pt-3 border-t border-slate-300 flex flex-col xs:flex-row items-stretch xs:items-center justify-between gap-2">
           {/* Quantity selector */}
-          <div className="flex items-center bg-slate-200/60 border border-slate-300 rounded-xl px-2 py-1 scale-95 origin-left">
+          <div className="flex items-center justify-between xs:justify-start bg-slate-200/60 border border-slate-300 rounded-xl px-2 py-1 xs:py-1 w-full xs:w-auto shadow-sm">
             <button
-              onClick={() => onQtyChange(-1)}
+              onClick={(e) => { e.stopPropagation(); onQtyChange(-1); }}
               disabled={!item.inStock}
-              className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-20 transition-all cursor-pointer"
+              className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-20 transition-all cursor-pointer min-w-[28px] min-h-[28px] flex items-center justify-center"
+              aria-label="Decrease quantity"
             >
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M20 12H4" />
               </svg>
             </button>
-            <span className="w-6 text-center text-xs font-mono text-slate-700">
+            <span className="w-8 text-center text-xs font-mono text-slate-700 font-semibold select-none">
               {quantity}
             </span>
             <button
-              onClick={() => onQtyChange(1)}
+              onClick={(e) => { e.stopPropagation(); onQtyChange(1); }}
               disabled={!item.inStock}
-              className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-20 transition-all cursor-pointer"
+              className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-20 transition-all cursor-pointer min-w-[28px] min-h-[28px] flex items-center justify-center"
+              aria-label="Increase quantity"
             >
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
               </svg>
             </button>
@@ -173,10 +175,10 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
             onClick={() => onAddToCart(item, quantity)}
             disabled={!item.inStock}
             variant="primary"
-            className="flex-1 text-[10px] py-2.5 px-3 rounded-xl"
+            className="w-full xs:flex-1 text-[11px] py-3 px-3 rounded-xl font-bold tracking-wider uppercase h-11 flex items-center justify-center gap-1.5 shadow-sm"
           >
-            <Plus className="w-3.5 h-3.5" />
-            Add to Cart
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>Add to Cart</span>
           </AnimatedButton>
         </div>
       </div>

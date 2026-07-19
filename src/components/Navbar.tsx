@@ -225,17 +225,11 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
           {/* Logo */}
           <div className="flex-shrink-0 cursor-pointer flex items-center gap-1.5 sm:gap-2.5 shrink-0 select-none" onClick={() => handleNavClick('Fish')}>
             <img 
-              src="/file_00000000de1871f484cd95c1375fa7ac (1).png" 
+              src="/aquatic.png" 
               alt="Aquatics Logo" 
-              className="w-7 h-7 xs:w-8 xs:h-8 sm:w-10 sm:h-10 object-contain rounded-lg sm:rounded-xl shadow-[0_3px_10px_rgba(10,95,115,0.1)]"
+              className="w-10 h-10 xs:w-12 xs:h-12 sm:w-14 sm:h-14 object-contain rounded-lg sm:rounded-xl shadow-[0_3px_10px_rgba(10,95,115,0.1)]"
               referrerPolicy="no-referrer"
             />
-            <div className="flex flex-col justify-center">
-              <span className="font-serif text-xs xs:text-sm sm:text-lg lg:text-xl font-bold tracking-tight text-slate-800 leading-none flex items-center gap-0.5 sm:gap-1">
-                <span className="text-[#0055FF]">Aquatics</span>
-              </span>
-              <p className="text-[5px] xs:text-[6px] sm:text-[8px] font-display tracking-[0.15em] sm:tracking-[0.22em] text-slate-400 font-bold uppercase mt-0.5 sm:mt-1">LIVESTOCK STORE</p>
-            </div>
           </div>
 
           {/* Elegant Horizontal Navigation - Responsive Flow & Visible Dropdowns */}
@@ -412,7 +406,7 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white shadow-sm">
               <div className="flex items-center gap-2.5">
                 <img 
-                  src="/file_00000000de1871f484cd95c1375fa7ac (1).png" 
+                  src="/aquatic.png" 
                   alt="Aquatics Logo" 
                   className="w-9 h-9 object-contain rounded-xl shadow-sm"
                   referrerPolicy="no-referrer"

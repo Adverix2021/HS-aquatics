@@ -44,7 +44,7 @@ export default function Preloader({ onComplete }: PreloaderProps) {
             {/* Glowing core logo icon representation */}
             <div className="z-10 flex items-center justify-center w-20 h-20 rounded-full bg-white border border-[#E2E8F0] shadow-[0_10px_30px_rgba(10,95,115,0.08)] overflow-hidden p-2">
               <img 
-                src="/file_00000000de1871f484cd95c1375fa7ac (1).png" 
+                src="/aquatic.png" 
                 alt="HS Aquatics Logo" 
                 className="w-12 h-12 object-contain"
                 referrerPolicy="no-referrer"

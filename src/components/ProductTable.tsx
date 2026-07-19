@@ -1,0 +1,341 @@
+import React, { useState, useEffect } from 'react';
+import { fetchProducts, deleteProduct, fetchCategories } from '../services/api';
+import { Edit2, Trash2, Search, Filter, ChevronLeft, ChevronRight, AlertTriangle, Plus, RefreshCw } from 'lucide-react';
+
+interface Product {
+  _id: string;
+  title: string;
+  description: string;
+  price: number;
+  category: string;
+  scientificName?: string;
+  stockQuantity: number;
+  imageUrl: string;
+  liveArrivalGuarantee: boolean;
+}
+
+interface ProductTableProps {
+  onEditProduct: (product: Product) => void;
+  onAddProduct: () => void;
+  refreshTrigger: number;
+}
+
+export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAddProduct, refreshTrigger }) => {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  
+  // Filtering & Pagination State
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  // Deletion Confirmation State
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteName, setConfirmDeleteName] = useState<string>('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const loadProducts = async () => {
+    setLoading(true);
+    try {
+      const data = await fetchProducts({
+        search,
+        category,
+        page,
+        limit,
+      });
+      setProducts(data.products || []);
+      setTotalPages(data.totalPages || 1);
+      setTotalCount(data.totalCount || 0);
+    } catch (err) {
+      console.error('Error fetching products:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadCategories = async () => {
+    try {
+      const data = await fetchCategories();
+      setCategories(data.categories || []);
+    } catch (err) {
+      console.error('Error loading filter categories:', err);
+    }
+  };
+
+  useEffect(() => {
+    loadCategories();
+  }, []);
+
+  useEffect(() => {
+    loadProducts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, category, page, refreshTrigger]);
+
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearch(e.target.value);
+    setPage(1); // reset to first page when filtering
+  };
+
+  const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setCategory(e.target.value);
+    setPage(1); // reset to first page when filtering
+  };
+
+  const initiateDelete = (product: Product) => {
+    setConfirmDeleteId(product._id);
+    setConfirmDeleteName(product.title);
+    setDeleteError(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!confirmDeleteId) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteProduct(confirmDeleteId);
+      setConfirmDeleteId(null);
+      loadProducts(); // reload list
+    } catch (err: any) {
+      setDeleteError(err.response?.data?.message || 'Unable to delete product. Please try again.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      
+      {/* Search & Filter Controls bar */}
+      <div className="flex flex-col sm:flex-row gap-4 justify-between items-stretch sm:items-center bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+        <div className="flex-1 flex gap-3 max-w-xl">
+          {/* Search box */}
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={handleSearchChange}
+              placeholder="Search specimens by name..."
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-700"
+            />
+          </div>
+
+          {/* Category Dropdown */}
+          <div className="relative min-w-[160px]">
+            <Filter className="absolute left-3.5 top-3.5 w-3.5 h-3.5 text-slate-400" />
+            <select
+              value={category}
+              onChange={handleCategoryChange}
+              className="w-full pl-9 pr-8 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans appearance-none transition-all text-slate-600 font-semibold cursor-pointer"
+            >
+              <option value="">All Categories</option>
+              {categories.map((cat) => (
+                <option key={cat._id} value={cat.name}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Add Product Button */}
+        <button
+          onClick={onAddProduct}
+          className="bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Add New Product</span>
+        </button>
+      </div>
+
+      {/* Delete Confirmation Alert Modal */}
+      {confirmDeleteId && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-6">
+            <div className="flex items-start gap-4">
+              <div className="w-10 h-10 rounded-full bg-red-50 border border-red-100 flex items-center justify-center text-red-600 shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="font-serif text-base font-bold text-slate-800">Confirm Specimen Removal</h4>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Are you absolutely sure you want to remove <strong className="text-slate-800">"{confirmDeleteName}"</strong> from the HS Aquatics database? This action is permanent and cannot be undone.
+                </p>
+              </div>
+            </div>
+
+            {deleteError && (
+              <p className="text-xs font-semibold text-red-600 bg-red-50 p-3 rounded-xl border border-red-100">
+                {deleteError}
+              </p>
+            )}
+
+            <div className="flex gap-3 justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteId(null)}
+                disabled={deleting}
+                className="px-4 py-2 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-600 font-semibold text-xs rounded-xl transition-all cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={deleting}
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold text-xs rounded-xl transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {deleting ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Removing...</span>
+                  </>
+                ) : (
+                  <span>Confirm Delete</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Data Table */}
+      <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
+        {loading ? (
+          <div className="py-24 text-center space-y-3">
+            <div className="w-8 h-8 border-3 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p className="text-xs text-slate-400">Syncing live catalog specimens...</p>
+          </div>
+        ) : products.length === 0 ? (
+          <div className="py-24 text-center space-y-2">
+            <p className="text-sm font-semibold text-slate-700">No products found</p>
+            <p className="text-xs text-slate-400">Try loosening your search terms or selecting a different category filter.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-widest text-slate-400 sticky top-0">
+                  <th className="py-4 px-6 w-16 text-center">Image</th>
+                  <th className="py-4 px-6">Name</th>
+                  <th className="py-4 px-6">Category</th>
+                  <th className="py-4 px-6 text-center">Stock</th>
+                  <th className="py-4 px-6 text-right">Price (INR)</th>
+                  <th className="py-4 px-6 text-center w-24">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {products.map((prod) => {
+                  const isLowStock = prod.stockQuantity < 5;
+                  return (
+                    <tr key={prod._id} className="hover:bg-slate-50/40 transition-colors text-xs sm:text-sm text-slate-700">
+                      
+                      {/* Thumbnail Column */}
+                      <td className="py-3.5 px-6">
+                        <div className="flex justify-center">
+                          <img
+                            src={prod.imageUrl || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=150&q=80'}
+                            alt={prod.title}
+                            className="w-10 h-10 rounded-lg border border-slate-100 object-cover bg-slate-50 shadow-sm shrink-0"
+                            onError={(e) => {
+                              // fallback image if loaded URL errors out
+                              (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=150&q=80';
+                            }}
+                            referrerPolicy="no-referrer"
+                          />
+                        </div>
+                      </td>
+
+                      {/* Name Column */}
+                      <td className="py-3.5 px-6">
+                        <div>
+                          <p className="font-semibold text-slate-800">{prod.title}</p>
+                          {prod.scientificName && (
+                            <p className="text-[10px] text-slate-400 font-medium italic mt-0.5">{prod.scientificName}</p>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Category Column */}
+                      <td className="py-3.5 px-6">
+                        <span className="bg-slate-100 border border-slate-200/50 text-slate-600 px-2 py-0.5 rounded text-[10px] font-semibold tracking-wide uppercase">
+                          {prod.category}
+                        </span>
+                      </td>
+
+                      {/* Stock Column */}
+                      <td className="py-3.5 px-6 text-center font-mono">
+                        <span className={`font-bold ${isLowStock ? 'text-red-600 bg-red-50 border border-red-100 px-2 py-0.5 rounded' : 'text-slate-600'}`}>
+                          {prod.stockQuantity}
+                        </span>
+                      </td>
+
+                      {/* Price Column */}
+                      <td className="py-3.5 px-6 text-right font-mono font-semibold text-slate-800">
+                        ₹{prod.price?.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </td>
+
+                      {/* Action buttons Column */}
+                      <td className="py-3.5 px-6">
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            onClick={() => onEditProduct(prod)}
+                            title="Edit Specimen"
+                            className="p-1.5 rounded-lg border border-slate-100 hover:border-teal-200 bg-white text-slate-500 hover:text-teal-600 hover:bg-teal-50/30 transition-all cursor-pointer"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => initiateDelete(prod)}
+                            title="Delete Specimen"
+                            className="p-1.5 rounded-lg border border-slate-100 hover:border-red-200 bg-white text-slate-500 hover:text-red-600 hover:bg-red-50/30 transition-all cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Footer Pagination Controls */}
+        {!loading && products.length > 0 && (
+          <div className="py-4 px-6 border-t border-slate-100 flex items-center justify-between bg-slate-50/30 text-xs text-slate-500">
+            <p className="font-medium">
+              Showing page <strong className="text-slate-700">{page}</strong> of <strong className="text-slate-700">{totalPages}</strong> ({totalCount} total specimens)
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setPage((p) => Math.max(p - 1, 1))}
+                disabled={page === 1}
+                className="p-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 rounded-lg transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
+                disabled={page === totalPages}
+                className="p-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 rounded-lg transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+    </div>
+  );
+};
+
+export default ProductTable;

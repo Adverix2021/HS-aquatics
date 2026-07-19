@@ -1,0 +1,73 @@
+import React, { useState } from 'react';
+import Sidebar from '../components/Sidebar';
+import ProductTable from '../components/ProductTable';
+import ProductFormModal from '../components/ProductFormModal';
+
+interface Product {
+  _id: string;
+  title: string;
+  description: string;
+  price: number;
+  category: string;
+  scientificName?: string;
+  stockQuantity: number;
+  imageUrl: string;
+  liveArrivalGuarantee: boolean;
+}
+
+export const AdminProducts: React.FC = () => {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  const handleEditProduct = (product: Product) => {
+    setSelectedProduct(product);
+    setIsModalOpen(true);
+  };
+
+  const handleAddProduct = () => {
+    setSelectedProduct(null);
+    setIsModalOpen(true);
+  };
+
+  const handleFormSuccess = () => {
+    // Trigger table reload by updating key state
+    setRefreshTrigger((prev) => prev + 1);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex">
+      {/* Sidebar */}
+      <Sidebar />
+
+      {/* Main Content Workspace */}
+      <main className="flex-1 overflow-y-auto p-8 lg:p-10">
+        {/* Header Block */}
+        <div className="pb-6 border-b border-slate-200 mb-8">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-teal-600 font-display">Livestock & Equipment</span>
+          <h1 className="font-serif text-3xl font-bold text-slate-900 mt-1">Manage Products</h1>
+          <p className="text-xs text-slate-500 mt-2">
+            Create, update, and search HS Aquatics specimens, acclimation guidelines, prices, and catalog categories.
+          </p>
+        </div>
+
+        {/* Dynamic Specimen Table */}
+        <ProductTable
+          onEditProduct={handleEditProduct}
+          onAddProduct={handleAddProduct}
+          refreshTrigger={refreshTrigger}
+        />
+
+        {/* Create / Edit Form Popup Overlay */}
+        <ProductFormModal
+          isOpen={isModalOpen}
+          product={selectedProduct}
+          onClose={() => setIsModalOpen(false)}
+          onSuccess={handleFormSuccess}
+        />
+      </main>
+    </div>
+  );
+};
+
+export default AdminProducts;

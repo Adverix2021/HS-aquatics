@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Search, SlidersHorizontal, ArrowUpDown, Plus, Minus, Check, Sparkles, Tag } from 'lucide-react';
+import { Search, SlidersHorizontal, ArrowUpDown, Plus, Minus, Check, Sparkles, Tag, ChevronLeft, ChevronRight } from 'lucide-react';
 import { CatalogItem, PROCESSED_CATALOG } from '../lib/catalog';
 import FishIllustration from './FishIllustrations';
 import AnimatedButton from './AnimatedButton';
@@ -15,6 +15,13 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
   const [selectedSubcategory, setSelectedSubcategory] = useState('All');
   const [sortBy, setSortBy] = useState<'default' | 'price-asc' | 'price-desc' | 'name-asc'>('default');
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 15;
+
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [currentSection, searchTerm, selectedSubcategory, sortBy]);
 
   // 1. Filter items based on the active main section
   const sectionItems = useMemo(() => {
@@ -71,6 +78,14 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
 
     return result;
   }, [sectionItems, selectedSubcategory, searchTerm, sortBy]);
+
+  const totalPages = Math.ceil(filteredAndSortedItems.length / ITEMS_PER_PAGE);
+  const activePage = Math.min(currentPage, Math.max(1, totalPages));
+
+  const paginatedItems = useMemo(() => {
+    const startIndex = (activePage - 1) * ITEMS_PER_PAGE;
+    return filteredAndSortedItems.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  }, [filteredAndSortedItems, activePage]);
 
   // Handle quantity changes for individual cards
   const updateQty = (itemId: string, delta: number) => {
@@ -191,123 +206,183 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-          {filteredAndSortedItems.map((item) => {
-            const qty = getQty(item.id);
-            return (
-              <motion.div
-                key={item.id}
-                layout
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4 }}
-                className="group relative bg-slate-100 rounded-2xl border border-slate-300 hover:border-blue-500 shadow-sm hover:shadow-[0_8px_30px_rgba(0,85,255,0.08)] transition-all duration-500 overflow-hidden flex flex-col justify-between"
-              >
-                {/* Visual Top Area Wrapped in Link */}
-                <a
-                  href={`#/product/${item.id}`}
-                  onClick={(e) => {
-                    if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
-                      e.preventDefault();
-                      window.location.hash = `#/product/${item.id}`;
-                    }
-                  }}
-                  className="cursor-pointer block group"
+        <>
+          <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+            {paginatedItems.map((item) => {
+              const qty = getQty(item.id);
+              return (
+                <motion.div
+                  key={item.id}
+                  layout
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4 }}
+                  className="group relative bg-slate-100 rounded-2xl border border-slate-300 hover:border-blue-500 shadow-sm hover:shadow-[0_8px_30px_rgba(0,85,255,0.08)] transition-all duration-500 overflow-hidden flex flex-col justify-between"
                 >
-                  <div className="relative h-32 sm:h-48 bg-gradient-to-br from-blue-100/40 via-slate-100 to-blue-100/20 flex items-center justify-center overflow-hidden border-b border-slate-300">
-                    {/* Background accent glow */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-transparent to-blue-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                    
-                    {/* Illustration representation */}
-                    <FishIllustration category={item.category} name={item.name} className="w-24 h-24 sm:w-40 sm:h-40 transform group-hover:scale-105 transition-transform duration-500" />
- 
-                    {/* Left top category badge */}
-                    <span className="absolute top-2 left-2 sm:top-4 sm:left-4 bg-slate-200 border border-slate-300 text-slate-700 text-[8px] sm:text-[9px] font-display uppercase tracking-widest px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md">
-                      {item.category}
-                    </span>
- 
-                    {/* Right top stock/live status badge */}
-                    <span className={`absolute top-2 right-2 sm:top-4 sm:right-4 flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md text-[8px] sm:text-[9px] font-display uppercase tracking-widest font-semibold border ${
-                      item.inStock 
-                        ? 'bg-emerald-100/80 border-emerald-300 text-emerald-800' 
-                        : 'bg-red-100/80 border-red-200 text-red-800'
-                    }`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${item.inStock ? 'bg-emerald-600' : 'bg-[#D00000]'} animate-pulse`}></span>
-                      {item.inStock ? 'In Stock' : 'Out of Stock'}
-                    </span>
-                  </div>
- 
-                  {/* Body Info */}
-                  <div className="p-3 sm:p-6">
-                    {/* Title */}
-                    <h3 className="font-serif text-sm sm:text-lg text-slate-800 group-hover:text-blue-600 transition-colors duration-300 tracking-wide line-clamp-1">
-                      {item.name}
-                    </h3>
- 
-                    {/* Size metadata if available */}
-                    {item.metadata ? (
-                      <p className="text-[10px] sm:text-xs text-slate-500 mt-1 sm:mt-1.5 flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
-                        Size: {item.metadata}
-                      </p>
-                    ) : (
-                      <p className="text-[10px] sm:text-xs text-slate-400 mt-1 sm:mt-1.5 italic">Standard Size Specimen</p>
-                    )}
- 
-                    {/* Price and Bulk Info */}
-                    <div className="mt-2 sm:mt-4 flex flex-col gap-1 sm:gap-2">
-                      <div className="flex items-baseline gap-1 sm:gap-2">
-                        <span className="text-lg sm:text-2xl font-serif text-slate-800">₹{item.price}</span>
-                        <span className="text-[8px] sm:text-[10px] text-slate-400 uppercase tracking-widest font-mono">INR</span>
-                      </div>
+                  {/* Visual Top Area Wrapped in Link */}
+                  <a
+                    href={`#/product/${item.id}`}
+                    onClick={(e) => {
+                      if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+                        e.preventDefault();
+                        window.location.hash = `#/product/${item.id}`;
+                      }
+                    }}
+                    className="cursor-pointer block group"
+                  >
+                    <div className="relative h-28 xs:h-36 sm:h-48 bg-gradient-to-br from-blue-100/40 via-slate-100 to-blue-100/20 flex items-center justify-center overflow-hidden border-b border-slate-300">
+                      {/* Background accent glow */}
+                      <div className="absolute inset-0 bg-gradient-to-t from-transparent to-blue-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
                       
-                      {/* Bulk Pricing Promo */}
-                      <div className="h-5 sm:h-6 flex items-center">
-                        {renderBulkOfferBadge(item)}
+                      {/* Illustration representation */}
+                      <FishIllustration category={item.category} name={item.name} className="w-20 h-20 xs:w-28 xs:h-28 sm:w-36 sm:h-36 transform group-hover:scale-105 transition-transform duration-500" />
+   
+                      {/* Left top category badge */}
+                      <span className="absolute top-1.5 left-1.5 xs:top-3 xs:left-3 bg-slate-200 border border-slate-300 text-slate-700 text-[8px] xs:text-[9px] font-display uppercase tracking-widest px-1.5 py-0.5 rounded">
+                        {item.category}
+                      </span>
+   
+                      {/* Right top stock/live status badge */}
+                      <span className={`absolute top-1.5 right-1.5 xs:top-3 xs:right-3 flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] xs:text-[9px] font-display uppercase tracking-widest font-semibold border bg-slate-100/90 border-slate-300 shadow-sm`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${item.inStock ? 'bg-emerald-600' : 'bg-[#D00000]'} animate-pulse`}></span>
+                        {item.inStock ? 'In Stock' : 'Out'}
+                      </span>
+                    </div>
+   
+                    {/* Body Info */}
+                    <div className="p-2.5 xs:p-4 sm:p-6">
+                      {/* Title */}
+                      <h3 className="font-serif text-xs xs:text-sm sm:text-lg text-slate-800 group-hover:text-blue-600 transition-colors duration-300 tracking-wide line-clamp-1">
+                        {item.name}
+                      </h3>
+   
+                      {/* Size metadata if available */}
+                      {item.metadata ? (
+                        <p className="text-[9px] xs:text-[10px] sm:text-xs text-slate-500 mt-1 flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+                          Size: {item.metadata}
+                        </p>
+                      ) : (
+                        <p className="text-[9px] xs:text-[10px] sm:text-xs text-slate-400 mt-1 italic">Standard Size Specimen</p>
+                      )}
+   
+                      {/* Price and Bulk Info */}
+                      <div className="mt-2.5 sm:mt-4 flex flex-col gap-1 sm:gap-1.5">
+                        <div className="flex items-baseline gap-1 sm:gap-2">
+                          <span className="text-sm xs:text-base sm:text-2xl font-serif text-slate-800">₹{item.price}</span>
+                          <span className="text-[8px] xs:text-[9px] sm:text-[10px] text-slate-400 uppercase tracking-widest font-mono">INR</span>
+                        </div>
+                        
+                        {/* Bulk Pricing Promo */}
+                        <div className="h-4 sm:h-5 flex items-center">
+                          {renderBulkOfferBadge(item)}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </a>
- 
-                {/* Bottom Interactive Area */}
-                <div className="p-3 sm:p-6 pt-0 border-t border-slate-300 bg-slate-200/40 flex items-center justify-between gap-1.5 sm:gap-3">
-                  {/* Quantity controls */}
-                  <div className="flex items-center bg-slate-100 border border-slate-300 rounded-lg sm:rounded-xl px-1.5 sm:px-2.5 py-0.5 sm:py-1.5 scale-90 sm:scale-100 origin-left shadow-sm">
-                    <button 
-                      onClick={() => updateQty(item.id, -1)}
-                      className="p-1 text-slate-500 hover:text-slate-800 transition-all cursor-pointer"
+                  </a>
+   
+                  {/* Bottom Interactive Area */}
+                  <div className="p-2.5 xs:p-4 sm:p-6 pt-3 sm:pt-4 border-t border-slate-300 bg-slate-200/40 flex flex-col xs:flex-row items-stretch xs:items-center justify-between gap-2.5 sm:gap-3">
+                    {/* Quantity controls */}
+                    <div className="flex items-center justify-between xs:justify-start bg-slate-100 border border-slate-300 rounded-xl px-2 py-1 xs:py-1.5 shadow-sm w-full xs:w-auto">
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); updateQty(item.id, -1); }}
+                        className="p-1 text-slate-500 hover:text-slate-800 transition-all cursor-pointer min-w-[28px] min-h-[28px] flex items-center justify-center"
+                        disabled={!item.inStock}
+                        aria-label="Decrease quantity"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="w-8 text-center text-xs font-mono text-slate-700 font-semibold select-none">
+                        {qty}
+                      </span>
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); updateQty(item.id, 1); }}
+                        className="p-1 text-slate-500 hover:text-slate-800 transition-all cursor-pointer min-w-[28px] min-h-[28px] flex items-center justify-center"
+                        disabled={!item.inStock}
+                        aria-label="Increase quantity"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+   
+                    {/* Add to Cart button */}
+                    <AnimatedButton
+                      onClick={() => {
+                        onAddToCart(item, qty);
+                      }}
                       disabled={!item.inStock}
+                      variant="primary"
+                      className="w-full xs:flex-1 text-[11px] py-3 px-3 rounded-xl font-bold tracking-wider uppercase h-11 flex items-center justify-center gap-1.5 shadow-sm"
                     >
-                      <Minus className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                    </button>
-                    <span className="w-6 sm:w-8 text-center text-xs font-mono text-slate-700 font-medium">
-                      {qty}
-                    </span>
-                    <button 
-                      onClick={() => updateQty(item.id, 1)}
-                      className="p-1 text-slate-500 hover:text-slate-800 transition-all cursor-pointer"
-                      disabled={!item.inStock}
-                    >
-                      <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                    </button>
+                      <Plus className="w-4 h-4 shrink-0" />
+                      <span>Add to Cart</span>
+                    </AnimatedButton>
                   </div>
- 
-                  {/* Add to Cart button */}
-                  <AnimatedButton
-                    onClick={() => {
-                      onAddToCart(item, qty);
-                    }}
-                    disabled={!item.inStock}
-                    variant="primary"
-                    className="flex-1 text-[8px] sm:text-[10px] py-1.5 sm:py-3 px-2 sm:px-4 rounded-lg sm:rounded-xl font-semibold font-display tracking-widest uppercase"
-                  >
-                    Add<span className="hidden xs:inline"> to Cart</span>
-                  </AnimatedButton>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
+                </motion.div>
+              );
+            })}
+          </div>
+
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="mt-12 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white border border-slate-200/80 px-6 py-4 rounded-2xl shadow-sm">
+              <div className="text-xs font-mono text-slate-500 tracking-wider uppercase">
+                Showing {Math.min((activePage - 1) * ITEMS_PER_PAGE + 1, filteredAndSortedItems.length)}–{Math.min(activePage * ITEMS_PER_PAGE, filteredAndSortedItems.length)} of {filteredAndSortedItems.length} specimens
+              </div>
+              
+              <div className="flex items-center gap-1.5 select-none">
+                <button
+                  onClick={() => {
+                    if (currentPage > 1) {
+                      setCurrentPage(currentPage - 1);
+                      window.scrollTo({ top: 300, behavior: 'smooth' });
+                    }
+                  }}
+                  disabled={activePage === 1}
+                  className="p-2 bg-slate-50 border border-slate-200 hover:border-blue-400 disabled:opacity-40 rounded-xl text-slate-600 hover:text-blue-600 transition-all cursor-pointer disabled:cursor-not-allowed"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+                  const isCurrent = page === activePage;
+                  return (
+                    <button
+                      key={page}
+                      onClick={() => {
+                        setCurrentPage(page);
+                        window.scrollTo({ top: 300, behavior: 'smooth' });
+                      }}
+                      className={`w-9 h-9 flex items-center justify-center rounded-xl text-xs font-display tracking-wider font-semibold transition-all border cursor-pointer ${
+                        isCurrent
+                          ? 'bg-blue-600 border-transparent text-white shadow-[0_4px_12px_rgba(0,85,255,0.15)]'
+                          : 'bg-white border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-400 hover:bg-blue-50/30'
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  );
+                })}
+
+                <button
+                  onClick={() => {
+                    if (currentPage < totalPages) {
+                      setCurrentPage(currentPage + 1);
+                      window.scrollTo({ top: 300, behavior: 'smooth' });
+                    }
+                  }}
+                  disabled={activePage === totalPages}
+                  className="p-2 bg-slate-50 border border-slate-200 hover:border-blue-400 disabled:opacity-40 rounded-xl text-slate-600 hover:text-blue-600 transition-all cursor-pointer disabled:cursor-not-allowed"
+                  aria-label="Next page"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
