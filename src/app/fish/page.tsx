@@ -367,7 +367,7 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 xs:gap-4 sm:gap-6">
                 {paginatedItems.map((item) => (
                   <ProductCard
                     key={item.id}
@@ -381,12 +381,12 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
 
               {/* Pagination Controls */}
               {totalPages > 1 && (
-                <div className="mt-12 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white border border-slate-200/80 px-6 py-4 rounded-2xl shadow-sm">
-                  <div className="text-xs font-mono text-slate-500 tracking-wider uppercase">
+                <div className="mt-8 sm:mt-12 flex flex-col xs:flex-row items-center justify-between gap-3 bg-white border border-slate-200/80 px-4 sm:px-6 py-3 sm:py-4 rounded-xl sm:rounded-2xl shadow-sm">
+                  <div className="text-[10px] sm:text-xs font-mono text-slate-500 tracking-wider uppercase text-center xs:text-left">
                     Showing {Math.min((activePage - 1) * ITEMS_PER_PAGE + 1, filteredItems.length)}–{Math.min(activePage * ITEMS_PER_PAGE, filteredItems.length)} of {filteredItems.length} specimens
                   </div>
                   
-                  <div className="flex items-center gap-1.5 select-none">
+                  <div className="flex items-center gap-1 sm:gap-1.5 select-none">
                     <button
                       onClick={() => {
                         if (currentPage > 1) {
@@ -395,10 +395,10 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
                         }
                       }}
                       disabled={activePage === 1}
-                      className="p-2 bg-slate-50 border border-slate-200 hover:border-blue-400 disabled:opacity-40 rounded-xl text-slate-600 hover:text-blue-600 transition-all cursor-pointer disabled:cursor-not-allowed"
+                      className="p-1.5 sm:p-2 bg-slate-50 border border-slate-200 hover:border-blue-400 disabled:opacity-40 rounded-lg sm:rounded-xl text-slate-600 hover:text-blue-600 transition-all cursor-pointer disabled:cursor-not-allowed"
                       aria-label="Previous page"
                     >
-                      <ChevronLeft className="w-4 h-4" />
+                      <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     </button>
 
                     {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
@@ -410,7 +410,7 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
                             setCurrentPage(page);
                             window.scrollTo({ top: 300, behavior: 'smooth' });
                           }}
-                          className={`w-9 h-9 flex items-center justify-center rounded-xl text-xs font-display tracking-wider font-semibold transition-all border cursor-pointer ${
+                          className={`w-7 h-7 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-display tracking-wider font-semibold transition-all border cursor-pointer ${
                             isCurrent
                               ? 'bg-blue-600 border-transparent text-white shadow-[0_4px_12px_rgba(0,85,255,0.15)]'
                               : 'bg-white border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-400 hover:bg-blue-50/30'
@@ -429,10 +429,10 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
                         }
                       }}
                       disabled={activePage === totalPages}
-                      className="p-2 bg-slate-50 border border-slate-200 hover:border-blue-400 disabled:opacity-40 rounded-xl text-slate-600 hover:text-blue-600 transition-all cursor-pointer disabled:cursor-not-allowed"
+                      className="p-1.5 sm:p-2 bg-slate-50 border border-slate-200 hover:border-blue-400 disabled:opacity-40 rounded-lg sm:rounded-xl text-slate-600 hover:text-blue-600 transition-all cursor-pointer disabled:cursor-not-allowed"
                       aria-label="Next page"
                     >
-                      <ChevronRight className="w-4 h-4" />
+                      <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     </button>
                   </div>
                 </div>

@@ -19,7 +19,7 @@ import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 dotenv.config();
 
 // Connect to MongoDB Database
-connectDB();
+await connectDB();
 
 const app = express();
 const PORT = 3000;

@@ -32,7 +32,7 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 xs:gap-4 sm:gap-6">
           {plants.map((plant) => (
             <div key={plant.id} id={plant.id} className="bg-slate-100 rounded-2xl p-3 sm:p-6 border border-slate-300 hover:border-blue-500 hover:shadow-[0_8px_30px_rgba(0,85,255,0.08)] transition-all duration-300 flex flex-col justify-between">
               <div>
@@ -85,7 +85,7 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 xs:grid-cols-2 gap-4 sm:gap-6">
+        <div className="grid grid-cols-2 gap-2.5 xs:gap-4 sm:gap-6">
           {gear.map((item) => (
             <div key={item.id} id={item.id} className="bg-slate-100 rounded-2xl p-3 sm:p-6 border border-slate-300 hover:border-blue-500 hover:shadow-[0_8px_30px_rgba(0,85,255,0.08)] transition-all duration-300 flex flex-col justify-between">
               <div>
@@ -136,7 +136,7 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 xs:grid-cols-2 gap-4 sm:gap-6">
+        <div className="grid grid-cols-2 gap-2.5 xs:gap-4 sm:gap-6">
           {merch.map((item) => (
             <div key={item.id} id={item.id} className="bg-slate-100 rounded-2xl p-3 sm:p-6 border border-slate-300 hover:border-blue-500 hover:shadow-[0_8px_30px_rgba(0,85,255,0.08)] transition-all duration-300 flex flex-col justify-between">
               <div>

@@ -83,19 +83,28 @@ export const loginUser = asyncHandler(async (req, res) => {
   // Find user and explicitly select password since it has select: false
   const user = await User.findOne({ email }).select('+password');
 
-  if (user && (await user.matchPassword(password))) {
-    res.json({
-      success: true,
-      token: generateToken(user._id),
-      user: {
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        addresses: user.addresses
-      }
-    });
+  console.log('Login attempt for email:', email);
+  if (user) {
+    const isMatch = await user.matchPassword(password);
+    console.log('User found. Password match:', isMatch);
+    if (isMatch) {
+      res.json({
+        success: true,
+        token: generateToken(user._id),
+        user: {
+          _id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          addresses: user.addresses
+        }
+      });
+    } else {
+      res.status(401);
+      throw new Error('Invalid email or password');
+    }
   } else {
+    console.log('User not found');
     res.status(401);
     throw new Error('Invalid email or password');
   }
