@@ -35,7 +35,7 @@ app.use(
     crossOriginEmbedderPolicy: false
   })
 );
-app.use(cors());
+app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:3000' }));
 
 // Parse incoming JSON body payload
 app.use(express.json());

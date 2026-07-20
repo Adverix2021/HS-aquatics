@@ -29,14 +29,16 @@ export const AdminLogin: React.FC = () => {
         setError("This account doesn't have admin access. Customers are prohibited from accessing this workspace.");
       }
     } catch (err: any) {
+      console.error('Login error:', err);
       if (err.response) {
-        if (err.response.status === 401) {
-          setError('Invalid credentials. Please double check your email and password.');
-        } else {
-          setError(err.response.data?.message || 'Server returned an error. Please try again.');
-        }
+        // Server responded with an error
+        setError(err.response.data?.message || `Login failed (status ${err.response.status})`);
+      } else if (err.request) {
+        // No response received
+        setError('Could not reach the server. Check your connection or try again shortly.');
       } else {
-        setError('Network error. Unable to contact backend. Please check your internet connection.');
+        // Something else
+        setError(`Something went wrong: ${err.message}`);
       }
     } finally {
       setLoading(false);

@@ -2,7 +2,8 @@ import axios from 'axios';
 
 // Create central Axios instance pointing to the API prefix
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
   },
