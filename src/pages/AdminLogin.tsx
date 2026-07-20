@@ -15,6 +15,7 @@ export const AdminLogin: React.FC = () => {
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
+    console.log('Submitting login...');
     e.preventDefault();
     setError(null);
     setLoading(true);

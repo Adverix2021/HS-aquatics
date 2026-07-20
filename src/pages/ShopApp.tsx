@@ -112,17 +112,30 @@ export const ShopApp: React.FC = () => {
   
           {/* Hero Banner Area (changes contextually based on section, hidden on PDP) */}
           {currentSection !== 'Cart' && !selectedProduct && (
-            <section className="relative overflow-hidden pt-20 pb-24 border-b border-slate-200/80 bg-transparent">
-              {/* Background geometric accents */}
-              <div className="absolute top-0 right-1/4 w-[600px] h-[600px] bg-[#0055FF]/[0.01] rounded-full blur-[120px] pointer-events-none" />
-              <div className="absolute -bottom-20 left-1/4 w-[400px] h-[400px] bg-[#0055FF]/[0.005] rounded-full blur-[100px] pointer-events-none" />
+            <section className="relative overflow-hidden pt-20 pb-24 border-b border-slate-800 bg-[#040914] min-h-[500px] flex items-center">
+              {/* Background Ambient Glows */}
+              <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-blue-500/[0.08] rounded-full blur-[100px] pointer-events-none animate-pulse" />
+              <div className="absolute -bottom-20 left-1/4 w-[400px] h-[400px] bg-cyan-500/[0.05] rounded-full blur-[120px] pointer-events-none" />
+
+              {/* Background Video */}
+              <video 
+                autoPlay 
+                muted 
+                loop 
+                playsInline
+                preload="auto"
+                className="absolute inset-0 w-full h-full object-cover z-0"
+              >
+                <source src="/looops.mp4" type="video/mp4" />
+                Your browser does not support the video tag.
+              </video>
   
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center sm:text-left relative z-10">
-                <h1 className="font-serif text-4xl sm:text-6xl text-slate-900 font-medium leading-tight tracking-tight mb-6">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center sm:text-left relative z-[2] w-full">
+                <h1 className="font-serif text-4xl sm:text-6xl text-white font-medium leading-tight tracking-tight mb-6">
                   The Curated <br className="hidden sm:inline" />
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-slate-900 via-blue-600 to-blue-800 font-semibold italic">Aquatic Standard</span>
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-blue-200 to-blue-300 font-semibold italic">Aquatic Standard</span>
                 </h1>
-                <p className="mt-4 text-base sm:text-lg text-slate-600 max-w-2xl font-light leading-relaxed">
+                <p className="mt-4 text-base sm:text-lg text-slate-100 max-w-2xl font-light leading-relaxed">
                   Delivering highly acclimated, genetically immaculate specimens and pro-grade aquascaping gear across India. Every parcel is custom-insulated and oxygenated for prime health.
                 </p>
               </div>
