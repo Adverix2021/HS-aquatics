@@ -147,15 +147,19 @@ const connectDB = async () => {
     }
 
     // Seed default admin if none exists
-    const adminExists = await User.findOne({ role: 'admin' });
-    if (!adminExists) {
-      await User.create({
+    let admin = await User.findOne({ email: 'admin@hsaquatics.com' });
+    if (!admin) {
+      admin = await User.create({
         name: 'System Admin',
         email: 'admin@hsaquatics.com',
         password: 'adminpassword',
         role: 'admin'
       });
       console.log('[HS Aquatics] Seeded default admin account: admin@hsaquatics.com / adminpassword');
+    } else if (admin.role !== 'admin') {
+      admin.role = 'admin';
+      await admin.save();
+      console.log('[HS Aquatics] Updated existing user to admin role: admin@hsaquatics.com');
     }
   } catch (seedError) {
     console.error(`[HS Aquatics] Database seeding error: ${seedError.message}`);
