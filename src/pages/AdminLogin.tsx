@@ -33,7 +33,13 @@ export const AdminLogin: React.FC = () => {
       console.error('Login error:', err);
       if (err.response) {
         // Server responded with an error
-        setError(err.response.data?.message || `Login failed (status ${err.response.status})`);
+        const message =
+          typeof err.response.data === 'object' && err.response.data?.message
+            ? err.response.data.message
+            : err.response.status === 404
+            ? 'API endpoint not found (404). Check backend server routing.'
+            : `Login failed (status ${err.response.status})`;
+        setError(message);
       } else if (err.request) {
         // No response received
         setError('Could not reach the server. Check your connection or try again shortly.');
@@ -119,6 +125,12 @@ export const AdminLogin: React.FC = () => {
               <span>Sign In to Dashboard</span>
             )}
           </button>
+
+          <div className="pt-2 text-center">
+            <p className="text-[11px] text-slate-400">
+              Default Admin: <span className="font-mono text-slate-600 font-semibold">admin@hs.com</span> / <span className="font-mono text-slate-600 font-semibold">1234</span>
+            </p>
+          </div>
         </form>
       </div>
 
