@@ -9,6 +9,7 @@ import connectDB from './config/db.js';
 
 // Route imports
 import authRoutes from './routes/authRoutes.js';
+import { loginUser } from './controllers/authController.js';
 import productRoutes from './routes/productRoutes.js';
 import checkoutRoutes from './routes/checkoutRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
@@ -42,6 +43,8 @@ app.use(express.json());
 // Expose API Endpoints
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', authRoutes);
+app.post('/api/login', loginUser);
+app.post('/api/admin/login', loginUser);
 app.use('/api/products', productRoutes);
 app.use('/api/checkout', checkoutRoutes);
 app.use('/api/categories', categoryRoutes);
