@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import cors from 'cors';
 import helmet from 'helmet';
 import dotenv from 'dotenv';
+import { createServer as createViteServer } from 'vite';
 import connectDB from './config/db.js';
 
 // Route imports
@@ -24,18 +25,16 @@ await connectDB();
 const app = express();
 const PORT = 3000;
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-// Security Middlewares
+// Security Middlewares - allow iframe previews & wide origin access
 app.use(
   helmet({
-    // Disable contentSecurityPolicy to allow Vite asset reloading and iframe embedding smoothly
     contentSecurityPolicy: false,
-    crossOriginEmbedderPolicy: false
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: false,
+    frameguard: false
   })
 );
-app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:3000' }));
+app.use(cors({ origin: true, credentials: true }));
 
 // Parse incoming JSON body payload
 app.use(express.json());
@@ -55,33 +54,28 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Configure serving for Dev vs. Production modes
+// Vite middleware for development / static serving in production
 if (process.env.NODE_ENV !== 'production') {
-  // Dynamically import Vite server only in development to act as Express middleware
-  const { createServer: createViteServer } = await import('vite');
   const vite = await createViteServer({
     server: { middlewareMode: true },
-    appType: 'spa'
+    appType: 'spa',
   });
   app.use(vite.middlewares);
 } else {
-  // Serve compiled production build files
   const distPath = path.join(process.cwd(), 'dist');
   app.use(express.static(distPath));
-  
-  // SPA Fallback routing for non-API client requests
   app.get('*', (req, res) => {
     res.sendFile(path.join(distPath, 'index.html'));
   });
 }
 
-// Global 404 handler for unknown API endpoints
+// Global 404 handler for unmatched API routes
 app.use(notFound);
 
 // Centralized exception formatter
 app.use(errorHandler);
 
-// Listen on external 0.0.0.0 required for container routing ingress
+// Listen on external 0.0.0.0 port 3000 required for container routing ingress
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[HS Aquatics Backend] Server active in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+  console.log(`[HS Aquatics Backend] Server active on http://0.0.0.0:${PORT}`);
 });

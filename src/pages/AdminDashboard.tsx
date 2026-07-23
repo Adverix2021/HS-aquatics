@@ -1,39 +1,78 @@
 import React, { useState, useEffect } from 'react';
 import Sidebar from '../components/Sidebar';
-import { fetchProducts, fetchCategories } from '../services/api';
-import { Package, AlertTriangle, Tags, ShieldCheck, TrendingUp, RefreshCw } from 'lucide-react';
+import { collection, getDocs, query, orderBy } from 'firebase/firestore';
+import { db, auth } from '../lib/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
+import { Package, AlertTriangle, Tags, ShieldCheck, TrendingUp, RefreshCw, ShoppingBag, DollarSign } from 'lucide-react';
+
+interface ProductItem {
+  id: string;
+  title: string;
+  category?: string;
+  price?: number;
+  stockQuantity?: number;
+  imageUrl?: string;
+  scientificName?: string;
+}
+
+interface OrderItem {
+  id: string;
+  userId?: string;
+  totalPrice?: number;
+  status?: string;
+  createdAt?: string;
+  items?: any[];
+}
 
 export const AdminDashboard: React.FC = () => {
-  const [stats, setStats] = useState({
-    totalProducts: 0,
-    lowStockCount: 0,
-    totalCategories: 0,
-  });
-  const [recentLowStock, setRecentLowStock] = useState<any[]>([]);
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [orders, setOrders] = useState<OrderItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Check Admin Access via Firebase Auth
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      if (currentUser) {
+        // Force refresh ID token to get updated custom claims if any
+        const tokenResult = await currentUser.getIdTokenResult(true);
+        const hasAdminClaim = !!tokenResult.claims.admin || tokenResult.claims.role === 'admin';
+        const isWhitelistedEmail = currentUser.email === 'admin@hs.com' || currentUser.email === 'umairansari1609@gmail.com';
+        
+        setIsAdmin(hasAdminClaim || isWhitelistedEmail);
+      } else {
+        setIsAdmin(false);
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
+
   const loadDashboardData = async () => {
     try {
-      const [productsRes, categoriesRes] = await Promise.all([
-        fetchProducts({ limit: 1000 }), // fetch all to calculate correct numbers
-        fetchCategories(),
-      ]);
+      setLoading(true);
 
-      const productsList = productsRes.products || [];
-      const categoriesList = categoriesRes.categories || [];
+      // Fetch Products from Firestore
+      const productsQuery = query(collection(db, 'products'));
+      const productsSnapshot = await getDocs(productsQuery);
+      const loadedProducts: ProductItem[] = productsSnapshot.docs.map((docSnap) => ({
+        id: docSnap.id,
+        ...(docSnap.data() as Omit<ProductItem, 'id'>)
+      }));
 
-      const lowStock = productsList.filter((p: any) => p.stockQuantity < 5);
+      // Fetch Orders from Firestore
+      const ordersQuery = query(collection(db, 'orders'));
+      const ordersSnapshot = await getDocs(ordersQuery);
+      const loadedOrders: OrderItem[] = ordersSnapshot.docs.map((docSnap) => ({
+        id: docSnap.id,
+        ...(docSnap.data() as Omit<OrderItem, 'id'>)
+      }));
 
-      setStats({
-        totalProducts: productsRes.totalCount || productsList.length,
-        lowStockCount: lowStock.length,
-        totalCategories: categoriesList.length,
-      });
-
-      setRecentLowStock(lowStock.slice(0, 5));
+      setProducts(loadedProducts);
+      setOrders(loadedOrders);
     } catch (err) {
-      console.error('Error loading dashboard stats:', err);
+      console.error('Error fetching Firestore dashboard data:', err);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -41,13 +80,42 @@ export const AdminDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    loadDashboardData();
-  }, []);
+    if (isAdmin) {
+      loadDashboardData();
+    } else if (isAdmin === false) {
+      setLoading(false);
+    }
+  }, [isAdmin]);
 
   const handleRefresh = () => {
     setRefreshing(true);
     loadDashboardData();
   };
+
+  const totalRevenue = orders.reduce((sum, order) => sum + (order.totalPrice || 0), 0);
+  const lowStockItems = products.filter((p) => (p.stockQuantity ?? 0) < 5);
+
+  if (isAdmin === false) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-8 max-w-md w-full text-center shadow-sm">
+          <div className="w-12 h-12 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <h2 className="text-xl font-bold font-serif text-slate-900 mb-2">Access Denied</h2>
+          <p className="text-xs text-slate-500 mb-6 leading-relaxed">
+            You do not have administrative permissions to view the HS Aquatics Control Hub. Please contact system support or log in with an administrator account.
+          </p>
+          <a
+            href="/admin/login"
+            className="inline-block bg-teal-600 text-white text-xs font-semibold px-5 py-2.5 rounded-xl hover:bg-teal-700 transition-colors shadow-sm"
+          >
+            Go to Admin Login
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
@@ -56,12 +124,13 @@ export const AdminDashboard: React.FC = () => {
 
       {/* Main Workspace */}
       <main className="flex-1 overflow-y-auto p-8 lg:p-10">
-        
         {/* Top Header */}
         <div className="flex items-center justify-between pb-6 border-b border-slate-200">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-teal-600 font-display">System Overview</span>
-            <h1 className="font-serif text-3xl font-bold text-slate-900 mt-1">Dashboard</h1>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-teal-600 font-display">
+              Firestore Control Center
+            </span>
+            <h1 className="font-serif text-3xl font-bold text-slate-900 mt-1">Admin Dashboard</h1>
           </div>
           <button
             onClick={handleRefresh}
@@ -69,129 +138,138 @@ export const AdminDashboard: React.FC = () => {
             className="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-50 transition-all shadow-sm cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            <span>{refreshing ? 'Syncing...' : 'Sync System'}</span>
+            <span>{refreshing ? 'Syncing...' : 'Sync Firestore'}</span>
           </button>
         </div>
 
         {loading ? (
           <div className="h-[calc(100vh-180px)] flex flex-col items-center justify-center">
             <div className="w-10 h-10 border-4 border-teal-600 border-t-transparent rounded-full animate-spin"></div>
-            <p className="mt-4 text-xs font-sans text-slate-400">Assembling workspace matrix...</p>
+            <p className="mt-4 text-xs font-sans text-slate-400">Loading Firestore collections...</p>
           </div>
         ) : (
           <div className="mt-8 space-y-8">
-            
             {/* Staff Welcome Banner */}
             <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
               <div className="space-y-2">
                 <div className="inline-flex items-center gap-1.5 bg-teal-50 border border-teal-100 text-teal-700 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Secure Session Enforced</span>
+                  <span>Firebase Firestore Enforced</span>
                 </div>
-                <h3 className="font-serif text-xl font-bold text-slate-800">Welcome to HS Aquatics Control Hub</h3>
+                <h3 className="font-serif text-xl font-bold text-slate-800">HS Aquatics Control Hub</h3>
                 <p className="text-xs text-slate-500 leading-relaxed max-w-2xl">
-                  Manage high-acclimated livestock, botanical catalogs, and real-time category registries. All operations are dynamically logged and secured via modern API endpoints.
+                  Real-time management of livestock catalogs, customer orders, and category registries in region <span className="font-mono text-teal-700">asia-southeast1</span>.
                 </p>
               </div>
               <div className="px-5 py-3.5 bg-slate-50 rounded-xl border border-slate-100 shrink-0 text-center sm:text-left">
-                <span className="text-[10px] block font-bold text-slate-400 uppercase tracking-wider">Logistics Speed</span>
-                <span className="text-sm font-semibold text-slate-800">100% System Healthy</span>
+                <span className="text-[10px] block font-bold text-slate-400 uppercase tracking-wider">Status</span>
+                <span className="text-sm font-semibold text-teal-600">Admin Verified</span>
               </div>
             </div>
 
             {/* Stat Cards Row */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              
-              {/* Stat 1: Total Products */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+              {/* Stat 1: Total Revenue */}
               <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm hover:border-slate-300 transition-all group">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Total Specimens</p>
-                    <p className="text-4xl font-serif font-bold text-slate-900 mt-2">{stats.totalProducts}</p>
+                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Total Revenue</p>
+                    <p className="text-3xl font-serif font-bold text-slate-900 mt-2">
+                      ₹{totalRevenue.toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                  <div className="w-12 h-12 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-600 transition-colors group-hover:bg-teal-100">
+                    <DollarSign className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className="mt-4 flex items-center gap-1 text-[10px] text-teal-600 font-semibold font-display">
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  <span>Calculated from {orders.length} orders</span>
+                </div>
+              </div>
+
+              {/* Stat 2: Total Orders */}
+              <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm hover:border-slate-300 transition-all group">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Total Orders</p>
+                    <p className="text-3xl font-serif font-bold text-slate-900 mt-2">{orders.length}</p>
+                  </div>
+                  <div className="w-12 h-12 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-600 transition-colors group-hover:bg-teal-100">
+                    <ShoppingBag className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className="mt-4 text-[10px] text-slate-500 font-medium">Synced from Firestore</div>
+              </div>
+
+              {/* Stat 3: Total Products */}
+              <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm hover:border-slate-300 transition-all group">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Total Products</p>
+                    <p className="text-3xl font-serif font-bold text-slate-900 mt-2">{products.length}</p>
                   </div>
                   <div className="w-12 h-12 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-600 transition-colors group-hover:bg-teal-100">
                     <Package className="w-5 h-5" />
                   </div>
                 </div>
-                <div className="mt-4 flex items-center gap-1 text-[10px] text-teal-600 font-semibold font-display">
-                  <TrendingUp className="w-3.5 h-3.5" />
-                  <span>Fully indexed and synchronized</span>
-                </div>
+                <div className="mt-4 text-[10px] text-slate-500 font-medium">Catalog items</div>
               </div>
 
-              {/* Stat 2: Low Stock */}
+              {/* Stat 4: Low Stock */}
               <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm hover:border-slate-300 transition-all group">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Low Stock Items</p>
-                    <p className={`text-4xl font-serif font-bold mt-2 ${stats.lowStockCount > 0 ? 'text-red-600' : 'text-slate-900'}`}>
-                      {stats.lowStockCount}
+                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Low Stock</p>
+                    <p className={`text-3xl font-serif font-bold mt-2 ${lowStockItems.length > 0 ? 'text-red-600' : 'text-slate-900'}`}>
+                      {lowStockItems.length}
                     </p>
                   </div>
                   <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors ${
-                    stats.lowStockCount > 0 
-                      ? 'bg-red-50 border border-red-100 text-red-600 group-hover:bg-red-100' 
+                    lowStockItems.length > 0
+                      ? 'bg-red-50 border border-red-100 text-red-600 group-hover:bg-red-100'
                       : 'bg-teal-50 border border-teal-100 text-teal-600 group-hover:bg-teal-100'
                   }`}>
                     <AlertTriangle className="w-5 h-5" />
                   </div>
                 </div>
-                <div className="mt-4 text-[10px] text-slate-500 font-medium">
-                  {stats.lowStockCount > 0 
-                    ? `Warning: ${stats.lowStockCount} items have less than 5 quantity` 
-                    : 'All livestock levels are perfectly normal'}
-                </div>
+                <div className="mt-4 text-[10px] text-slate-500 font-medium">Quantity &lt; 5</div>
               </div>
-
-              {/* Stat 3: Total Categories */}
-              <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm hover:border-slate-300 transition-all group">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Active Categories</p>
-                    <p className="text-4xl font-serif font-bold text-slate-900 mt-2">{stats.totalCategories}</p>
-                  </div>
-                  <div className="w-12 h-12 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-600 transition-colors group-hover:bg-teal-100">
-                    <Tags className="w-5 h-5" />
-                  </div>
-                </div>
-                <div className="mt-4 text-[10px] text-slate-500 font-medium">
-                  Dynamic category nodes mapped
-                </div>
-              </div>
-
             </div>
 
-            {/* Low Stock Watch Section */}
+            {/* Recent Orders Section */}
             <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
-              <div className="p-6 border-b border-slate-100 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-red-500" />
-                <h3 className="font-serif text-base font-bold text-slate-800">Low Stock Alert Panel (<span className="text-xs font-mono font-bold text-red-600">Stock &lt; 5</span>)</h3>
+              <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <ShoppingBag className="w-4 h-4 text-teal-600" />
+                  <h3 className="font-serif text-base font-bold text-slate-800">
+                    Recent Firestore Orders ({orders.length})
+                  </h3>
+                </div>
               </div>
-              {recentLowStock.length === 0 ? (
+              {orders.length === 0 ? (
                 <div className="p-8 text-center">
-                  <p className="text-xs text-slate-400 font-medium">Awesome! No specimens are running low on stock at this moment.</p>
+                  <p className="text-xs text-slate-400 font-medium">No orders recorded in Firestore yet.</p>
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100">
-                  {recentLowStock.map((prod) => (
-                    <div key={prod._id} className="p-5 flex items-center justify-between text-xs sm:text-sm">
-                      <div className="flex items-center gap-4">
-                        <img 
-                          src={prod.imageUrl || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=150&q=80'} 
-                          alt={prod.title} 
-                          className="w-9 h-9 object-cover rounded-lg border border-slate-100 shrink-0"
-                          referrerPolicy="no-referrer"
-                        />
-                        <div>
-                          <p className="font-semibold text-slate-800">{prod.title}</p>
-                          <p className="text-[10px] text-slate-400 font-medium">{prod.category} • {prod.scientificName || 'No scientific name'}</p>
-                        </div>
+                  {orders.slice(0, 5).map((order) => (
+                    <div key={order.id} className="p-5 flex items-center justify-between text-xs sm:text-sm">
+                      <div>
+                        <p className="font-mono font-bold text-slate-800">Order #{order.id.slice(0, 8)}</p>
+                        <p className="text-[10px] text-slate-400 font-medium">User: {order.userId || 'Guest'}</p>
                       </div>
-                      <div className="text-right">
-                        <span className="font-semibold text-red-600 bg-red-50 border border-red-100 px-2.5 py-1 rounded-full text-[10px] font-mono">
-                          {prod.stockQuantity} Left
+                      <div className="text-right flex items-center gap-4">
+                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
+                          order.status === 'Delivered'
+                            ? 'bg-teal-50 text-teal-700 border border-teal-100'
+                            : 'bg-amber-50 text-amber-700 border border-amber-100'
+                        }`}>
+                          {order.status || 'Pending'}
                         </span>
-                        <p className="text-[10px] text-slate-400 font-mono mt-1">₹{prod.price?.toLocaleString('en-IN')}</p>
+                        <p className="text-sm font-bold text-slate-900 font-mono">
+                          ₹{order.totalPrice?.toLocaleString('en-IN') || 0}
+                        </p>
                       </div>
                     </div>
                   ))}
@@ -199,6 +277,47 @@ export const AdminDashboard: React.FC = () => {
               )}
             </div>
 
+            {/* Low Stock Watch Section */}
+            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
+              <div className="p-6 border-b border-slate-100 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-red-500" />
+                <h3 className="font-serif text-base font-bold text-slate-800">
+                  Low Stock Watch (<span className="text-xs font-mono font-bold text-red-600">Stock &lt; 5</span>)
+                </h3>
+              </div>
+              {lowStockItems.length === 0 ? (
+                <div className="p-8 text-center">
+                  <p className="text-xs text-slate-400 font-medium">All products have sufficient stock levels.</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {lowStockItems.map((prod) => (
+                    <div key={prod.id} className="p-5 flex items-center justify-between text-xs sm:text-sm">
+                      <div className="flex items-center gap-4">
+                        <img
+                          src={prod.imageUrl || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=150&q=80'}
+                          alt={prod.title}
+                          className="w-9 h-9 object-cover rounded-lg border border-slate-100 shrink-0"
+                          referrerPolicy="no-referrer"
+                        />
+                        <div>
+                          <p className="font-semibold text-slate-800">{prod.title}</p>
+                          <p className="text-[10px] text-slate-400 font-medium">{prod.category || 'Livestock'}</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-semibold text-red-600 bg-red-50 border border-red-100 px-2.5 py-1 rounded-full text-[10px] font-mono">
+                          {prod.stockQuantity ?? 0} Left
+                        </span>
+                        <p className="text-[10px] text-slate-400 font-mono mt-1">
+                          ₹{prod.price?.toLocaleString('en-IN') || 0}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </main>

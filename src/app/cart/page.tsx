@@ -23,12 +23,14 @@ import { calculateBulkPrice, CatalogItem } from '../../lib/catalog';
 import { processPayment } from '../../lib/payment';
 import FishIllustration from '../../components/FishIllustrations';
 import AnimatedButton from '../../components/AnimatedButton';
+import RazorpayCheckoutModal from '../../components/RazorpayCheckoutModal';
 
 export default function CartPage() {
   const { cartItems, updateQuantity, removeFromCart, clearCart } = useCart();
 
   // Checkout visual workflow states
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [isRazorpayModalOpen, setIsRazorpayModalOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
@@ -353,17 +355,28 @@ export default function CartPage() {
                   </div>
                 </div>
 
-                {!isCheckingOut && (
-                  <AnimatedButton
-                    onClick={() => setIsCheckingOut(true)}
+                <div className="space-y-2 pt-2">
+                  <button
+                    onClick={() => setIsRazorpayModalOpen(true)}
                     disabled={cartItems.length === 0}
-                    variant="primary"
-                    className="w-full py-3.5"
+                    className="w-full py-3.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
-                    <span>Proceed to Secured Checkout</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </AnimatedButton>
-                )}
+                    <CreditCard className="w-4 h-4" />
+                    <span>Pay with Razorpay Gateway</span>
+                  </button>
+
+                  {!isCheckingOut && (
+                    <AnimatedButton
+                      onClick={() => setIsCheckingOut(true)}
+                      disabled={cartItems.length === 0}
+                      variant="secondary"
+                      className="w-full py-3"
+                    >
+                      <span>Standard Form Checkout</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </AnimatedButton>
+                  )}
+                </div>
               </div>
             )}
 
@@ -522,6 +535,25 @@ export default function CartPage() {
 
         </div>
       )}
+
+      {/* Razorpay Express Checkout Modal */}
+      <RazorpayCheckoutModal
+        isOpen={isRazorpayModalOpen}
+        onClose={() => setIsRazorpayModalOpen(false)}
+        cartItems={cartItems.map((c) => ({
+          item: {
+            id: c.item.id,
+            title: c.item.name,
+            price: c.item.price
+          },
+          quantity: c.quantity
+        }))}
+        totalAmount={grandTotal}
+        onSuccess={(orderId) => {
+          clearCart();
+          setIsRazorpayModalOpen(false);
+        }}
+      />
     </div>
   );
 }
