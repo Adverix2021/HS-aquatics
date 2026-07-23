@@ -42,9 +42,17 @@ api.interceptors.response.use(
 );
 
 // Named API calls as requested:
-export const loginAdmin = async (email, password) => {
-  const response = await api.post('/auth/login', { email, password });
-  return response.data;
+export const loginAdmin = async (email: string, password: string) => {
+  try {
+    const response = await api.post('/auth/login', { email, password });
+    return response.data;
+  } catch (err: any) {
+    if (err.response?.status === 404) {
+      const response = await api.post('/admin/login', { email, password });
+      return response.data;
+    }
+    throw err;
+  }
 };
 
 interface FetchProductsFilters {

@@ -123,7 +123,20 @@ export const RazorpayCheckoutModal: React.FC<RazorpayCheckoutModalProps> = ({
       }
     } catch (err: any) {
       console.error('Sign-in error:', err);
-      setError(err.message || 'Authentication failed. Please try again.');
+      const isDomainError =
+        err.code === 'auth/unauthorized-domain' ||
+        (err.message && err.message.toLowerCase().includes('unauthorized-domain')) ||
+        (err.message && err.message.toLowerCase().includes('unauthorized domain'));
+
+      if (isDomainError) {
+        const currentHost = window.location.host;
+        setError(
+          `Firebase Authorization Required: Domain "${currentHost}" is not listed in your Firebase Auth settings. To enable Google Sign-In, go to Firebase Console > Authentication > Settings > Authorized domains and add "${currentHost}". In the meantime, guest checkout has been enabled for you below!`
+        );
+        setIsGuest(true);
+      } else {
+        setError(err.message || 'Authentication failed. Please try again.');
+      }
     } finally {
       setAuthLoading(false);
     }

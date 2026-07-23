@@ -41,6 +41,7 @@ app.use(express.json());
 
 // Expose API Endpoints
 app.use('/api/auth', authRoutes);
+app.use('/api/admin', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/checkout', checkoutRoutes);
 app.use('/api/categories', categoryRoutes);

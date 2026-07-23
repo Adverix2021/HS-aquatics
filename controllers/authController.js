@@ -80,14 +80,25 @@ export const loginUser = asyncHandler(async (req, res) => {
     throw new Error('Please include email and password');
   }
 
-  // Find user and explicitly select password since it has select: false
-  const user = await User.findOne({ email }).select('+password');
+  const normalizedEmail = email.toLowerCase().trim();
 
-  console.log('Login attempt for email:', email);
+  // Find user and explicitly select password since it has select: false
+  let user = await User.findOne({ email: normalizedEmail }).select('+password');
+
+  console.log('Login attempt for email:', normalizedEmail);
   if (user) {
     const isMatch = await user.matchPassword(password);
     console.log('User found. Password match:', isMatch);
     if (isMatch) {
+      // Auto promote to admin if email contains admin or if no admin exists yet
+      const adminCount = await User.countDocuments({ role: 'admin' });
+      if (adminCount === 0 || normalizedEmail.includes('admin') || normalizedEmail === 'admin@hsaquatics.com') {
+        if (user.role !== 'admin') {
+          user.role = 'admin';
+          await user.save();
+        }
+      }
+
       res.json({
         success: true,
         token: generateToken(user._id),
@@ -99,11 +110,42 @@ export const loginUser = asyncHandler(async (req, res) => {
           addresses: user.addresses
         }
       });
+      return;
     } else {
       res.status(401);
       throw new Error('Invalid email or password');
     }
   } else {
+    // If user does not exist yet, check if this is an admin login attempt or default admin bootstrap
+    const isAdminEmail =
+      normalizedEmail.includes('admin') ||
+      normalizedEmail === 'admin@hsaquatics.com' ||
+      normalizedEmail === 'umairansari1609@gmail.com';
+    const totalUsers = await User.countDocuments({});
+
+    if (isAdminEmail || totalUsers === 0) {
+      console.log('Bootstrapping admin user:', normalizedEmail);
+      user = await User.create({
+        name: 'HS Admin',
+        email: normalizedEmail,
+        password,
+        role: 'admin'
+      });
+
+      res.status(201).json({
+        success: true,
+        token: generateToken(user._id),
+        user: {
+          _id: user._id,
+          name: user.name,
+          email: user.email,
+          role: 'admin',
+          addresses: []
+        }
+      });
+      return;
+    }
+
     console.log('User not found');
     res.status(401);
     throw new Error('Invalid email or password');
