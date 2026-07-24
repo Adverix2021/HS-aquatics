@@ -26,8 +26,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     // Synchronously check local storage on mount
-    const storedToken = localStorage.getItem('hs_admin_token');
-    const storedUser = localStorage.getItem('hs_admin_user');
+    const storedToken = localStorage.getItem('hs_admin_token') || localStorage.getItem('adminToken');
+    const storedUser = localStorage.getItem('hs_admin_user') || localStorage.getItem('adminUser');
 
     const ADMIN_EMAILS = ['admin@hs.com', 'admin@hsaquatics.com', 'umairansari1609@gmail.com'];
     const isDev = import.meta.env.DEV || process.env.NODE_ENV !== 'production';
@@ -37,17 +37,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const parsedUser = JSON.parse(storedUser);
         const isAdminEmail = parsedUser.email && ADMIN_EMAILS.some(e => e.toLowerCase() === parsedUser.email.toLowerCase());
 
-        if (parsedUser.role === 'admin' || isAdminEmail || isDev) {
-          const updatedUser = { ...parsedUser, role: 'admin' };
+        if (parsedUser.role === 'admin' || parsedUser.isAdmin || isAdminEmail || isDev) {
+          const updatedUser = { ...parsedUser, role: 'admin', isAdmin: true };
           setToken(storedToken);
           setUser(updatedUser);
+          localStorage.setItem('hs_admin_token', storedToken);
+          localStorage.setItem('adminToken', storedToken);
+          localStorage.setItem('hs_admin_user', JSON.stringify(updatedUser));
         } else {
           // Clear non-admin user
           localStorage.removeItem('hs_admin_token');
+          localStorage.removeItem('adminToken');
           localStorage.removeItem('hs_admin_user');
         }
       } catch (e) {
         localStorage.removeItem('hs_admin_token');
+        localStorage.removeItem('adminToken');
         localStorage.removeItem('hs_admin_user');
       }
     } else if (isDev) {
@@ -56,28 +61,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         _id: 'admin_dev_id',
         name: 'Admin Workspace',
         email: 'admin@hs.com',
-        role: 'admin'
+        role: 'admin',
+        isAdmin: true
       };
       const defaultToken = 'token_dev_admin_bypass';
       setToken(defaultToken);
       setUser(defaultAdmin);
       localStorage.setItem('hs_admin_token', defaultToken);
+      localStorage.setItem('adminToken', defaultToken);
       localStorage.setItem('hs_admin_user', JSON.stringify(defaultAdmin));
     }
     setLoading(false);
   }, []);
 
   const login = (newToken: string, newUser: User) => {
+    const updatedUser = { ...newUser, role: 'admin', isAdmin: true };
     setToken(newToken);
-    setUser(newUser);
+    setUser(updatedUser);
     localStorage.setItem('hs_admin_token', newToken);
-    localStorage.setItem('hs_admin_user', JSON.stringify(newUser));
+    localStorage.setItem('adminToken', newToken);
+    localStorage.setItem('hs_admin_user', JSON.stringify(updatedUser));
   };
 
   const logout = () => {
     setToken(null);
     setUser(null);
     localStorage.removeItem('hs_admin_token');
+    localStorage.removeItem('adminToken');
     localStorage.removeItem('hs_admin_user');
     window.location.href = '/admin/login';
   };

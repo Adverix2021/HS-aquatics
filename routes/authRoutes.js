@@ -1,5 +1,5 @@
 import express from 'express';
-import { registerUser, loginUser } from '../controllers/authController.js';
+import { registerUser, loginUser, verifyAdminToken } from '../controllers/authController.js';
 
 const router = express.Router();
 
@@ -7,6 +7,8 @@ const router = express.Router();
 router.post('/register', registerUser);
 router.post('/login', loginUser);
 router.post('/admin/login', loginUser);
-router.post('/', loginUser);
+router.get('/verify-token', verifyAdminToken);
+router.get('/admin/verify-token', verifyAdminToken);
 
 export default router;
+
