@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { loginAdmin } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { ShieldCheck, Eye, EyeOff, Loader2 } from 'lucide-react';
@@ -13,6 +13,10 @@ export const AdminLogin: React.FC = () => {
 
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const redirectNotice = (location.state as { notification?: string; message?: string })?.notification ||
+    (location.state as { notification?: string; message?: string })?.message;
 
   const handleSubmit = async (e: React.FormEvent) => {
     console.log('Submitting login...');
@@ -54,6 +58,12 @@ export const AdminLogin: React.FC = () => {
           <h1 className="font-serif text-2xl font-bold text-slate-900 tracking-tight">HS Aquatics</h1>
           <p className="text-xs font-sans text-slate-500 tracking-wide mt-1">Admin Dashboard Workspace</p>
         </div>
+
+        {redirectNotice && !error && (
+          <div className="mt-6 p-4 bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium rounded-xl leading-relaxed">
+            {redirectNotice}
+          </div>
+        )}
 
         {error && (
           <div className="mt-6 p-4 bg-red-50 border border-red-200 text-red-700 text-xs font-medium rounded-xl leading-relaxed">
