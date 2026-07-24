@@ -16,23 +16,31 @@ const connectDB = async () => {
   let mongoServer = null;
 
   try {
-    if (!mongoUri) {
-      console.log('[HS Aquatics] No MONGO_URI environment variable detected. Initializing in-memory MongoDB database...');
-      mongoServer = await MongoMemoryServer.create();
-      mongoUri = mongoServer.getUri();
-    }
-
-    const conn = await mongoose.connect(mongoUri);
-    console.log(`[HS Aquatics] MongoDB Connected: ${conn.connection.host}`);
-  } catch (error) {
-    console.warn(`[HS Aquatics] Primary database connection failed: ${error.message}. Falling back to in-memory MongoDB database...`);
-    try {
+    if (mongoUri) {
+      console.log('[HS Aquatics] Connecting to MongoDB...');
+      await mongoose.connect(mongoUri, {
+        serverSelectionTimeoutMS: 2000,
+      });
+      console.log(`[HS Aquatics] MongoDB Connected: ${mongoose.connection.host}`);
+    } else {
+      console.log('[HS Aquatics] No MONGO_URI specified, attempting in-memory database...');
       mongoServer = await MongoMemoryServer.create();
       mongoUri = mongoServer.getUri();
       await mongoose.connect(mongoUri);
-      console.log(`[HS Aquatics] MongoDB In-Memory Database Fallback Connected: ${mongoUri}`);
+      console.log(`[HS Aquatics] In-Memory MongoDB Connected.`);
+    }
+  } catch (error) {
+    const briefMessage = error.message ? error.message.split('\n')[0] : 'Timeout';
+    console.warn(`[HS Aquatics] Primary MongoDB skipped/failed (${briefMessage}). Attempting fallback...`);
+    try {
+      if (!mongoServer) {
+        mongoServer = await MongoMemoryServer.create();
+        mongoUri = mongoServer.getUri();
+        await mongoose.connect(mongoUri);
+        console.log(`[HS Aquatics] In-Memory MongoDB Fallback Connected.`);
+      }
     } catch (fallbackError) {
-      console.error(`[HS Aquatics] Database connection fallback failed: ${fallbackError.message}`);
+      console.warn(`[HS Aquatics] In-Memory MongoDB unavailable (${fallbackError.message}). Operating with Firestore/Direct API mode.`);
       return;
     }
   }

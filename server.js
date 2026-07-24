@@ -22,8 +22,10 @@ import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 // Initialize dotenv environment variables
 dotenv.config();
 
-// Connect to MongoDB Database
-await connectDB();
+// Connect to MongoDB Database in background
+connectDB().catch((err) => {
+  console.warn('[HS Aquatics] DB initialization notice:', err?.message || err);
+});
 
 const app = express();
 const PORT = 3000;
