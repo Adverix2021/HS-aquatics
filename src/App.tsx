@@ -5,6 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import ShopApp from './pages/ShopApp';
 import AdminLogin from './pages/AdminLogin';
 import AdminDashboard from './pages/AdminDashboard';
+import AdminOrders from './pages/AdminOrders';
 import AdminProducts from './pages/AdminProducts';
 import CategoryManager from './pages/CategoryManager';
 
@@ -25,6 +26,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <AdminDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/orders"
+            element={
+              <ProtectedRoute>
+                <AdminOrders />
               </ProtectedRoute>
             }
           />

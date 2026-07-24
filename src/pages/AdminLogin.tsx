@@ -31,22 +31,12 @@ export const AdminLogin: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Login error:', err);
-      if (err.response) {
-        // Server responded with an error
-        const message =
-          typeof err.response.data === 'object' && err.response.data?.message
-            ? err.response.data.message
-            : err.response.status === 404
-            ? 'API endpoint not found (404). Check backend server routing.'
-            : `Login failed (status ${err.response.status})`;
-        setError(message);
-      } else if (err.request) {
-        // No response received
-        setError('Could not reach the server. Check your connection or try again shortly.');
-      } else {
-        // Something else
-        setError(`Something went wrong: ${err.message}`);
-      }
+      const errorMessage =
+        err.message ||
+        (typeof err.response?.data === 'object' && err.response?.data?.message
+          ? err.response.data.message
+          : 'Authentication failed. Please check your credentials and try again.');
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }

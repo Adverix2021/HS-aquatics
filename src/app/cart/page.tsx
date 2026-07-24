@@ -15,34 +15,28 @@ import {
   ArrowRight, 
   ChevronLeft,
   RefreshCw,
-  Eye,
-  Info
+  QrCode
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
-import { calculateBulkPrice, CatalogItem } from '../../lib/catalog';
+import { calculateBulkPrice } from '../../lib/catalog';
 import { processPayment } from '../../lib/payment';
 import FishIllustration from '../../components/FishIllustrations';
 import AnimatedButton from '../../components/AnimatedButton';
-import RazorpayCheckoutModal from '../../components/RazorpayCheckoutModal';
+import UpiCheckoutModal from '../../components/UpiCheckoutModal';
 
 export default function CartPage() {
   const { cartItems, updateQuantity, removeFromCart, clearCart } = useCart();
 
   // Checkout visual workflow states
   const [isCheckingOut, setIsCheckingOut] = useState(false);
-  const [isRazorpayModalOpen, setIsRazorpayModalOpen] = useState(false);
+  const [isUpiModalOpen, setIsUpiModalOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
-  const [city, setCity] = useState('');
   const [zip, setZip] = useState('');
   const [cardNumber, setCardNumber] = useState('');
   const [expiry, setExpiry] = useState('');
   const [cvc, setCvc] = useState('');
-  
-  // Security Sandbox details (allows the user to test normal vs malicious SQLi/XSS tokens)
-  const [paymentToken, setPaymentToken] = useState('tok_secure_air_99');
-  const [securityLog, setSecurityLog] = useState<{ type: 'info' | 'success' | 'warn' | 'error'; msg: string }[]>([]);
   
   // Transaction results
   const [isProcessing, setIsProcessing] = useState(false);
@@ -56,11 +50,6 @@ export default function CartPage() {
 
   const tax = React.useMemo(() => subtotal * 0.08, [subtotal]);
   const grandTotal = React.useMemo(() => subtotal + tax, [subtotal, tax]);
-
-  // Log sandbox operations to UI log
-  const addSecurityLog = (type: 'info' | 'success' | 'warn' | 'error', msg: string) => {
-    setSecurityLog(prev => [{ type, msg }, ...prev]);
-  };
 
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -355,14 +344,14 @@ export default function CartPage() {
                   </div>
                 </div>
 
-                <div className="space-y-2 pt-2">
+                <div className="space-y-2.5 pt-2">
                   <button
-                    onClick={() => setIsRazorpayModalOpen(true)}
+                    onClick={() => setIsUpiModalOpen(true)}
                     disabled={cartItems.length === 0}
                     className="w-full py-3.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
-                    <CreditCard className="w-4 h-4" />
-                    <span>Pay with Razorpay Gateway</span>
+                    <QrCode className="w-4 h-4" />
+                    <span>Pay with Direct UPI & Dynamic QR</span>
                   </button>
 
                   {!isCheckingOut && (
@@ -389,7 +378,20 @@ export default function CartPage() {
               >
                 <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
                   <Lock className="w-4 h-4 text-slate-700" />
-                  <h3 className="font-serif text-sm font-semibold text-slate-800">Secure Checkout</h3>
+                  <h3 className="font-serif text-sm font-semibold text-slate-800">Direct UPI & Standard Checkout</h3>
+                </div>
+
+                <div className="bg-teal-50 border border-teal-100 p-4 rounded-xl text-xs space-y-2">
+                  <p className="font-bold text-teal-800">Quick Direct UPI Express Modal Available</p>
+                  <p className="text-slate-600">Scan QR Code or deep link directly to GPay / PhonePe / Paytm with zero processing fees.</p>
+                  <button
+                    type="button"
+                    onClick={() => setIsUpiModalOpen(true)}
+                    className="mt-1 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>Launch UPI QR Checkout</span>
+                  </button>
                 </div>
 
                 <form onSubmit={handleCheckoutSubmit} className="space-y-4 text-xs">
@@ -457,7 +459,7 @@ export default function CartPage() {
 
                     <div className="space-y-1">
                       <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold flex justify-between">
-                        <span>Visa / MasterCard Number</span>
+                        <span>Card Number</span>
                         <span className="text-slate-400 italic font-mono normal-case">16 digits</span>
                       </label>
                       <div className="relative">
@@ -536,22 +538,23 @@ export default function CartPage() {
         </div>
       )}
 
-      {/* Razorpay Express Checkout Modal */}
-      <RazorpayCheckoutModal
-        isOpen={isRazorpayModalOpen}
-        onClose={() => setIsRazorpayModalOpen(false)}
+      {/* Direct UPI Express Checkout Modal */}
+      <UpiCheckoutModal
+        isOpen={isUpiModalOpen}
+        onClose={() => setIsUpiModalOpen(false)}
         cartItems={cartItems.map((c) => ({
           item: {
             id: c.item.id,
             title: c.item.name,
-            price: c.item.price
+            name: c.item.name,
+            price: c.item.price,
+            category: c.item.category
           },
           quantity: c.quantity
         }))}
         totalAmount={grandTotal}
-        onSuccess={(orderId) => {
+        onSuccess={() => {
           clearCart();
-          setIsRazorpayModalOpen(false);
         }}
       />
     </div>

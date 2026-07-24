@@ -1,7 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LayoutDashboard, Package, Tags, LogOut, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, ShoppingBag, Package, Tags, LogOut, ShieldCheck } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
   const { user, logout } = useAuth();
@@ -11,6 +11,11 @@ export const Sidebar: React.FC = () => {
       name: 'Dashboard',
       path: '/admin/dashboard',
       icon: LayoutDashboard,
+    },
+    {
+      name: 'Manage Orders',
+      path: '/admin/orders',
+      icon: ShoppingBag,
     },
     {
       name: 'Manage Products',

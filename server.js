@@ -1,5 +1,6 @@
 import express from 'express';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -13,6 +14,7 @@ import { loginUser } from './controllers/authController.js';
 import productRoutes from './routes/productRoutes.js';
 import checkoutRoutes from './routes/checkoutRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
+import orderRoutes from './routes/orderRoutes.js';
 
 // Error handler imports
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
@@ -48,6 +50,8 @@ app.post('/api/admin/login', loginUser);
 app.use('/api/products', productRoutes);
 app.use('/api/checkout', checkoutRoutes);
 app.use('/api/categories', categoryRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/admin/orders', orderRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
@@ -58,19 +62,24 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Vite middleware for development / static serving in production
-if (process.env.NODE_ENV !== 'production') {
+// Vite middleware for development / static serving in production if dist exists
+const distPath = path.join(process.cwd(), 'dist');
+const distIndex = path.join(distPath, 'index.html');
+
+if (process.env.NODE_ENV === 'production' && fs.existsSync(distIndex)) {
+  app.use(express.static(distPath));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) {
+      return next();
+    }
+    res.sendFile(distIndex);
+  });
+} else {
   const vite = await createViteServer({
     server: { middlewareMode: true },
     appType: 'spa',
   });
   app.use(vite.middlewares);
-} else {
-  const distPath = path.join(process.cwd(), 'dist');
-  app.use(express.static(distPath));
-  app.get('*', (req, res) => {
-    res.sendFile(path.join(distPath, 'index.html'));
-  });
 }
 
 // Global 404 handler for unmatched API routes

@@ -11,6 +11,7 @@ import { CatalogItem, PROCESSED_CATALOG } from '../lib/catalog';
 import { useCart } from '../context/CartContext';
 import { Sparkles, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import HeroBackground from '../components/HeroBackground';
 
 export const ShopApp: React.FC = () => {
   const [isPreloaded, setIsPreloaded] = useState(false);
@@ -112,34 +113,21 @@ export const ShopApp: React.FC = () => {
   
           {/* Hero Banner Area (changes contextually based on section, hidden on PDP) */}
           {currentSection !== 'Cart' && !selectedProduct && (
-            <section className="relative overflow-hidden pt-20 pb-24 border-b border-slate-800 bg-[#040914] min-h-[500px] flex items-center">
-              {/* Background Ambient Glows */}
-              <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-blue-500/[0.08] rounded-full blur-[100px] pointer-events-none animate-pulse" />
-              <div className="absolute -bottom-20 left-1/4 w-[400px] h-[400px] bg-cyan-500/[0.05] rounded-full blur-[120px] pointer-events-none" />
-
-              {/* Background Video */}
-              <video 
-                autoPlay 
-                muted 
-                loop 
-                playsInline
-                preload="auto"
-                className="absolute inset-0 w-full h-full object-cover z-0"
-              >
-                <source src="/looops.mp4" type="video/mp4" />
-                Your browser does not support the video tag.
-              </video>
-  
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center sm:text-left relative z-[2] w-full">
-                <h1 className="font-serif text-4xl sm:text-6xl text-white font-medium leading-tight tracking-tight mb-6">
+            <HeroBackground>
+              <div className="text-center sm:text-left">
+                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-[11px] font-semibold font-display tracking-widest text-cyan-300 uppercase mb-4 shadow-sm backdrop-blur-md">
+                  <Sparkles className="w-3 h-3 text-cyan-400" />
+                  <span>Sub-Tropical & Marine Collections</span>
+                </span>
+                <h1 className="font-serif text-4xl sm:text-6xl text-white font-medium leading-tight tracking-tight mb-6 drop-shadow-sm">
                   The Curated <br className="hidden sm:inline" />
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-blue-200 to-blue-300 font-semibold italic">Aquatic Standard</span>
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-100 to-sky-300 font-semibold italic">Aquatic Standard</span>
                 </h1>
-                <p className="mt-4 text-base sm:text-lg text-slate-100 max-w-2xl font-light leading-relaxed">
+                <p className="text-base sm:text-lg text-slate-200/90 max-w-2xl font-light leading-relaxed drop-shadow-xs">
                   Delivering highly acclimated, genetically immaculate specimens and pro-grade aquascaping gear across India. Every parcel is custom-insulated and oxygenated for prime health.
                 </p>
               </div>
-            </section>
+            </HeroBackground>
           )}
   
           {/* Core App Display Content */}

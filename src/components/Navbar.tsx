@@ -227,7 +227,7 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
             <img 
               src="/aquatic.png" 
               alt="Aquatics Logo" 
-              className="w-10 h-10 xs:w-12 xs:h-12 sm:w-14 sm:h-14 object-contain rounded-lg sm:rounded-xl shadow-[0_3px_10px_rgba(10,95,115,0.1)]"
+              className="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 object-contain rounded-lg sm:rounded-xl shadow-[0_2px_8px_rgba(10,95,115,0.1)] transition-transform hover:scale-105 shrink-0"
               referrerPolicy="no-referrer"
             />
           </div>

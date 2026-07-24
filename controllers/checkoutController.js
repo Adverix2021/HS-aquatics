@@ -197,3 +197,49 @@ export const verifyPayment = asyncHandler(async (req, res) => {
     throw new Error('Payment verification failed: Signature mismatch');
   }
 });
+
+/**
+ * @desc    Submit Direct UPI Checkout with 12-digit UTR Number
+ * @route   POST /api/checkout/upi
+ * @access  Public / Guest & Logged-In
+ */
+export const submitUpiCheckout = asyncHandler(async (req, res) => {
+  const { orderId, items, shippingAddress, customer, totalAmount, totalPrice, utrNumber } = req.body;
+
+  if (!utrNumber || !/^\d{12}$/.test(String(utrNumber).trim())) {
+    res.status(400);
+    throw new Error('Valid 12-digit UTR number is required for direct UPI payment.');
+  }
+
+  const generatedOrderId = orderId || `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+
+  const orderRecord = {
+    id: generatedOrderId,
+    orderId: generatedOrderId,
+    status: 'Pending Verification',
+    paymentMethod: 'Direct UPI',
+    utrNumber: String(utrNumber).trim(),
+    upiId: 'umairansari1609-1@okaxis',
+    customer: customer || {
+      name: shippingAddress?.fullName || 'Valued Customer',
+      email: shippingAddress?.email || '',
+      phone: shippingAddress?.phone || ''
+    },
+    shippingAddress: typeof shippingAddress === 'string' ? shippingAddress : JSON.stringify(shippingAddress),
+    items: items || [],
+    totalPrice: totalPrice || totalAmount || 0,
+    totalAmount: totalAmount || totalPrice || 0,
+    paymentStatus: 'Pending Verification',
+    createdAt: new Date().toISOString()
+  };
+
+  res.status(201).json({
+    success: true,
+    orderId: generatedOrderId,
+    status: 'Pending Verification',
+    utrNumber: String(utrNumber).trim(),
+    order: orderRecord,
+    message: 'Direct UPI Order received! We are verifying your UPI transaction.'
+  });
+});
+
