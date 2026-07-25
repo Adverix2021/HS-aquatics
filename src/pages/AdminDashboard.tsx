@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import Sidebar from '../components/Sidebar';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query } from 'firebase/firestore';
 import { db, auth } from '../lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { useAuth } from '../context/AuthContext';
-import { Package, AlertTriangle, Tags, ShieldCheck, TrendingUp, RefreshCw, ShoppingBag, DollarSign } from 'lucide-react';
+import { fetchProducts, fetchCategories } from '../services/api';
+import { Package, AlertTriangle, Tags, ShieldCheck, TrendingUp, RefreshCw, ShoppingBag, DollarSign, ArrowRight, Layers } from 'lucide-react';
 
 interface ProductItem {
   id: string;
@@ -29,6 +30,7 @@ export const AdminDashboard: React.FC = () => {
   const { isAdmin: contextIsAdmin } = useAuth();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [products, setProducts] = useState<ProductItem[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -74,25 +76,55 @@ export const AdminDashboard: React.FC = () => {
       setLoading(true);
 
       // Fetch Products from Firestore
-      const productsQuery = query(collection(db, 'products'));
-      const productsSnapshot = await getDocs(productsQuery);
-      const loadedProducts: ProductItem[] = productsSnapshot.docs.map((docSnap) => ({
-        id: docSnap.id,
-        ...(docSnap.data() as Omit<ProductItem, 'id'>)
-      }));
+      let loadedProducts: ProductItem[] = [];
+      try {
+        const productsQuery = query(collection(db, 'products'));
+        const productsSnapshot = await getDocs(productsQuery);
+        loadedProducts = productsSnapshot.docs.map((docSnap) => ({
+          id: docSnap.id,
+          ...(docSnap.data() as Omit<ProductItem, 'id'>)
+        }));
+      } catch (err) {
+        console.warn('Firestore products query issue, falling back to API:', err);
+      }
+
+      // If Firestore has 0 or few products, load full catalog via API service
+      if (loadedProducts.length === 0) {
+        const apiData = await fetchProducts({ limit: 0 });
+        if (apiData && apiData.products) {
+          loadedProducts = apiData.products.map((p: any) => ({
+            id: p._id,
+            title: p.title,
+            category: p.category,
+            price: p.price,
+            stockQuantity: p.stockQuantity,
+            imageUrl: p.imageUrl,
+            scientificName: p.scientificName
+          }));
+        }
+      }
+
+      // Fetch Categories via API service
+      const catData = await fetchCategories();
+      setCategories(catData.categories || []);
 
       // Fetch Orders from Firestore
-      const ordersQuery = query(collection(db, 'orders'));
-      const ordersSnapshot = await getDocs(ordersQuery);
-      const loadedOrders: OrderItem[] = ordersSnapshot.docs.map((docSnap) => ({
-        id: docSnap.id,
-        ...(docSnap.data() as Omit<OrderItem, 'id'>)
-      }));
+      let loadedOrders: OrderItem[] = [];
+      try {
+        const ordersQuery = query(collection(db, 'orders'));
+        const ordersSnapshot = await getDocs(ordersQuery);
+        loadedOrders = ordersSnapshot.docs.map((docSnap) => ({
+          id: docSnap.id,
+          ...(docSnap.data() as Omit<OrderItem, 'id'>)
+        }));
+      } catch (err) {
+        console.warn('Firestore orders query issue:', err);
+      }
 
       setProducts(loadedProducts);
       setOrders(loadedOrders);
     } catch (err) {
-      console.error('Error fetching Firestore dashboard data:', err);
+      console.error('Error fetching dashboard data:', err);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -138,12 +170,12 @@ export const AdminDashboard: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
       {/* Persistent Left Sidebar */}
       <Sidebar />
 
       {/* Main Workspace */}
-      <main className="flex-1 overflow-y-auto p-8 lg:p-10">
+      <main className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 lg:p-10">
         {/* Top Header */}
         <div className="flex items-center justify-between pb-6 border-b border-slate-200">
           <div>
@@ -208,22 +240,31 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* Stat 2: Total Orders */}
-              <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm hover:border-slate-300 transition-all group">
+              {/* Stat 2: Total Categories */}
+              <a
+                href="/admin/categories"
+                className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm hover:border-teal-300 hover:shadow-md transition-all group block"
+              >
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Total Orders</p>
-                    <p className="text-3xl font-serif font-bold text-slate-900 mt-2">{orders.length}</p>
+                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Categories</p>
+                    <p className="text-3xl font-serif font-bold text-slate-900 mt-2">{categories.length}</p>
                   </div>
                   <div className="w-12 h-12 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-600 transition-colors group-hover:bg-teal-100">
-                    <ShoppingBag className="w-5 h-5" />
+                    <Tags className="w-5 h-5" />
                   </div>
                 </div>
-                <div className="mt-4 text-[10px] text-slate-500 font-medium">Synced from Firestore</div>
-              </div>
+                <div className="mt-4 text-[10px] text-teal-600 font-semibold flex items-center gap-1">
+                  <span>Manage Taxonomy</span>
+                  <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-1" />
+                </div>
+              </a>
 
               {/* Stat 3: Total Products */}
-              <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm hover:border-slate-300 transition-all group">
+              <a
+                href="/admin/products"
+                className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm hover:border-teal-300 hover:shadow-md transition-all group block"
+              >
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Total Products</p>
@@ -233,8 +274,11 @@ export const AdminDashboard: React.FC = () => {
                     <Package className="w-5 h-5" />
                   </div>
                 </div>
-                <div className="mt-4 text-[10px] text-slate-500 font-medium">Catalog items</div>
-              </div>
+                <div className="mt-4 text-[10px] text-teal-600 font-semibold flex items-center gap-1">
+                  <span>Manage Products Catalog</span>
+                  <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-1" />
+                </div>
+              </a>
 
               {/* Stat 4: Low Stock */}
               <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm hover:border-slate-300 transition-all group">

@@ -211,29 +211,40 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
       </div>
 
       <div className="max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 sm:h-20 gap-1.5 sm:gap-3 md:gap-4">
+        <div className="flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-4 md:gap-6">
           
           {/* Mobile Hamburger Button */}
           <button
             onClick={() => setIsOpen(!isOpen)}
-            className="md:hidden p-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 hover:text-[#0055FF] hover:border-blue-400 transition-all cursor-pointer flex-shrink-0"
+            className="md:hidden p-2 rounded-xl bg-slate-100/80 border border-slate-200 text-slate-700 hover:text-blue-600 hover:border-blue-300 transition-all cursor-pointer shrink-0 min-h-[42px] min-w-[42px] flex items-center justify-center"
             aria-label="Toggle Menu"
           >
             {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
-          {/* Logo */}
-          <div className="flex-shrink-0 cursor-pointer flex items-center gap-1.5 sm:gap-2.5 shrink-0 select-none" onClick={() => handleNavClick('Fish')}>
+          {/* Brand & Logo */}
+          <div 
+            className="flex items-center gap-2 sm:gap-3 shrink-0 cursor-pointer select-none group" 
+            onClick={() => handleNavClick('Fish')}
+          >
             <img 
               src="/aquatic.png" 
-              alt="Aquatics Logo" 
-              className="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 object-contain rounded-lg sm:rounded-xl shadow-[0_2px_8px_rgba(10,95,115,0.1)] transition-transform hover:scale-105 shrink-0"
+              alt="HS Aquatics Logo" 
+              className="w-9 h-9 sm:w-11 sm:h-11 md:w-12 md:h-12 object-contain rounded-xl shadow-xs transition-transform group-hover:scale-105 shrink-0"
               referrerPolicy="no-referrer"
             />
+            <div className="flex flex-col justify-center">
+              <span className="font-serif text-base sm:text-lg md:text-xl font-bold tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors leading-none">
+                HS Aquatics
+              </span>
+              <span className="text-[9px] uppercase tracking-widest font-semibold text-blue-600 font-display mt-0.5 hidden xs:block">
+                Premium Store
+              </span>
+            </div>
           </div>
 
-          {/* Elegant Horizontal Navigation - Responsive Flow & Visible Dropdowns */}
-          <nav className="hidden md:flex items-center gap-0.5 md:gap-1 lg:gap-1.5 overflow-visible scrollbar-none py-1.5 flex-1 justify-start lg:justify-center px-1 md:px-2 select-none">
+          {/* Elegant Horizontal Navigation - Centered & Balanced */}
+          <nav className="hidden md:flex items-center gap-1 lg:gap-1.5 overflow-visible py-1 flex-1 justify-center px-2 select-none">
             {navItems.map((item) => {
               const isActive = currentSection === item;
 
@@ -242,20 +253,23 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
                   <div key={item} className="relative group shrink-0">
                     <button
                       onClick={() => handleNavClick(item)}
-                      className={`relative shrink-0 px-1.5 sm:px-2.5 lg:px-3.5 py-1 sm:py-2 text-[8px] sm:text-[10px] lg:text-[11px] font-display font-bold tracking-wider lg:tracking-widest uppercase transition-all duration-300 rounded-lg cursor-pointer flex items-center gap-0.5 sm:gap-1 ${
+                      className={`relative shrink-0 px-3 py-2 text-[11px] font-display font-bold tracking-wider uppercase transition-all duration-200 rounded-xl cursor-pointer flex items-center gap-1.5 ${
                         isActive 
-                          ? 'text-blue-600 border-b-2 border-blue-600 rounded-b-none pb-1 sm:pb-1.5 font-extrabold'
-                          : 'text-slate-600 hover:text-blue-600 hover:bg-blue-50/50 font-medium'
+                          ? 'text-blue-700 bg-blue-50 border border-blue-200 shadow-2xs font-extrabold'
+                          : 'text-slate-600 hover:text-blue-600 hover:bg-slate-100/80 font-semibold'
                       }`}
                     >
                       <span>{item}</span>
-                      <svg className="w-2 sm:w-2.5 h-2 sm:h-2.5 opacity-60 group-hover:rotate-180 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" /></svg>
+                      <svg className="w-3 h-3 opacity-60 group-hover:rotate-180 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" /></svg>
                     </button>
                     
                     {/* Two-Column Premium Dropdown Menu */}
                     <div className="absolute left-1/2 -translate-x-1/2 top-full pt-2 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transform translate-y-[10px] group-hover:translate-y-0 transition-all duration-[250ms] ease-out z-50">
-                      <div className="w-[400px] bg-white text-[#475569] p-6 rounded-lg shadow-[0_12px_30px_rgba(0,0,0,0.06)] border border-slate-100/95">
-                        <div className="grid grid-cols-2 gap-[10px]">
+                      <div className="w-[420px] bg-white text-slate-700 p-5 rounded-2xl shadow-xl border border-slate-200/80">
+                        <div className="text-[10px] font-display font-bold text-slate-400 uppercase tracking-widest mb-3 px-1">
+                          Browse Fish Taxonomies
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
                           {FISH_CATEGORIES.map((cat) => (
                             <a
                               key={cat}
@@ -264,7 +278,7 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
                                 e.preventDefault();
                                 handleCategoryDropdownClick(cat);
                               }}
-                              className="block px-3.5 py-2 text-[14px] font-sans text-[#475569] hover:text-[#0F4C5C] hover:bg-[#F8FAFC] rounded-[4px] transition-colors duration-200 text-left font-medium"
+                              className="block px-3 py-2 text-xs font-sans text-slate-600 hover:text-blue-600 hover:bg-blue-50/80 rounded-xl transition-colors text-left font-semibold"
                             >
                               {cat}
                             </a>
@@ -280,10 +294,10 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
                 <button
                   key={item}
                   onClick={() => handleNavClick(item)}
-                  className={`relative shrink-0 px-1.5 sm:px-2.5 lg:px-3.5 py-1 sm:py-2 text-[8px] sm:text-[10px] lg:text-[11px] font-display font-bold tracking-wider lg:tracking-widest uppercase transition-all duration-300 rounded-lg cursor-pointer ${
+                  className={`relative shrink-0 px-3 py-2 text-[11px] font-display font-bold tracking-wider uppercase transition-all duration-200 rounded-xl cursor-pointer ${
                     isActive 
-                      ? 'text-blue-600 border-b-2 border-blue-600 rounded-b-none pb-1 sm:pb-1.5 font-extrabold'
-                      : 'text-slate-600 hover:text-blue-600 hover:bg-blue-50/50 font-medium'
+                      ? 'text-blue-700 bg-blue-50 border border-blue-200 shadow-2xs font-extrabold'
+                      : 'text-slate-600 hover:text-blue-600 hover:bg-slate-100/80 font-semibold'
                   }`}
                 >
                   {item}
@@ -292,25 +306,25 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
             })}
           </nav>
 
-          {/* Action Icons & Search */}
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          {/* Action Icons & Search Bar */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             
-            {/* Elegant Search Input - pill style, responsive width */}
-            <div className="relative w-20 xs:w-32 sm:w-44 md:w-48 lg:w-56 xl:w-64">
-              <div className="absolute inset-y-0 left-0 pl-2 sm:pl-3 flex items-center pointer-events-none">
+            {/* Search Input Bar */}
+            <div className="relative w-28 xs:w-36 sm:w-48 md:w-52 lg:w-64">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <Search className="w-3.5 h-3.5 text-slate-400" />
               </div>
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search..."
-                className="w-full pl-7 sm:pl-9 pr-6 sm:pr-8 py-1.5 sm:py-2 text-[10px] sm:text-xs bg-slate-50 border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white text-slate-800 placeholder-slate-400 transition-all duration-300 shadow-sm"
+                placeholder="Search catalog..."
+                className="w-full pl-9 pr-8 py-2 text-xs bg-slate-100/80 border border-slate-200/90 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white text-slate-800 placeholder-slate-400 transition-all duration-200 shadow-2xs min-h-[40px]"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute inset-y-0 right-0 pr-2 flex items-center text-slate-400 hover:text-slate-600 transition-colors"
+                  className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -318,14 +332,14 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
               
               {/* Search Results Dropdown Overlay */}
               {searchQuery && (
-                <div className="absolute right-0 top-full mt-2 w-72 sm:w-96 bg-white border border-slate-200/80 rounded-2xl shadow-[0_12px_30px_rgba(0,0,0,0.08)] z-50 overflow-hidden max-h-[420px] flex flex-col">
-                  <div className="p-3 bg-slate-50 border-b border-slate-200/60 flex items-center justify-between">
-                    <span className="text-[10px] font-display text-slate-500 uppercase tracking-widest">
+                <div className="absolute right-0 top-full mt-2 w-72 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden max-h-[420px] flex flex-col">
+                  <div className="p-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <span className="text-[10px] font-display text-slate-500 uppercase tracking-widest font-bold">
                       Search Results ({searchResults.length})
                     </span>
                     {searchResults.length > 0 && (
-                      <span className="text-[9px] text-blue-600 font-mono bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md font-medium">
-                        Live Store Catalog
+                      <span className="text-[9px] text-blue-600 font-mono bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md font-bold">
+                        Live Catalog
                       </span>
                     )}
                   </div>
@@ -374,21 +388,20 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
               )}
             </div>
 
-            {/* Cart Button */}
+            {/* Cart Button with Count Badge */}
             <button
               onClick={onCartClick}
-              className="relative p-2 sm:p-2.5 rounded-full bg-slate-50 border border-slate-200 hover:border-blue-400/80 text-slate-600 hover:text-blue-600 transition-all duration-300 shadow-sm cursor-pointer shrink-0"
+              className="relative p-2.5 rounded-xl bg-slate-100/80 border border-slate-200 hover:border-blue-300 hover:bg-blue-50 text-slate-700 hover:text-blue-600 transition-all duration-200 shadow-2xs cursor-pointer shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
               aria-label="Cart"
             >
-              <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 md:w-5 md:h-5" />
+              <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5" />
               {cartCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 bg-red-600 text-white font-mono text-[8px] sm:text-[10px] font-bold w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center border-2 border-white">
+                <span className="absolute -top-1.5 -right-1.5 bg-blue-600 text-white font-mono text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center border-2 border-white shadow-xs animate-in zoom-in-50 duration-200">
                   {cartCount}
                 </span>
               )}
             </button>
           </div>
-
         </div>
       </div>
 

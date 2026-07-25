@@ -28,7 +28,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [page, setPage] = useState(1);
-  const [limit] = useState(10);
+  const [limit, setLimit] = useState(25);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -74,7 +74,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
   useEffect(() => {
     loadProducts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, category, page, refreshTrigger]);
+  }, [search, category, page, limit, refreshTrigger]);
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
@@ -84,6 +84,11 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
   const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setCategory(e.target.value);
     setPage(1); // reset to first page when filtering
+  };
+
+  const handleLimitChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setLimit(Number(e.target.value));
+    setPage(1);
   };
 
   const initiateDelete = (product: Product) => {
@@ -111,42 +116,59 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
     <div className="space-y-6">
       
       {/* Search & Filter Controls bar */}
-      <div className="flex flex-col sm:flex-row gap-4 justify-between items-stretch sm:items-center bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
-        <div className="flex-1 flex gap-3 max-w-xl">
+      <div className="flex flex-col lg:flex-row gap-3 justify-between items-stretch lg:items-center bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+        <div className="flex-1 flex flex-col sm:flex-row gap-2.5">
           {/* Search box */}
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
             <input
               type="text"
               value={search}
               onChange={handleSearchChange}
               placeholder="Search specimens by name..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-700"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-700 min-h-[42px]"
             />
           </div>
 
-          {/* Category Dropdown */}
-          <div className="relative min-w-[160px]">
-            <Filter className="absolute left-3.5 top-3.5 w-3.5 h-3.5 text-slate-400" />
-            <select
-              value={category}
-              onChange={handleCategoryChange}
-              className="w-full pl-9 pr-8 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans appearance-none transition-all text-slate-600 font-semibold cursor-pointer"
-            >
-              <option value="">All Categories</option>
-              {categories.map((cat) => (
-                <option key={cat._id} value={cat.name}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center gap-2.5">
+            {/* Category Dropdown */}
+            <div className="relative flex-1 sm:w-[160px]">
+              <Filter className="absolute left-3.5 top-3.5 w-3.5 h-3.5 text-slate-400" />
+              <select
+                value={category}
+                onChange={handleCategoryChange}
+                className="w-full pl-9 pr-8 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans appearance-none transition-all text-slate-600 font-semibold cursor-pointer min-h-[42px]"
+              >
+                <option value="">All Categories ({categories.length})</option>
+                {categories.map((cat) => (
+                  <option key={cat._id} value={cat.name}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Page Limit Selector */}
+            <div className="relative flex-1 sm:w-[120px]">
+              <select
+                value={limit}
+                onChange={handleLimitChange}
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans appearance-none transition-all text-slate-600 font-semibold cursor-pointer bg-white min-h-[42px]"
+              >
+                <option value={10}>10 per page</option>
+                <option value={25}>25 per page</option>
+                <option value={50}>50 per page</option>
+                <option value={100}>100 per page</option>
+                <option value={0}>Show All ({totalCount || 228})</option>
+              </select>
+            </div>
           </div>
         </div>
 
         {/* Add Product Button */}
         <button
           onClick={onAddProduct}
-          className="bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer shrink-0"
+          className="bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer shrink-0 min-h-[44px]"
         >
           <Plus className="w-4 h-4" />
           <span>Add New Product</span>

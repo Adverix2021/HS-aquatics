@@ -46,22 +46,26 @@ const connectDB = async () => {
   }
 
   try {
-    // Seed default categories if none exist
-    const count = await Category.countDocuments();
-    if (count === 0) {
-      const defaultCategories = [
-        'Tetra', 'Rasbora', 'Cichlid', 'Pleco', 'Shrimp', 'Snail', 'Rainbow', 
-        'Equipment', 'Angels', 'Gourami', 'Barbs', 'Dollar', 'Corydoras', 
-        'Betta', 'Loach', 'Killifish', 'Ricefish', 'Livebearers', 'Others'
-      ];
-      await Category.insertMany(defaultCategories.map(name => ({ name })));
-      console.log('[HS Aquatics] Seeded default categories into database.');
-    }
+    // Seed default categories if none exist or missing
+    const ALL_CATALOG_CATEGORIES = [
+      'Angels', 'Gourami', 'Barbs', 'Dollar', 'Corydoras', 'Shrimps', 'Betta',
+      'Pleco', 'Flowerhorn', 'Loach', 'Livebearers', 'Apistogramma', 'Goby',
+      'Rams', 'Algae Eaters', 'Catfish', 'Killifish', 'Snails', 'Rasbora',
+      'Tetra', 'Rainbow', 'Danio', 'Cichlid', 'Equipment', 'Plants'
+    ];
 
-    // Seed all products from static catalog if none exist
+    for (const catName of ALL_CATALOG_CATEGORIES) {
+      const exists = await Category.findOne({ name: { $regex: new RegExp(`^${catName}$`, 'i') } });
+      if (!exists) {
+        await Category.create({ name: catName });
+      }
+    }
+    console.log('[HS Aquatics] Verified all catalog categories in database.');
+
+    // Seed all products from static catalog if missing
     const productCount = await Product.countDocuments();
-    if (productCount === 0) {
-      console.log('[HS Aquatics] Database has no products. Parsing and seeding all specimens from catalog...');
+    if (productCount < 200) {
+      console.log('[HS Aquatics] Syncing/seeding all specimens from catalog...');
       const catalogPath = path.join(process.cwd(), 'src', 'lib', 'catalog.ts');
       if (fs.existsSync(catalogPath)) {
         const catalogContent = fs.readFileSync(catalogPath, 'utf8');
@@ -120,36 +124,26 @@ const connectDB = async () => {
             Danio: "Extremely active, fast-swimming schooling fish that are incredibly hardy. Adds fantastic energy and school dynamics."
           };
 
-          const seededProducts = rawCatalogItems.map(item => {
-            const defaultDesc = `A premium-grade ornamental ${item.name.toLowerCase()} specimen from HS Aquatics. Meticulously acclimated and quarantined to guarantee peak health, longevity, and color brilliance.`;
-            const description = descriptions[item.category] || defaultDesc;
+          for (const item of rawCatalogItems) {
+            const existingProduct = await Product.findOne({ title: item.name });
+            if (!existingProduct) {
+              const defaultDesc = `A premium-grade ornamental ${item.name.toLowerCase()} specimen from HS Aquatics. Meticulously acclimated and quarantined to guarantee peak health, longevity, and color brilliance.`;
+              const description = descriptions[item.category] || defaultDesc;
+              const stockQuantity = ((item.name.length * (item.price || 50)) % 70) + 15;
 
-            // Generate deterministic stock quantity between 15 and 85
-            const stockQuantity = ((item.name.length * (item.price || 50)) % 70) + 15;
-
-            return {
-              title: item.name,
-              category: item.category,
-              description: item.metadata ? `${description} Specimen size: ${item.metadata}.` : description,
-              price: item.price || 50,
-              scientificName: item.metadata ? `${item.name} (${item.metadata})` : `${item.name} sp.`,
-              stockQuantity,
-              imageUrl: item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
-              liveArrivalGuarantee: item.category !== 'Equipment'
-            };
-          });
-
-          await Product.insertMany(seededProducts);
-          console.log(`[HS Aquatics] Successfully seeded ${seededProducts.length} products from website catalog.`);
-
-          // Ensure any unique category is also in Categories database
-          const uniqueCats = [...new Set(rawCatalogItems.map(item => item.category))];
-          for (const catName of uniqueCats) {
-            const exists = await Category.findOne({ name: catName });
-            if (!exists) {
-              await Category.create({ name: catName });
+              await Product.create({
+                title: item.name,
+                category: item.category,
+                description: item.metadata ? `${description} Specimen size: ${item.metadata}.` : description,
+                price: item.price || 50,
+                scientificName: item.metadata ? `${item.name} (${item.metadata})` : `${item.name} sp.`,
+                stockQuantity,
+                imageUrl: item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
+                liveArrivalGuarantee: item.category !== 'Equipment'
+              });
             }
           }
+          console.log('[HS Aquatics] All products synced into database.');
         }
       }
     }

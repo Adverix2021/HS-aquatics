@@ -292,12 +292,12 @@ export const AdminOrders: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
       {/* Persistent Left Navigation */}
       <Sidebar />
 
       {/* Main Workspace */}
-      <main className="flex-1 overflow-y-auto p-8 lg:p-10">
+      <main className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 lg:p-10">
         
         {/* Header Block */}
         <div className="pb-6 border-b border-slate-200 mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

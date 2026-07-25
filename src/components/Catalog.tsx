@@ -287,7 +287,7 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
                     <div className="flex items-center justify-between xs:justify-start bg-slate-100 border border-slate-300 rounded-xl px-2 py-1 xs:py-1.5 shadow-sm w-full xs:w-auto">
                       <button 
                         onClick={(e) => { e.stopPropagation(); updateQty(item.id, -1); }}
-                        className="p-1 text-slate-500 hover:text-slate-800 transition-all cursor-pointer min-w-[28px] min-h-[28px] flex items-center justify-center"
+                        className="p-1 text-slate-500 hover:text-slate-800 transition-all cursor-pointer min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:bg-slate-300/50"
                         disabled={!item.inStock}
                         aria-label="Decrease quantity"
                       >
@@ -298,7 +298,7 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
                       </span>
                       <button 
                         onClick={(e) => { e.stopPropagation(); updateQty(item.id, 1); }}
-                        className="p-1 text-slate-500 hover:text-slate-800 transition-all cursor-pointer min-w-[28px] min-h-[28px] flex items-center justify-center"
+                        className="p-1 text-slate-500 hover:text-slate-800 transition-all cursor-pointer min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:bg-slate-300/50"
                         disabled={!item.inStock}
                         aria-label="Increase quantity"
                       >

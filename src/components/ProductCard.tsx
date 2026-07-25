@@ -148,7 +148,7 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
             <button
               onClick={(e) => { e.stopPropagation(); onQtyChange(-1); }}
               disabled={!item.inStock}
-              className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-20 transition-all cursor-pointer min-w-[28px] min-h-[28px] flex items-center justify-center"
+              className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-20 transition-all cursor-pointer min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:bg-slate-300/50"
               aria-label="Decrease quantity"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
@@ -161,7 +161,7 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
             <button
               onClick={(e) => { e.stopPropagation(); onQtyChange(1); }}
               disabled={!item.inStock}
-              className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-20 transition-all cursor-pointer min-w-[28px] min-h-[28px] flex items-center justify-center"
+              className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-20 transition-all cursor-pointer min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:bg-slate-300/50"
               aria-label="Increase quantity"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">

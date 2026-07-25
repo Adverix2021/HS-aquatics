@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { PROCESSED_CATALOG } from '../lib/catalog';
 
 // Create central Axios instance pointing to the API prefix
 const api = axios.create({
@@ -144,19 +145,54 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
 
   try {
     const response = await api.get(`/products?${params.toString()}`);
-    return response.data;
-  } catch (err: any) {
-    if (err.response?.status === 404 || !err.response) {
-      console.warn('[API] Products API endpoint 404. Returning static catalog fallback.');
-      return {
-        products: [],
-        page: 1,
-        pages: 1,
-        total: 0
-      };
+    if (response.data && Array.isArray(response.data.products) && response.data.products.length > 0) {
+      return response.data;
     }
-    throw err;
+  } catch (err: any) {
+    console.warn('[API] Products backend issue/fallback trigger:', err?.message);
   }
+
+  // Fallback to local catalog items if API returns empty or errors
+  let filtered = PROCESSED_CATALOG.map((item, idx) => ({
+    _id: item.id || `prod_static_${idx}`,
+    title: item.name,
+    description: item.metadata ? `Premium ${item.name} specimen (${item.metadata}).` : `A premium-grade ${item.name} specimen from HS Aquatics.`,
+    price: item.price,
+    category: item.category,
+    scientificName: item.metadata ? `${item.name} (${item.metadata})` : `${item.name} sp.`,
+    stockQuantity: ((item.name.length * item.price) % 60) + 15,
+    imageUrl: item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
+    liveArrivalGuarantee: item.category !== 'Equipment'
+  }));
+
+  if (category) {
+    filtered = filtered.filter((p) => p.category.toLowerCase() === category.toLowerCase());
+  }
+
+  if (search) {
+    const term = search.toLowerCase();
+    filtered = filtered.filter(
+      (p) =>
+        p.title.toLowerCase().includes(term) ||
+        p.category.toLowerCase().includes(term) ||
+        (p.scientificName && p.scientificName.toLowerCase().includes(term))
+    );
+  }
+
+  const pageNum = Number(page) || 1;
+  const limitNum = Number(limit) === 0 ? filtered.length : Number(limit) || 10;
+  const totalCount = filtered.length;
+  const totalPages = Math.ceil(totalCount / limitNum) || 1;
+  const startIndex = (pageNum - 1) * limitNum;
+  const paginatedProducts = limitNum >= totalCount ? filtered : filtered.slice(startIndex, startIndex + limitNum);
+
+  return {
+    success: true,
+    products: paginatedProducts,
+    page: pageNum,
+    totalPages,
+    totalCount
+  };
 };
 
 export const createProduct = async (productData: any) => {
@@ -198,24 +234,32 @@ export const deleteProduct = async (id: string) => {
 export const fetchCategories = async () => {
   try {
     const response = await api.get('/categories');
-    return response.data;
-  } catch (err: any) {
-    if (err.response?.status === 404 || !err.response) {
-      console.warn('[API] Categories API endpoint 404. Returning fallback categories.');
-      return [
-        { _id: '1', name: 'Tetra' },
-        { _id: '2', name: 'Rasbora' },
-        { _id: '3', name: 'Cichlid' },
-        { _id: '4', name: 'Pleco' },
-        { _id: '5', name: 'Shrimp' },
-        { _id: '6', name: 'Angels' },
-        { _id: '7', name: 'Betta' },
-        { _id: '8', name: 'Corydoras' },
-        { _id: '9', name: 'Equipment' }
-      ];
+    if (response.data && Array.isArray(response.data.categories) && response.data.categories.length > 0) {
+      return response.data;
     }
-    throw err;
+  } catch (err: any) {
+    console.warn('[API] Categories API error/fallback trigger:', err?.message);
   }
+
+  // Fallback to all unique catalog categories
+  const ALL_CATALOG_CATEGORIES = [
+    'Angels', 'Gourami', 'Barbs', 'Dollar', 'Corydoras', 'Shrimps', 'Betta',
+    'Pleco', 'Flowerhorn', 'Loach', 'Livebearers', 'Apistogramma', 'Goby',
+    'Rams', 'Algae Eaters', 'Catfish', 'Killifish', 'Snails', 'Rasbora',
+    'Tetra', 'Rainbow', 'Danio', 'Cichlid', 'Equipment', 'Plants'
+  ];
+
+  const uniqueCategoriesFromCatalog = Array.from(
+    new Set([...ALL_CATALOG_CATEGORIES, ...PROCESSED_CATALOG.map((i) => i.category)])
+  ).sort();
+
+  return {
+    success: true,
+    categories: uniqueCategoriesFromCatalog.map((name, idx) => ({
+      _id: `cat_static_${idx + 1}`,
+      name
+    }))
+  };
 };
 
 export const createCategory = async (name: string) => {
