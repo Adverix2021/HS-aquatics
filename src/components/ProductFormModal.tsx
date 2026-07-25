@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { doc, setDoc, collection } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { createProduct, updateProduct, fetchCategories } from '../services/api';
 import { X, Loader2, Save, Sparkles, Image as ImageIcon } from 'lucide-react';
 
 interface Product {
   _id: string;
+  id?: string;
   title: string;
   description: string;
   price: number;
@@ -114,38 +117,94 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
     // Basic Validation
     if (!title.trim() || !description.trim() || price === '' || !category || stockQuantity === '' || !imageUrl.trim()) {
-      setError('Please fill in all required fields (Name, Description, Price, Category, Stock, Image URL)');
+      const valError = 'Please fill in all required fields (Name, Description, Price, Category, Stock, Image URL)';
+      setError(valError);
       return;
     }
 
     if (Number(price) < 0 || Number(stockQuantity) < 0) {
-      setError('Price and Stock Quantity cannot be negative values.');
+      const valError = 'Price and Stock Quantity cannot be negative values.';
+      setError(valError);
+      return;
+    }
+
+    // Document ID Verification
+    const specimenId = product?._id || (product as any)?.id;
+    if (isEditMode && !specimenId) {
+      const missingIdError = new Error('Document ID Verification Failed: Unique specimen ID is missing for editing.');
+      console.error('Save failed:', missingIdError);
+      setError('Document ID Verification Failed: Specimen ID is missing.');
+      alert('Save failed: Unique specimen document ID is missing!');
       return;
     }
 
     setSubmitting(true);
 
     const payload = {
-      title,
-      description,
+      title: title.trim(),
+      description: description.trim(),
       price: Number(price),
       category,
       scientificName: scientificName.trim() || undefined,
       stockQuantity: Number(stockQuantity),
-      imageUrl,
+      imageUrl: imageUrl.trim(),
       liveArrivalGuarantee,
+      updatedAt: new Date().toISOString(),
     };
 
     try {
-      if (isEditMode && product) {
-        await updateProduct(product._id, payload);
+      if (isEditMode) {
+        if (!specimenId) {
+          throw new Error('Document ID Verification Failed: Specimen ID is missing.');
+        }
+
+        // Firestore Update Logic - Write updateDoc/setDoc to permanently save state to database
+        const docRef = doc(db, 'products', specimenId);
+        await setDoc(
+          docRef,
+          {
+            ...payload,
+            _id: specimenId,
+            id: specimenId,
+          },
+          { merge: true }
+        );
+
+        // Notify API service if present
+        try {
+          await updateProduct(specimenId, payload);
+        } catch (apiErr) {
+          console.warn('API route sync notice:', apiErr);
+        }
       } else {
-        await createProduct(payload);
+        // Create new specimen document in Firestore database
+        const newDocRef = doc(collection(db, 'products'));
+        const newId = newDocRef.id;
+        await setDoc(newDocRef, {
+          ...payload,
+          _id: newId,
+          id: newId,
+          createdAt: new Date().toISOString(),
+        });
+
+        try {
+          await createProduct({ ...payload, _id: newId });
+        } catch (apiErr) {
+          console.warn('API route sync notice:', apiErr);
+        }
       }
+
+      // Success Callback: Modal closes ONLY if database update is 100% successful
       onSuccess();
       onClose();
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to submit product data. Please check your inputs.');
+    } catch (error: any) {
+      // Strict Error Logging
+      console.error('Save failed:', error);
+      const errorCode = error?.code ? `[${error.code}] ` : '';
+      const errorMessage = error?.message || 'Failed to update specimen specs in database. Please check permissions or connection.';
+      const fullDetail = `${errorCode}${errorMessage}`;
+      setError(fullDetail);
+      alert(`Save failed: ${fullDetail}`);
     } finally {
       setSubmitting(false);
     }

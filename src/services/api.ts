@@ -1,4 +1,6 @@
 import axios from 'axios';
+import { collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { PROCESSED_CATALOG } from '../lib/catalog';
 
 // Create central Axios instance pointing to the API prefix
@@ -152,18 +154,85 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
     console.warn('[API] Products backend issue/fallback trigger:', err?.message);
   }
 
-  // Fallback to local catalog items if API returns empty or errors
-  let filtered = PROCESSED_CATALOG.map((item, idx) => ({
-    _id: item.id || `prod_static_${idx}`,
-    title: item.name,
-    description: item.metadata ? `Premium ${item.name} specimen (${item.metadata}).` : `A premium-grade ${item.name} specimen from HS Aquatics.`,
-    price: item.price,
-    category: item.category,
-    scientificName: item.metadata ? `${item.name} (${item.metadata})` : `${item.name} sp.`,
-    stockQuantity: ((item.name.length * item.price) % 60) + 15,
-    imageUrl: item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
-    liveArrivalGuarantee: item.category !== 'Equipment'
-  }));
+  // Fetch products from Firestore database to ensure updated/edited specimens reflect live and persist across refresh
+  let firestoreProductsMap = new Map<string, any>();
+  try {
+    const fsSnapshot = await getDocs(collection(db, 'products'));
+    fsSnapshot.forEach((docSnap) => {
+      const data = docSnap.data();
+      const id = docSnap.id;
+      firestoreProductsMap.set(id, {
+        _id: id,
+        id,
+        ...data,
+      });
+      if (data.title) {
+        firestoreProductsMap.set(data.title.toLowerCase(), {
+          _id: id,
+          id,
+          ...data,
+        });
+      }
+    });
+  } catch (fsErr) {
+    console.warn('[API] Firestore products query error:', fsErr);
+  }
+
+  let mergedProductsMap = new Map<string, any>();
+
+  // Map static catalog items, merging any saved Firestore overrides
+  PROCESSED_CATALOG.forEach((item, idx) => {
+    const staticId = item.id || `prod_static_${idx}`;
+    const itemTitleKey = item.name.toLowerCase();
+
+    // Check if Firestore has an update for this item
+    const fsDoc = firestoreProductsMap.get(staticId) || firestoreProductsMap.get(itemTitleKey);
+
+    if (fsDoc) {
+      mergedProductsMap.set(fsDoc._id || staticId, {
+        _id: fsDoc._id || staticId,
+        title: fsDoc.title || item.name,
+        description: fsDoc.description || (item.metadata ? `Premium ${item.name} specimen (${item.metadata}).` : `A premium-grade ${item.name} specimen from HS Aquatics.`),
+        price: fsDoc.price !== undefined ? fsDoc.price : item.price,
+        category: fsDoc.category || item.category,
+        scientificName: fsDoc.scientificName !== undefined ? fsDoc.scientificName : (item.metadata ? `${item.name} (${item.metadata})` : `${item.name} sp.`),
+        stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : (((item.name.length * item.price) % 60) + 15),
+        imageUrl: fsDoc.imageUrl || item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
+        liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : (item.category !== 'Equipment')
+      });
+    } else {
+      mergedProductsMap.set(staticId, {
+        _id: staticId,
+        title: item.name,
+        description: item.metadata ? `Premium ${item.name} specimen (${item.metadata}).` : `A premium-grade ${item.name} specimen from HS Aquatics.`,
+        price: item.price,
+        category: item.category,
+        scientificName: item.metadata ? `${item.name} (${item.metadata})` : `${item.name} sp.`,
+        stockQuantity: ((item.name.length * item.price) % 60) + 15,
+        imageUrl: item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
+        liveArrivalGuarantee: item.category !== 'Equipment'
+      });
+    }
+  });
+
+  // Append any new Firestore-only items
+  firestoreProductsMap.forEach((fsDoc, fsKey) => {
+    if (typeof fsDoc === 'object' && fsDoc._id && !mergedProductsMap.has(fsDoc._id)) {
+      mergedProductsMap.set(fsDoc._id, {
+        _id: fsDoc._id,
+        title: fsDoc.title || 'Aquatic Specimen',
+        description: fsDoc.description || 'A premium specimen from HS Aquatics.',
+        price: fsDoc.price || 0,
+        category: fsDoc.category || 'Fish',
+        scientificName: fsDoc.scientificName,
+        stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : 10,
+        imageUrl: fsDoc.imageUrl || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
+        liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : true
+      });
+    }
+  });
+
+  let filtered = Array.from(mergedProductsMap.values());
 
   if (category) {
     filtered = filtered.filter((p) => p.category.toLowerCase() === category.toLowerCase());
@@ -196,37 +265,82 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
 };
 
 export const createProduct = async (productData: any) => {
+  const specimenId = productData._id || productData.id || doc(collection(db, 'products')).id;
+  const payload = {
+    ...productData,
+    _id: specimenId,
+    id: specimenId,
+    updatedAt: new Date().toISOString(),
+  };
+
   try {
-    const response = await api.post('/products', productData);
-    return response.data;
-  } catch (err: any) {
-    if (err.response?.status === 404 || !err.response) {
-      return { success: true, product: { ...productData, _id: 'prod_' + Date.now() } };
+    const docRef = doc(db, 'products', specimenId);
+    await setDoc(docRef, payload, { merge: true });
+    
+    // Sync with backend API if active
+    try {
+      const response = await api.post('/products', payload);
+      return response.data;
+    } catch {
+      // Return direct Firestore success if backend endpoint is offline
+      return { success: true, product: payload };
     }
+  } catch (err: any) {
+    console.error('Save failed (Firestore createProduct):', err);
     throw err;
   }
 };
 
 export const updateProduct = async (id: string, productData: any) => {
+  if (!id) {
+    const err = new Error('Document ID Verification Failed: Missing required document ID for updating product.');
+    console.error('Save failed:', err);
+    throw err;
+  }
+
+  const payload = {
+    ...productData,
+    _id: id,
+    id: id,
+    updatedAt: new Date().toISOString(),
+  };
+
   try {
-    const response = await api.put(`/products/${id}`, productData);
-    return response.data;
-  } catch (err: any) {
-    if (err.response?.status === 404 || !err.response) {
-      return { success: true, product: { ...productData, _id: id } };
+    const docRef = doc(db, 'products', id);
+    await setDoc(docRef, payload, { merge: true });
+
+    // Sync with backend API if active
+    try {
+      const response = await api.put(`/products/${id}`, payload);
+      return response.data;
+    } catch {
+      return { success: true, product: payload };
     }
+  } catch (err: any) {
+    console.error('Save failed (Firestore updateProduct):', err);
     throw err;
   }
 };
 
 export const deleteProduct = async (id: string) => {
+  if (!id) {
+    const err = new Error('Document ID Verification Failed: Missing document ID for deletion.');
+    console.error('Delete failed:', err);
+    throw err;
+  }
+
   try {
-    const response = await api.delete(`/products/${id}`);
-    return response.data;
-  } catch (err: any) {
-    if (err.response?.status === 404 || !err.response) {
+    const docRef = doc(db, 'products', id);
+    await deleteDoc(docRef);
+
+    try {
+      const response = await api.delete(`/products/${id}`);
+      return response.data;
+    } catch {
       return { success: true, id };
     }
+  } catch (err: any) {
+    console.error('Delete failed (Firestore deleteProduct):', err);
     throw err;
   }
 };
@@ -241,6 +355,21 @@ export const fetchCategories = async () => {
     console.warn('[API] Categories API error/fallback trigger:', err?.message);
   }
 
+  // Fetch Firestore categories
+  let firestoreCats: any[] = [];
+  try {
+    const fsSnap = await getDocs(collection(db, 'categories'));
+    fsSnap.forEach((d) => {
+      firestoreCats.push({
+        _id: d.id,
+        id: d.id,
+        ...d.data(),
+      });
+    });
+  } catch (fsErr) {
+    console.warn('[API] Firestore categories error:', fsErr);
+  }
+
   // Fallback to all unique catalog categories
   const ALL_CATALOG_CATEGORIES = [
     'Angels', 'Gourami', 'Barbs', 'Dollar', 'Corydoras', 'Shrimps', 'Betta',
@@ -249,39 +378,79 @@ export const fetchCategories = async () => {
     'Tetra', 'Rainbow', 'Danio', 'Cichlid', 'Equipment', 'Plants'
   ];
 
-  const uniqueCategoriesFromCatalog = Array.from(
-    new Set([...ALL_CATALOG_CATEGORIES, ...PROCESSED_CATALOG.map((i) => i.category)])
-  ).sort();
+  const catMap = new Map<string, any>();
+  
+  ALL_CATALOG_CATEGORIES.forEach((name, idx) => {
+    catMap.set(name.toLowerCase(), {
+      _id: `cat_static_${idx + 1}`,
+      name
+    });
+  });
+
+  PROCESSED_CATALOG.forEach((item, idx) => {
+    if (item.category && !catMap.has(item.category.toLowerCase())) {
+      catMap.set(item.category.toLowerCase(), {
+        _id: `cat_catalog_${idx}`,
+        name: item.category
+      });
+    }
+  });
+
+  firestoreCats.forEach((fc) => {
+    if (fc.name) {
+      catMap.set(fc.name.toLowerCase(), {
+        _id: fc._id || fc.id,
+        name: fc.name
+      });
+    }
+  });
+
+  const categories = Array.from(catMap.values()).sort((a, b) => a.name.localeCompare(b.name));
 
   return {
     success: true,
-    categories: uniqueCategoriesFromCatalog.map((name, idx) => ({
-      _id: `cat_static_${idx + 1}`,
-      name
-    }))
+    categories
   };
 };
 
 export const createCategory = async (name: string) => {
+  const cleanName = name.trim();
+  const catId = `cat_${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+
   try {
-    const response = await api.post('/categories', { name });
-    return response.data;
-  } catch (err: any) {
-    if (err.response?.status === 404 || !err.response) {
-      return { success: true, category: { _id: 'cat_' + Date.now(), name } };
+    const docRef = doc(db, 'categories', catId);
+    await setDoc(docRef, {
+      _id: catId,
+      id: catId,
+      name: cleanName,
+      createdAt: new Date().toISOString()
+    }, { merge: true });
+
+    try {
+      const response = await api.post('/categories', { name: cleanName });
+      return response.data;
+    } catch {
+      return { success: true, category: { _id: catId, name: cleanName } };
     }
+  } catch (err: any) {
+    console.error('Save failed (Firestore createCategory):', err);
     throw err;
   }
 };
 
 export const deleteCategory = async (id: string) => {
   try {
-    const response = await api.delete(`/categories/${id}`);
-    return response.data;
-  } catch (err: any) {
-    if (err.response?.status === 404 || !err.response) {
+    const docRef = doc(db, 'categories', id);
+    await deleteDoc(docRef);
+
+    try {
+      const response = await api.delete(`/categories/${id}`);
+      return response.data;
+    } catch {
       return { success: true, id };
     }
+  } catch (err: any) {
+    console.error('Delete failed (Firestore deleteCategory):', err);
     throw err;
   }
 };
