@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { fetchProducts, deleteProduct, fetchCategories } from '../services/api';
+import { fetchProducts, subscribeProducts, deleteProduct, fetchCategories } from '../services/api';
 import { Edit2, Trash2, Search, Filter, ChevronLeft, ChevronRight, AlertTriangle, Plus, RefreshCw } from 'lucide-react';
 
 interface Product {
@@ -72,8 +72,26 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
   }, []);
 
   useEffect(() => {
-    loadProducts();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setLoading(true);
+    // Real-time Firestore Sync using onSnapshot
+    const unsubscribe = subscribeProducts(
+      { search, category, page, limit },
+      (data) => {
+        setProducts(data.products || []);
+        setTotalPages(data.totalPages || 1);
+        setTotalCount(data.totalCount || 0);
+        setLoading(false);
+      },
+      (err) => {
+        console.error('Real-time subscription error, falling back to manual fetch:', err);
+        loadProducts();
+      }
+    );
+
+    // Cleanup function to unsubscribe listener and prevent memory leaks
+    return () => {
+      unsubscribe();
+    };
   }, [search, category, page, limit, refreshTrigger]);
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {

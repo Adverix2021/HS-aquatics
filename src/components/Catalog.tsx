@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Search, SlidersHorizontal, ArrowUpDown, Plus, Minus, Check, Sparkles, Tag, ChevronLeft, ChevronRight } from 'lucide-react';
 import { CatalogItem, PROCESSED_CATALOG } from '../lib/catalog';
+import { subscribeProducts } from '../services/api';
 import FishIllustration from './FishIllustrations';
 import AnimatedButton from './AnimatedButton';
 
@@ -16,7 +17,36 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
   const [sortBy, setSortBy] = useState<'default' | 'price-asc' | 'price-desc' | 'name-asc'>('default');
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [currentPage, setCurrentPage] = useState(1);
+  const [catalogItems, setCatalogItems] = useState<CatalogItem[]>(PROCESSED_CATALOG);
   const ITEMS_PER_PAGE = 15;
+
+  // Real-time Firestore sync listener for storefront catalog
+  useEffect(() => {
+    const unsubscribe = subscribeProducts(
+      { limit: 0 },
+      (data) => {
+        if (data.products && data.products.length > 0) {
+          const mapped: CatalogItem[] = data.products.map((p) => ({
+            id: p._id || p.id,
+            name: p.title,
+            category: p.category,
+            price: p.price,
+            image: p.imageUrl,
+            metadata: p.scientificName,
+            inStock: p.stockQuantity !== undefined ? p.stockQuantity > 0 : true,
+          }));
+          setCatalogItems(mapped);
+        }
+      },
+      (err) => {
+        console.warn('Storefront live catalog subscription error:', err);
+      }
+    );
+
+    return () => {
+      unsubscribe();
+    };
+  }, []);
 
   // Reset page when filters change
   useEffect(() => {
@@ -25,7 +55,7 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
 
   // 1. Filter items based on the active main section
   const sectionItems = useMemo(() => {
-    return PROCESSED_CATALOG.filter((item) => {
+    return catalogItems.filter((item) => {
       const cat = item.category.toLowerCase();
       if (currentSection === 'Fish') {
         // Anything that is not shrimps or snails is listed under fish in our inventory
@@ -39,7 +69,7 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
       }
       return false;
     });
-  }, [currentSection]);
+  }, [currentSection, catalogItems]);
 
   // 2. Identify available subcategories for the sub-menu filters
   const subcategories = useMemo(() => {

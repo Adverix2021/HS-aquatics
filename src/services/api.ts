@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { PROCESSED_CATALOG } from '../lib/catalog';
 
@@ -262,6 +262,124 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
     totalPages,
     totalCount
   };
+};
+
+export const subscribeProducts = (
+  filters: FetchProductsFilters,
+  onData: (data: { products: any[]; totalPages: number; totalCount: number }) => void,
+  onError?: (err: any) => void
+) => {
+  const { category, page = 1, limit = 25, search = '' } = filters;
+
+  const colRef = collection(db, 'products');
+  const unsubscribe = onSnapshot(
+    colRef,
+    (snapshot) => {
+      let firestoreProductsMap = new Map<string, any>();
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data();
+        const id = docSnap.id;
+        firestoreProductsMap.set(id, {
+          _id: id,
+          id,
+          ...data,
+        });
+        if (data.title) {
+          firestoreProductsMap.set(data.title.toLowerCase(), {
+            _id: id,
+            id,
+            ...data,
+          });
+        }
+      });
+
+      let mergedProductsMap = new Map<string, any>();
+
+      PROCESSED_CATALOG.forEach((item, idx) => {
+        const staticId = item.id || `prod_static_${idx}`;
+        const itemTitleKey = item.name.toLowerCase();
+
+        const fsDoc = firestoreProductsMap.get(staticId) || firestoreProductsMap.get(itemTitleKey);
+
+        if (fsDoc) {
+          mergedProductsMap.set(fsDoc._id || staticId, {
+            _id: fsDoc._id || staticId,
+            title: fsDoc.title || item.name,
+            description: fsDoc.description || (item.metadata ? `Premium ${item.name} specimen (${item.metadata}).` : `A premium-grade ${item.name} specimen from HS Aquatics.`),
+            price: fsDoc.price !== undefined ? fsDoc.price : item.price,
+            category: fsDoc.category || item.category,
+            scientificName: fsDoc.scientificName !== undefined ? fsDoc.scientificName : (item.metadata ? `${item.name} (${item.metadata})` : `${item.name} sp.`),
+            stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : (((item.name.length * item.price) % 60) + 15),
+            imageUrl: fsDoc.imageUrl || item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
+            liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : (item.category !== 'Equipment')
+          });
+        } else {
+          mergedProductsMap.set(staticId, {
+            _id: staticId,
+            title: item.name,
+            description: item.metadata ? `Premium ${item.name} specimen (${item.metadata}).` : `A premium-grade ${item.name} specimen from HS Aquatics.`,
+            price: item.price,
+            category: item.category,
+            scientificName: item.metadata ? `${item.name} (${item.metadata})` : `${item.name} sp.`,
+            stockQuantity: ((item.name.length * item.price) % 60) + 15,
+            imageUrl: item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
+            liveArrivalGuarantee: item.category !== 'Equipment'
+          });
+        }
+      });
+
+      firestoreProductsMap.forEach((fsDoc) => {
+        if (typeof fsDoc === 'object' && fsDoc._id && !mergedProductsMap.has(fsDoc._id)) {
+          mergedProductsMap.set(fsDoc._id, {
+            _id: fsDoc._id,
+            title: fsDoc.title || 'Aquatic Specimen',
+            description: fsDoc.description || 'A premium specimen from HS Aquatics.',
+            price: fsDoc.price || 0,
+            category: fsDoc.category || 'Fish',
+            scientificName: fsDoc.scientificName,
+            stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : 10,
+            imageUrl: fsDoc.imageUrl || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
+            liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : true
+          });
+        }
+      });
+
+      let filtered = Array.from(mergedProductsMap.values());
+
+      if (category) {
+        filtered = filtered.filter((p) => p.category.toLowerCase() === category.toLowerCase());
+      }
+
+      if (search) {
+        const term = search.toLowerCase();
+        filtered = filtered.filter(
+          (p) =>
+            p.title.toLowerCase().includes(term) ||
+            p.category.toLowerCase().includes(term) ||
+            (p.scientificName && p.scientificName.toLowerCase().includes(term))
+        );
+      }
+
+      const pageNum = Number(page) || 1;
+      const limitNum = Number(limit) === 0 ? filtered.length : Number(limit) || 10;
+      const totalCount = filtered.length;
+      const totalPages = Math.ceil(totalCount / limitNum) || 1;
+      const startIndex = (pageNum - 1) * limitNum;
+      const paginatedProducts = limitNum >= totalCount ? filtered : filtered.slice(startIndex, startIndex + limitNum);
+
+      onData({
+        products: paginatedProducts,
+        totalPages,
+        totalCount,
+      });
+    },
+    (error) => {
+      console.error('onSnapshot products error:', error);
+      if (onError) onError(error);
+    }
+  );
+
+  return unsubscribe;
 };
 
 export const createProduct = async (productData: any) => {
