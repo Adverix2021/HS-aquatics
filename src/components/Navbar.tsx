@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ShoppingCart, Menu, X, ShieldAlert, Search } from 'lucide-react';
 import { PROCESSED_CATALOG } from '../lib/catalog';
+import { subscribeProducts } from '../services/api';
 
 // Central lists for non-livestock search mapping
 const PLANTS = [
@@ -138,6 +139,40 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
   const [scrolled, setScrolled] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
+  const [liveSearchItems, setLiveSearchItems] = useState<any[]>(ALL_SEARCH_ITEMS);
+
+  useEffect(() => {
+    const unsubscribe = subscribeProducts(
+      { limit: 0 },
+      (data) => {
+        if (data.products && data.products.length > 0) {
+          const dynamicLivestock = data.products.map((p) => ({
+            id: p._id || p.id,
+            name: p.title,
+            category: p.category,
+            price: p.price,
+            image: p.imageUrl,
+            section: p.category === 'Shrimps' ? 'Shrimps' : p.category === 'Snails' ? 'Snails' : 'Fish',
+            info: p.scientificName ? `Scientific: ${p.scientificName}` : 'Acclimated premium livestock batch.',
+          }));
+
+          setLiveSearchItems([
+            ...dynamicLivestock,
+            ...PLANTS,
+            ...EQUIPMENT,
+            ...MERCHANDISE,
+          ]);
+        }
+      },
+      (err) => {
+        console.warn('Navbar search subscription warning:', err);
+      }
+    );
+
+    return () => {
+      unsubscribe();
+    };
+  }, []);
 
   const handleCategoryDropdownClick = (category: string) => {
     const mapped = category === 'Flower Horn' ? 'Flowerhorn' : category;
@@ -170,16 +205,16 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
     onSectionChange(section);
   };
 
-  // Filter search results
+  // Filter search results with live items
   const searchResults = React.useMemo(() => {
     if (!searchQuery.trim()) return [];
     const q = searchQuery.toLowerCase().trim();
-    return ALL_SEARCH_ITEMS.filter(item => 
+    return liveSearchItems.filter(item => 
       item.name.toLowerCase().includes(q) ||
       item.category.toLowerCase().includes(q) ||
       (item.info && item.info.toLowerCase().includes(q))
     ).slice(0, 6);
-  }, [searchQuery]);
+  }, [searchQuery, liveSearchItems]);
 
   const handleResultClick = (item: any) => {
     setSearchQuery('');

@@ -8,6 +8,7 @@ import Sections from '../components/Sections';
 import Cart from '../components/Cart';
 import ProductPage from '../app/product/page';
 import { CatalogItem, PROCESSED_CATALOG } from '../lib/catalog';
+import { subscribeProducts } from '../services/api';
 import { useCart } from '../context/CartContext';
 import { Sparkles, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -18,8 +19,37 @@ export const ShopApp: React.FC = () => {
   const [currentSection, setCurrentSection] = useState('Fish');
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<CatalogItem | null>(null);
+  const [liveProducts, setLiveProducts] = useState<CatalogItem[]>(PROCESSED_CATALOG);
 
   const { cartItems, addToCart, updateQuantity, removeFromCart, clearCart } = useCart();
+
+  // Subscribe to real-time products
+  useEffect(() => {
+    const unsubscribe = subscribeProducts(
+      { limit: 0 },
+      (data) => {
+        if (data.products && data.products.length > 0) {
+          const mapped: CatalogItem[] = data.products.map((p) => ({
+            id: p._id || p.id,
+            name: p.title,
+            category: p.category,
+            price: p.price,
+            image: p.imageUrl,
+            metadata: p.scientificName,
+            inStock: p.stockQuantity !== undefined ? p.stockQuantity > 0 : true,
+          }));
+          setLiveProducts(mapped);
+        }
+      },
+      (err) => {
+        console.warn('ShopApp subscription warning:', err);
+      }
+    );
+
+    return () => {
+      unsubscribe();
+    };
+  }, []);
 
   // Hash-based client-side router
   useEffect(() => {
@@ -27,7 +57,7 @@ export const ShopApp: React.FC = () => {
       const hash = window.location.hash;
       if (hash.startsWith('#/product/')) {
         const id = hash.replace('#/product/', '');
-        const found = PROCESSED_CATALOG.find(p => p.id === id);
+        const found = liveProducts.find(p => p.id === id) || PROCESSED_CATALOG.find(p => p.id === id);
         if (found) {
           setSelectedProduct(found);
         } else {
@@ -63,7 +93,7 @@ export const ShopApp: React.FC = () => {
       window.removeEventListener('hashchange', handleHashAndUrlChange);
       window.removeEventListener('hs-navigation', handleCustomNav);
     };
-  }, []);
+  }, [liveProducts]);
 
   const handleAddToCart = (item: CatalogItem, quantity: number) => {
     addToCart(item, quantity);
