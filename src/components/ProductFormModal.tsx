@@ -89,72 +89,78 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     setError(null);
   }, [product, isOpen]);
 
-  // Handle local file upload with optimized client-side image compression & Firebase Storage (products/ folder)
+  // Handle local file upload with Optimistic UI instant preview & background WebP compression + Firebase Storage upload
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(null);
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
     const file = files[0];
+    if (e.target) {
+      e.target.value = '';
+    }
+
+    // 1. Instant Local Preview (Optimistic UI)
+    const localPreviewUrl = URL.createObjectURL(file);
+    setImageUrl(localPreviewUrl);
+
+    // 2. Background Compression & Firebase Upload
     setUploadingImage(true);
 
-    try {
-      // Step 1: Optimized Client-Side Image Compression
-      let fileToUpload: File = file;
+    (async () => {
       try {
-        const options = {
-          maxSizeMB: 0.5,
-          maxWidthOrHeight: 1200,
-          initialQuality: 0.8,
-          useWebWorker: true,
-        };
-        fileToUpload = await imageCompression(file, options);
-      } catch (compressErr) {
-        console.error("Compression Error:", compressErr);
-        // Fall back to original file if compression fails
-      }
-
-      // Step 2: Firebase Storage Upload with Data URL fallback
-      try {
-        const cleanFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-        const storageRef = ref(storage, `products/${Date.now()}_${cleanFileName}`);
-        const snapshot = await uploadBytes(storageRef, fileToUpload);
-        const downloadURL = await getDownloadURL(snapshot.ref);
-        setImageUrl(downloadURL);
-      } catch (firebaseErr: any) {
-        console.error("Firebase Upload Error:", firebaseErr);
-        
-        // Attempt Data URL fallback via FileReader
+        // Step 1: Ultra-Fast WebP Compression Options
+        let fileToUpload: File = file;
         try {
-          const dataUrl = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = (event) => {
-              if (event.target?.result) resolve(event.target.result as string);
-              else reject(new Error('Failed to read file output as Data URL'));
-            };
-            reader.onerror = (readErr) => reject(readErr);
-            reader.readAsDataURL(fileToUpload);
-          });
-          setImageUrl(dataUrl);
-        } catch (fallbackErr: any) {
-          console.error("Data URL Fallback Error:", fallbackErr);
-          const errorMessage = `Upload failed: ${firebaseErr?.message || fallbackErr?.message || 'Unknown error'}`;
-          setError(errorMessage);
-          alert(errorMessage);
+          const options = {
+            maxSizeMB: 0.5,
+            maxWidthOrHeight: 1200,
+            initialQuality: 0.8,
+            useWebWorker: true,
+            fileType: 'image/webp',
+            maxIteration: 5,
+            alwaysKeepResolution: true,
+          };
+          fileToUpload = await imageCompression(file, options);
+        } catch (compressErr) {
+          console.error("Compression Error:", compressErr);
+          // Fall back to original file if compression fails
         }
+
+        // Step 2: Background Firebase Storage Upload
+        try {
+          const cleanFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_').replace(/\.[^/.]+$/, "") + '.webp';
+          const storageRef = ref(storage, `products/${Date.now()}_${cleanFileName}`);
+          const snapshot = await uploadBytes(storageRef, fileToUpload);
+          const downloadURL = await getDownloadURL(snapshot.ref);
+          setImageUrl(downloadURL);
+        } catch (firebaseErr: any) {
+          console.error("Firebase Upload Error:", firebaseErr);
+
+          // Fallback: convert file to Data URL if storage fails
+          try {
+            const dataUrl = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = (event) => {
+                if (event.target?.result) resolve(event.target.result as string);
+                else reject(new Error('Failed to convert image to Data URL'));
+              };
+              reader.onerror = (err) => reject(err);
+              reader.readAsDataURL(fileToUpload);
+            });
+            setImageUrl(dataUrl);
+          } catch (fallbackErr: any) {
+            console.error("Data URL Fallback Error:", fallbackErr);
+            const errorMessage = `Background upload failed: ${firebaseErr?.message || fallbackErr?.message || 'Unknown error'}`;
+            setError(errorMessage);
+          }
+        }
+      } catch (globalErr: any) {
+        console.error("Image Upload Processing Error:", globalErr);
+      } finally {
+        setUploadingImage(false);
       }
-    } catch (globalErr: any) {
-      console.error("Image Upload Processing Error:", globalErr);
-      const errorMessage = `Image upload processing failed: ${globalErr?.message || 'Unknown error'}`;
-      setError(errorMessage);
-      alert(errorMessage);
-    } finally {
-      // Guaranteed reset of loading state
-      setUploadingImage(false);
-      if (e.target) {
-        e.target.value = '';
-      }
-    }
+    })();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
