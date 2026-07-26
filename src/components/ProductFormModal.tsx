@@ -89,7 +89,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     setError(null);
   }, [product, isOpen]);
 
-  // Handle local file upload with client-side image compression & Firebase Storage (products/ folder)
+  // Handle local file upload with optimized client-side image compression & Firebase Storage (products/ folder)
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(null);
     const files = e.target.files;
@@ -99,13 +99,14 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     setUploadingImage(true);
 
     try {
-      // Step 1: Client-Side Image Compression
+      // Step 1: Optimized Client-Side Image Compression
       let fileToUpload: File = file;
       try {
         const options = {
           maxSizeMB: 0.5,
-          maxWidthOrHeight: 1920,
-          useWebWorker: false, // Disabling web worker prevents worker hanging in sandboxed iframe environments
+          maxWidthOrHeight: 1200,
+          initialQuality: 0.8,
+          useWebWorker: true,
         };
         fileToUpload = await imageCompression(file, options);
       } catch (compressErr) {
@@ -123,7 +124,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       } catch (firebaseErr: any) {
         console.error("Firebase Upload Error:", firebaseErr);
         
-        // Attempt Data URL fallback via Promise to ensure async completion before finally block
+        // Attempt Data URL fallback via FileReader
         try {
           const dataUrl = await new Promise<string>((resolve, reject) => {
             const reader = new FileReader();
