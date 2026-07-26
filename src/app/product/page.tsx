@@ -32,6 +32,8 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<'description' | 'care' | 'shipping'>('description');
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [imageError, setImageError] = useState(false);
+  const imageUrl = !imageError && (item.image || (item as any).imageUrl);
 
   const handleQtyChange = (delta: number) => {
     setQuantity((prev) => Math.max(1, prev + delta));
@@ -167,9 +169,19 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ duration: 0.4 }}
-              className="w-4/5 h-4/5 flex items-center justify-center"
+              className="w-full h-full flex items-center justify-center p-4"
             >
-              <FishIllustration category={item.category} name={item.name} className="w-full h-full transform hover:scale-105 transition-transform duration-700" />
+              {imageUrl ? (
+                <img
+                  src={imageUrl}
+                  alt={item.name}
+                  onError={() => setImageError(true)}
+                  className="w-full h-full object-contain hover:scale-105 transition-transform duration-700"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <FishIllustration category={item.category} name={item.name} className="w-full h-full transform hover:scale-105 transition-transform duration-700" />
+              )}
             </motion.div>
 
             {/* Float badges on main image */}

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { doc, setDoc, collection } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { db, storage } from '../lib/firebase';
 import { createProduct, updateProduct, fetchCategories, sanitizeFirestorePayload } from '../services/api';
-import { X, Loader2, Save, Sparkles, Image as ImageIcon } from 'lucide-react';
+import { X, Loader2, Save, Sparkles, Image as ImageIcon, Upload } from 'lucide-react';
 
 interface Product {
   _id: string;
@@ -40,6 +41,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   // UI State
   const [categories, setCategories] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,7 +64,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       setCategory(product.category || '');
       setScientificName(product.scientificName || '');
       setStockQuantity(product.stockQuantity !== undefined ? product.stockQuantity : '');
-      setImageUrl(prod => product.imageUrl || '');
+      setImageUrl(product.imageUrl || (product as any).image || '');
       setLiveArrivalGuarantee(product.liveArrivalGuarantee !== undefined ? product.liveArrivalGuarantee : true);
     } else {
       // Clear fields for add mode
@@ -78,37 +80,39 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     setError(null);
   }, [product, isOpen]);
 
-  // Option B: Placeholder for Cloudinary or direct file upload.
-  // Currently defaults to Option A (plain text paste) but can be easily swapped.
+  // Handle local file upload via Firebase Storage (products/ folder) with Data URL fallback
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(null);
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    // For now we explain how Option (B) works. To implement Option (B), 
-    // uncomment and plug in your Cloudinary upload url below:
-    /*
     const file = files[0];
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('upload_preset', 'YOUR_UNSIGNED_PRESET');
-    
+    setUploadingImage(true);
+
     try {
-      setSubmitting(true);
-      const res = await fetch('https://api.cloudinary.com/v1_1/YOUR_CLOUD_NAME/image/upload', {
-        method: 'POST',
-        body: formData,
-      });
-      const data = await res.json();
-      setImageUrl(data.secure_url);
-    } catch (err) {
-      setError('File upload failed. Defaulting to URL mode.');
+      // Firebase Storage Upload logic
+      const cleanFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+      const storageRef = ref(storage, `products/${Date.now()}_${cleanFileName}`);
+      const snapshot = await uploadBytes(storageRef, file);
+      const downloadURL = await getDownloadURL(snapshot.ref);
+      setImageUrl(downloadURL);
+    } catch (storageErr: any) {
+      console.warn('Firebase Storage upload warning, attempting client-side Data URL fallback:', storageErr);
+      // Fallback to Data URL conversion so file upload works in all bucket configurations
+      try {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          if (event.target?.result) {
+            setImageUrl(event.target.result as string);
+          }
+        };
+        reader.readAsDataURL(file);
+      } catch (readErr) {
+        setError(`Failed to process image file: ${storageErr?.message || 'Unknown error'}`);
+      }
     } finally {
-      setSubmitting(false);
+      setUploadingImage(false);
     }
-    */
-    
-    setError('Client-side file uploading requires third-party keys. Please paste an image URL in the designated field instead.');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -148,6 +152,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       scientificName: scientificName.trim() || null,
       stockQuantity: Number(stockQuantity),
       imageUrl: imageUrl.trim(),
+      image: imageUrl.trim(),
       liveArrivalGuarantee,
       updatedAt: new Date().toISOString(),
     };
@@ -326,36 +331,64 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               />
             </div>
 
-            {/* Image URL Input (Option A) */}
-            <div className="sm:col-span-2 space-y-2">
+            {/* Image URL Input & File Upload */}
+            <div className="sm:col-span-2 space-y-3">
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Image Source / URL <span className="text-red-500">*</span>
+                Specimen Image <span className="text-red-500">*</span>
               </label>
-              <div className="relative">
-                <ImageIcon className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
-                <input
-                  type="text"
-                  value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
-                  placeholder="https://example.com/specimen.jpg"
-                  required
-                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800"
-                />
-              </div>
 
-              {/* Real File Input Placeholder for Option B */}
-              <div className="flex items-center gap-3 pt-1">
-                <label className="text-[10px] bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-600 font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg cursor-pointer transition-all">
-                  Upload file...
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <div className="relative flex-1">
+                  <ImageIcon className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
+                  <input
+                    type="text"
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    placeholder="Paste image URL (https://...) or upload file below"
+                    required
+                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800"
+                  />
+                </div>
+
+                <label className={`inline-flex items-center justify-center gap-2 px-4 py-3 bg-teal-50 hover:bg-teal-100 border border-teal-200/80 text-teal-800 font-bold text-xs rounded-xl cursor-pointer transition-all shrink-0 ${uploadingImage ? 'opacity-60 pointer-events-none' : ''}`}>
+                  {uploadingImage ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
+                      <span>Uploading Image...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-4 h-4 text-teal-600" />
+                      <span>Upload File from PC</span>
+                    </>
+                  )}
                   <input
                     type="file"
                     accept="image/*"
                     onChange={handleImageUpload}
+                    disabled={uploadingImage || submitting}
                     className="hidden"
                   />
                 </label>
-                <span className="text-[10px] text-slate-400 font-medium">Or choose a local file (Option B Cloudinary preset setup)</span>
               </div>
+
+              {/* Live Preview Thumbnail if imageUrl is present */}
+              {imageUrl ? (
+                <div className="flex items-center gap-3 p-2 bg-slate-50 border border-slate-200 rounded-xl">
+                  <img
+                    src={imageUrl}
+                    alt="Specimen preview"
+                    className="w-14 h-14 rounded-lg object-cover border border-slate-200 bg-white"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).style.display = 'none';
+                    }}
+                  />
+                  <div className="text-[11px] text-slate-600 truncate">
+                    <p className="font-semibold text-slate-800">Selected Image Preview</p>
+                    <p className="text-[10px] text-slate-400 truncate max-w-xs">{imageUrl}</p>
+                  </div>
+                </div>
+              ) : null}
             </div>
 
             {/* Description Textarea */}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Tag, Sparkles, Plus, Bell } from 'lucide-react';
 import { CatalogItem } from '../lib/catalog';
@@ -14,6 +14,8 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }: ProductCardProps) {
+  const [imageError, setImageError] = useState(false);
+  const imageUrl = !imageError && (item.image || (item as any).imageUrl);
   const renderBulkOfferBadge = () => {
     if (!item.bulkPricing) return null;
     const { quantity: bulkQty, price: bulkPrice } = item.bulkPricing;
@@ -67,8 +69,18 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
         {/* Background glow on card hover */}
         <div className="absolute inset-0 bg-gradient-to-t from-transparent to-blue-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
         
-        {/* Animated animal representation */}
-        <FishIllustration category={item.category} name={item.name} className="w-20 h-20 xs:w-28 xs:h-28 sm:w-36 sm:h-36 transform group-hover:scale-105 transition-transform duration-500" />
+        {/* Real Product Image or Animated Illustration Fallback */}
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt={item.name}
+            onError={() => setImageError(true)}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <FishIllustration category={item.category} name={item.name} className="w-20 h-20 xs:w-28 xs:h-28 sm:w-36 sm:h-36 transform group-hover:scale-105 transition-transform duration-500" />
+        )}
 
         {/* Category Label */}
         <span className="absolute top-1.5 left-1.5 xs:top-3 xs:left-3 bg-slate-200 border border-slate-300 text-slate-700 text-[8px] xs:text-[9px] font-display uppercase tracking-widest px-1.5 py-0.5 rounded">
