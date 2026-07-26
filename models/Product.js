@@ -51,9 +51,8 @@ const productSchema = new mongoose.Schema(
 productSchema.index({ category: 1 });
 
 // Pre-save hook to automatically derive inStock status from stockQuantity
-productSchema.pre('save', function (next) {
-  this.inStock = this.stockQuantity > 0;
-  next();
+productSchema.pre('save', function () {
+  this.inStock = typeof this.stockQuantity === 'number' ? this.stockQuantity > 0 : true;
 });
 
 const Product = mongoose.model('Product', productSchema);

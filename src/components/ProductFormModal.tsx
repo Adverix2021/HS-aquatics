@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { doc, setDoc, collection } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import imageCompression from 'browser-image-compression';
 import { db, storage } from '../lib/firebase';
 import { createProduct, updateProduct, fetchCategories, sanitizeFirestorePayload } from '../services/api';
 import { X, Loader2, Save, Sparkles, Image as ImageIcon, Upload } from 'lucide-react';
@@ -10,6 +11,8 @@ interface Product {
   id?: string;
   title: string;
   description: string;
+  careGuide?: string;
+  shippingPolicy?: string;
   price: number;
   category: string;
   scientificName?: string;
@@ -31,6 +34,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   // Form Fields
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [careGuide, setCareGuide] = useState('');
+  const [shippingPolicy, setShippingPolicy] = useState('');
   const [price, setPrice] = useState<number | ''>('');
   const [category, setCategory] = useState('');
   const [scientificName, setScientificName] = useState('');
@@ -60,6 +65,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     if (product) {
       setTitle(product.title || '');
       setDescription(product.description || '');
+      setCareGuide(product.careGuide || (product as any).care_guide || '');
+      setShippingPolicy(product.shippingPolicy || (product as any).shipping_policy || '');
       setPrice(product.price !== undefined ? product.price : '');
       setCategory(product.category || '');
       setScientificName(product.scientificName || '');
@@ -70,6 +77,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       // Clear fields for add mode
       setTitle('');
       setDescription('');
+      setCareGuide('');
+      setShippingPolicy('');
       setPrice('');
       setCategory('');
       setScientificName('');
@@ -80,7 +89,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     setError(null);
   }, [product, isOpen]);
 
-  // Handle local file upload via Firebase Storage (products/ folder) with Data URL fallback
+  // Handle local file upload with client-side image compression & Firebase Storage (products/ folder)
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(null);
     const files = e.target.files;
@@ -90,15 +99,27 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     setUploadingImage(true);
 
     try {
-      // Firebase Storage Upload logic
+      // Step 1: Client-Side Image Compression (max size 0.5MB, max width 1920px)
+      let fileToUpload = file;
+      try {
+        const options = {
+          maxSizeMB: 0.5,
+          maxWidthOrHeight: 1920,
+          useWebWorker: true,
+        };
+        fileToUpload = await imageCompression(file, options);
+      } catch (compressErr) {
+        console.warn('Image compression warning, proceeding with uncompressed file:', compressErr);
+      }
+
+      // Step 2: Firebase Storage Upload
       const cleanFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
       const storageRef = ref(storage, `products/${Date.now()}_${cleanFileName}`);
-      const snapshot = await uploadBytes(storageRef, file);
+      const snapshot = await uploadBytes(storageRef, fileToUpload);
       const downloadURL = await getDownloadURL(snapshot.ref);
       setImageUrl(downloadURL);
     } catch (storageErr: any) {
       console.warn('Firebase Storage upload warning, attempting client-side Data URL fallback:', storageErr);
-      // Fallback to Data URL conversion so file upload works in all bucket configurations
       try {
         const reader = new FileReader();
         reader.onload = (event) => {
@@ -147,6 +168,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     const rawPayload = {
       title: title.trim(),
       description: description.trim(),
+      careGuide: careGuide.trim() || null,
+      shippingPolicy: shippingPolicy.trim() || null,
       price: Number(price),
       category,
       scientificName: scientificName.trim() || null,
@@ -354,7 +377,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                   {uploadingImage ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
-                      <span>Uploading Image...</span>
+                      <span>Compressing & Uploading...</span>
                     </>
                   ) : (
                     <>
@@ -401,7 +424,35 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Write detailed acclimatization notes, feeding specifications, care difficulty, water parameters..."
                 required
-                rows={4}
+                rows={3}
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800 leading-relaxed"
+              />
+            </div>
+
+            {/* Care Guide Textarea */}
+            <div className="sm:col-span-2">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Care Guide (Water Parameters, Tank Setup, Diet)
+              </label>
+              <textarea
+                value={careGuide}
+                onChange={(e) => setCareGuide(e.target.value)}
+                placeholder="Enter custom care guide instructions (e.g. Recommended pH 6.5-7.5, Temp 24-28°C, omnivore diet...)"
+                rows={3}
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800 leading-relaxed"
+              />
+            </div>
+
+            {/* Shipping Policy Textarea */}
+            <div className="sm:col-span-2">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Shipping Policy (Packing, Dispatch, Live Arrival)
+              </label>
+              <textarea
+                value={shippingPolicy}
+                onChange={(e) => setShippingPolicy(e.target.value)}
+                placeholder="Enter custom shipping policy details (e.g. Double-bagged with oxygen, styrofoam insulation, 100% DOA refund policy...)"
+                rows={3}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800 leading-relaxed"
               />
             </div>

@@ -6,6 +6,8 @@ interface Product {
   _id: string;
   title: string;
   description: string;
+  careGuide?: string;
+  shippingPolicy?: string;
   price: number;
   category: string;
   scientificName?: string;

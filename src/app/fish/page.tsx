@@ -115,6 +115,9 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
             image: p.imageUrl,
             metadata: p.scientificName,
             inStock: p.stockQuantity !== undefined ? p.stockQuantity > 0 : true,
+            description: p.description,
+            careGuide: p.careGuide,
+            shippingPolicy: p.shippingPolicy,
           }));
           setFishItems(mapped);
         }

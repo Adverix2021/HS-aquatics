@@ -7,6 +7,9 @@ export interface CatalogItem {
   metadata?: string;
   bulkPricing?: { quantity: number; price: number };
   image?: string;
+  description?: string;
+  careGuide?: string;
+  shippingPolicy?: string;
 }
 
 export interface RawCatalogItem {

@@ -398,11 +398,8 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                 <h3 className="font-serif text-lg text-[#0F172A] font-medium mb-2 flex items-center gap-2">
                   <Info className="w-5 h-5 text-[#0A5F73]" /> Specimen Overview
                 </h3>
-                <p className="text-sm text-slate-600 leading-relaxed max-w-4xl">
-                  {getDynamicDescription()}
-                </p>
-                <p className="text-sm text-slate-600 leading-relaxed max-w-4xl mt-3">
-                  Our Delhi cultivation and dispatch hub manages individual biological quarantine loops for each shipment batch. This ensures that every water body receives unique, targeted attention, rendering the final acclimated stock highly resilient, stress-resistant, and immediately compatible with home layouts.
+                <p className="text-sm text-slate-600 leading-relaxed max-w-4xl whitespace-pre-wrap">
+                  {item.description && item.description.trim() ? item.description : 'No description provided for this specimen.'}
                 </p>
               </motion.div>
             )}
@@ -414,42 +411,14 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -5 }}
                 transition={{ duration: 0.3 }}
+                className="space-y-4"
               >
-                <h3 className="font-serif text-lg text-[#0F172A] font-medium mb-6 flex items-center gap-2">
-                  <Droplets className="w-5 h-5 text-[#0A5F73]" /> Recommended Care & Water Parameters
+                <h3 className="font-serif text-lg text-[#0F172A] font-medium mb-2 flex items-center gap-2">
+                  <Droplets className="w-5 h-5 text-[#0A5F73]" /> Recommended Care Guide
                 </h3>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-                  <div className="bg-slate-200/60 border border-slate-300 rounded-xl p-4">
-                    <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest block mb-1">pH Threshold</span>
-                    <span className="text-base font-mono font-semibold text-[#0F172A]">{params.pH}</span>
-                  </div>
-                  <div className="bg-slate-200/60 border border-slate-300 rounded-xl p-4">
-                    <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest block mb-1">Temperature Range</span>
-                    <span className="text-base font-mono font-semibold text-[#0F172A]">{params.temp}</span>
-                  </div>
-                  <div className="bg-slate-200/60 border border-slate-300 rounded-xl p-4">
-                    <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest block mb-1">Water Hardness</span>
-                    <span className="text-base font-mono font-semibold text-[#0F172A]">{params.hardness || 'Soft - Medium'}</span>
-                  </div>
-                  <div className="bg-slate-200/60 border border-slate-300 rounded-xl p-4">
-                    <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest block mb-1">Temperament</span>
-                    <span className="text-base font-medium text-[#0A5F73]">{params.temperament}</span>
-                  </div>
-                </div>
-
-                <div className="space-y-4 pt-4 border-t border-slate-100">
-                  <div>
-                    <h4 className="text-xs font-display text-slate-800 uppercase tracking-wider mb-1.5">Dietary Protocol</h4>
-                    <p className="text-sm text-slate-600 leading-relaxed">{params.diet}</p>
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-display text-slate-800 uppercase tracking-wider mb-1.5">Acclimation Guidelines</h4>
-                    <p className="text-sm text-slate-600 leading-relaxed">
-                      We highly recommend using the drip acclimation method over 45–60 minutes prior to tank introduction. This systematically equalizes osmotic pressure and temperature, shielding your new specimen from transition shock.
-                    </p>
-                  </div>
-                </div>
+                <p className="text-sm text-slate-600 leading-relaxed max-w-4xl whitespace-pre-wrap">
+                  {item.careGuide && item.careGuide.trim() ? item.careGuide : 'No care guide provided for this specimen.'}
+                </p>
               </motion.div>
             )}
 
@@ -465,18 +434,9 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                 <h3 className="font-serif text-lg text-[#0F172A] font-medium mb-2 flex items-center gap-2">
                   <Truck className="w-5 h-5 text-[#0A5F73]" /> Safe Packing & Doorstep Delivery Policy
                 </h3>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  All living specimens are hand-picked and prepped for shipping 12 hours before dispatch. They are packed in professional, high-density, double-layered plastic bags filled with pristine conditioned water and 100% pure compressed oxygen.
+                <p className="text-sm text-slate-600 leading-relaxed max-w-4xl whitespace-pre-wrap">
+                  {item.shippingPolicy && item.shippingPolicy.trim() ? item.shippingPolicy : 'No shipping policy provided for this specimen.'}
                 </p>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  Our custom-molded Styrofoam transport coolers maintain constant ambient heat or cooling, adapted directly to regional weather forecasts using state-of-the-art seasonal gel packs.
-                </p>
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 mt-4 inline-flex items-center gap-3">
-                  <ShieldCheck className="w-5 h-5 text-emerald-500 shrink-0" />
-                  <span className="text-xs text-slate-700">
-                    Backed by our <strong>100% Live Arrival Guarantee</strong>. In case of DOA, simply notify us with a photo of the unopened bag within 2 hours.
-                  </span>
-                </div>
               </motion.div>
             )}
           </AnimatePresence>
