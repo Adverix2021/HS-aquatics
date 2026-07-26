@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Sidebar from '../components/Sidebar';
-import { fetchCategories, createCategory, deleteCategory } from '../services/api';
+import { fetchCategories, subscribeCategories, createCategory, deleteCategory } from '../services/api';
 import { Plus, Tags, Trash2, Loader2, AlertCircle, RefreshCw, Layers, Search, CheckCircle2 } from 'lucide-react';
 
 const ALL_CATALOG_CATEGORIES = [
@@ -38,7 +38,21 @@ export const CategoryManager: React.FC = () => {
   };
 
   useEffect(() => {
-    loadCategories();
+    setLoading(true);
+    const unsubscribe = subscribeCategories(
+      (data) => {
+        setCategories(data.categories || []);
+        setLoading(false);
+      },
+      (err) => {
+        console.error('Real-time categories subscription error, fallback to fetch:', err);
+        loadCategories();
+      }
+    );
+
+    return () => {
+      unsubscribe();
+    };
   }, []);
 
   const handleSyncAllCategories = async () => {
@@ -54,10 +68,13 @@ export const CategoryManager: React.FC = () => {
           addedCount++;
         }
       }
-      await loadCategories();
       setSuccess(`Taxonomy sync complete! Added ${addedCount} missing categories. All ${ALL_CATALOG_CATEGORIES.length} catalog categories are now registered.`);
     } catch (err: any) {
-      setError('Error syncing catalog categories. Some categories may already exist.');
+      console.error('Sync categories error:', err);
+      const code = err?.code ? `[${err.code}] ` : '';
+      const msg = `${code}${err?.message || 'Error syncing catalog categories.'}`;
+      setError(msg);
+      alert(`Category Sync Failed: ${msg}`);
     } finally {
       setSyncingAll(false);
     }
@@ -79,9 +96,12 @@ export const CategoryManager: React.FC = () => {
       await createCategory(name);
       setNewCategoryName('');
       setSuccess(`Category "${name}" successfully registered.`);
-      loadCategories(); // Reload the list
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create category. It may already exist.');
+      console.error('Create category error:', err);
+      const code = err?.code ? `[${err.code}] ` : '';
+      const msg = `${code}${err?.message || err?.response?.data?.message || 'Failed to create category.'}`;
+      setError(msg);
+      alert(`Category Save Failed: ${msg}`);
     } finally {
       setAdding(false);
     }
@@ -95,9 +115,12 @@ export const CategoryManager: React.FC = () => {
     try {
       await deleteCategory(id);
       setSuccess(`Category "${name}" successfully deleted.`);
-      loadCategories(); // Reload the list
     } catch (err: any) {
-      setError(err.response?.data?.message || `Unable to delete category "${name}".`);
+      console.error('Delete category error:', err);
+      const code = err?.code ? `[${err.code}] ` : '';
+      const msg = `${code}${err?.message || err?.response?.data?.message || `Unable to delete category "${name}".`}`;
+      setError(msg);
+      alert(`Category Delete Failed: ${msg}`);
     } finally {
       setDeletingId(null);
     }

@@ -382,14 +382,36 @@ export const subscribeProducts = (
   return unsubscribe;
 };
 
+/**
+ * Sanitizes data before sending it to Firestore.
+ * Firestore setDoc/addDoc throws runtime errors if any object key has an `undefined` value.
+ * Converts `undefined` values to `null` or strips them out completely.
+ */
+export const sanitizeFirestorePayload = (data: any): any => {
+  if (data === null || data === undefined) return null;
+  if (typeof data !== 'object') return data;
+  if (Array.isArray(data)) {
+    return data.map((item) => sanitizeFirestorePayload(item));
+  }
+  const sanitized: Record<string, any> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (value !== undefined) {
+      sanitized[key] = sanitizeFirestorePayload(value);
+    }
+  }
+  return sanitized;
+};
+
 export const createProduct = async (productData: any) => {
   const specimenId = productData._id || productData.id || doc(collection(db, 'products')).id;
-  const payload = {
+  const rawPayload = {
     ...productData,
     _id: specimenId,
     id: specimenId,
     updatedAt: new Date().toISOString(),
   };
+
+  const payload = sanitizeFirestorePayload(rawPayload);
 
   try {
     const docRef = doc(db, 'products', specimenId);
@@ -404,7 +426,7 @@ export const createProduct = async (productData: any) => {
       return { success: true, product: payload };
     }
   } catch (err: any) {
-    console.error('Save failed (Firestore createProduct):', err);
+    console.error('Save failed (Firestore createProduct):', err?.code || err?.message, err);
     throw err;
   }
 };
@@ -416,12 +438,14 @@ export const updateProduct = async (id: string, productData: any) => {
     throw err;
   }
 
-  const payload = {
+  const rawPayload = {
     ...productData,
     _id: id,
     id: id,
     updatedAt: new Date().toISOString(),
   };
+
+  const payload = sanitizeFirestorePayload(rawPayload);
 
   try {
     const docRef = doc(db, 'products', id);
@@ -435,7 +459,7 @@ export const updateProduct = async (id: string, productData: any) => {
       return { success: true, product: payload };
     }
   } catch (err: any) {
-    console.error('Save failed (Firestore updateProduct):', err);
+    console.error('Save failed (Firestore updateProduct):', err?.code || err?.message, err);
     throw err;
   }
 };
@@ -531,18 +555,42 @@ export const fetchCategories = async () => {
   };
 };
 
+export const subscribeCategories = (
+  onData: (data: { categories: any[] }) => void,
+  onError?: (err: any) => void
+) => {
+  const colRef = collection(db, 'categories');
+  return onSnapshot(
+    colRef,
+    async () => {
+      try {
+        const catData = await fetchCategories();
+        onData({ categories: catData.categories || [] });
+      } catch (err) {
+        if (onError) onError(err);
+      }
+    },
+    (err) => {
+      console.error('onSnapshot categories error:', err);
+      if (onError) onError(err);
+    }
+  );
+};
+
 export const createCategory = async (name: string) => {
   const cleanName = name.trim();
   const catId = `cat_${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
 
+  const payload = sanitizeFirestorePayload({
+    _id: catId,
+    id: catId,
+    name: cleanName,
+    createdAt: new Date().toISOString()
+  });
+
   try {
     const docRef = doc(db, 'categories', catId);
-    await setDoc(docRef, {
-      _id: catId,
-      id: catId,
-      name: cleanName,
-      createdAt: new Date().toISOString()
-    }, { merge: true });
+    await setDoc(docRef, payload, { merge: true });
 
     try {
       const response = await api.post('/categories', { name: cleanName });
@@ -551,7 +599,7 @@ export const createCategory = async (name: string) => {
       return { success: true, category: { _id: catId, name: cleanName } };
     }
   } catch (err: any) {
-    console.error('Save failed (Firestore createCategory):', err);
+    console.error('Save failed (Firestore createCategory):', err?.code || err?.message, err);
     throw err;
   }
 };

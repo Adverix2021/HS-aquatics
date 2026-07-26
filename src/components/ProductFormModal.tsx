@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { doc, setDoc, collection } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { createProduct, updateProduct, fetchCategories } from '../services/api';
+import { createProduct, updateProduct, fetchCategories, sanitizeFirestorePayload } from '../services/api';
 import { X, Loader2, Save, Sparkles, Image as ImageIcon } from 'lucide-react';
 
 interface Product {
@@ -140,17 +140,19 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
     setSubmitting(true);
 
-    const payload = {
+    const rawPayload = {
       title: title.trim(),
       description: description.trim(),
       price: Number(price),
       category,
-      scientificName: scientificName.trim() || undefined,
+      scientificName: scientificName.trim() || null,
       stockQuantity: Number(stockQuantity),
       imageUrl: imageUrl.trim(),
       liveArrivalGuarantee,
       updatedAt: new Date().toISOString(),
     };
+
+    const payload = sanitizeFirestorePayload(rawPayload);
 
     try {
       if (isEditMode) {
