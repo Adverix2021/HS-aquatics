@@ -39,7 +39,7 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
         }
       },
       (err) => {
-        console.warn('Storefront live catalog subscription error:', err);
+        console.error('Storefront live catalog subscription error:', err?.code || err?.message, err);
       }
     );
 
@@ -67,7 +67,7 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
       if (currentSection === 'Snails') {
         return cat === 'snails';
       }
-      return false;
+      return cat === currentSection.toLowerCase();
     });
   }, [currentSection, catalogItems]);
 

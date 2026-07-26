@@ -13,9 +13,10 @@ import {
   ShoppingBag
 } from 'lucide-react';
 import { CatalogItem, getItemsByCategory, PROCESSED_CATALOG } from '../../lib/catalog';
+import { subscribeProducts } from '../../services/api';
 import ProductCard from '../../components/ProductCard';
 
-// Exact 19 subcategories, alphabetized
+// Default subcategories
 const ALLOWED_SUBCATEGORIES = [
   'Algae Eaters',
   'Angels',
@@ -36,7 +37,7 @@ const ALLOWED_SUBCATEGORIES = [
   'Shrimps',
   'Snails',
   'Tetra'
-].sort();
+];
 
 interface FishPageProps {
   onAddToCart?: (item: CatalogItem, qty: number) => void;
@@ -98,21 +99,62 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
     };
   }, []);
 
-  // 3. Fetch fish items using getItemsByCategory('Fish')
-  const baseFishItems = useMemo(() => {
-    return getItemsByCategory('Fish');
+  // 3. Real-time Firestore sync listener for Fish page catalog
+  const [fishItems, setFishItems] = useState<CatalogItem[]>(() => PROCESSED_CATALOG);
+
+  useEffect(() => {
+    const unsubscribe = subscribeProducts(
+      { limit: 0 },
+      (data) => {
+        if (data.products && data.products.length > 0) {
+          const mapped: CatalogItem[] = data.products.map((p) => ({
+            id: p._id || p.id,
+            name: p.title,
+            category: p.category,
+            price: p.price,
+            image: p.imageUrl,
+            metadata: p.scientificName,
+            inStock: p.stockQuantity !== undefined ? p.stockQuantity > 0 : true,
+          }));
+          setFishItems(mapped);
+        }
+      },
+      (err) => {
+        console.error('FishPage Firestore onSnapshot real-time sync error:', err?.code || err?.message, err);
+      }
+    );
+
+    return () => {
+      unsubscribe();
+    };
   }, []);
+
+  // Compute base non-shrimp/non-snail items
+  const baseFishItems = useMemo(() => {
+    return fishItems.filter((item) => {
+      const cat = item.category.toLowerCase();
+      return cat !== 'shrimps' && cat !== 'snails' && cat !== 'equipment' && cat !== 'merchandise';
+    });
+  }, [fishItems]);
+
+  // Dynamically compute available subcategories from catalog items
+  const subcategoryList = useMemo(() => {
+    const set = new Set<string>(ALLOWED_SUBCATEGORIES);
+    fishItems.forEach((item) => {
+      if (item.category && !['Shrimps', 'Snails', 'Equipment', 'Merchandise'].includes(item.category)) {
+        set.add(item.category);
+      }
+    });
+    return Array.from(set).sort();
+  }, [fishItems]);
 
   // 4. Filtering logic
   const filteredItems = useMemo(() => {
     let items = [...baseFishItems];
 
     // If categories are selected, filter by matching categories
-    // "selecting multiple categories shows union of items"
-    // Since Shrimps/Snails can be selected but are not under baseFishItems,
-    // we match selected categories against the full PROCESSED_CATALOG as well
     if (selectedCategories.length > 0) {
-      items = PROCESSED_CATALOG.filter(item => 
+      items = fishItems.filter(item => 
         selectedCategories.some(cat => cat.toLowerCase() === item.category.toLowerCase())
       );
     }
@@ -123,7 +165,8 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
       items = items.filter(
         item => 
           item.name.toLowerCase().includes(term) ||
-          item.category.toLowerCase().includes(term)
+          item.category.toLowerCase().includes(term) ||
+          (item.metadata && item.metadata.toLowerCase().includes(term))
       );
     }
 
@@ -133,7 +176,7 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
     }
 
     return items;
-  }, [baseFishItems, selectedCategories, searchQuery, inStockOnly]);
+  }, [baseFishItems, fishItems, selectedCategories, searchQuery, inStockOnly]);
 
   const totalPages = Math.ceil(filteredItems.length / ITEMS_PER_PAGE);
   const activePage = Math.min(currentPage, Math.max(1, totalPages));
@@ -291,7 +334,7 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
                   </div>
                   
                   <div className="flex items-center gap-2 overflow-x-auto pb-2.5 pt-1 px-1 -mx-1 scrollbar-thin scrollbar-thumb-slate-200 select-none w-full touch-pan-x">
-                    {ALLOWED_SUBCATEGORIES.map((category) => {
+                    {subcategoryList.map((category) => {
                       const isChecked = selectedCategories.includes(category);
                       return (
                         <button
