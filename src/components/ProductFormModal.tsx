@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { doc, setDoc, collection } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL, UploadTask } from 'firebase/storage';
-import { db, storage } from '../lib/firebase';
+import { db, storage, auth } from '../lib/firebase';
 import { createProduct, updateProduct, fetchCategories, sanitizeFirestorePayload } from '../services/api';
 import { X, Loader2, Save, Sparkles, Image as ImageIcon, Upload, RotateCw, AlertTriangle } from 'lucide-react';
 
@@ -172,6 +172,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
         console.warn('Canvas compression notice: proceeding with raw file.', compressErr);
         processedFile = fileToUpload;
       }
+
+      // Diagnostic user & claims logging
+      console.log('UPLOAD DEBUG — current user:', auth.currentUser?.uid, auth.currentUser?.email);
+      const freshToken = await auth.currentUser?.getIdTokenResult(true);
+      console.log('UPLOAD DEBUG — live claims:', freshToken?.claims);
 
       // 2. Resumable Storage Upload
       const cleanFileName = processedFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
