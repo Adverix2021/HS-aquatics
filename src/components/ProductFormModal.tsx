@@ -173,7 +173,12 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
         processedFile = fileToUpload;
       }
 
-      // 2. Resumable Storage Upload
+      // 2. Refresh ID token if authenticated to ensure active claims
+      if (auth.currentUser) {
+        await auth.currentUser.getIdToken();
+      }
+
+      // 3. Resumable Storage Upload
       const cleanFileName = processedFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
       const storageRef = ref(storage, `products/${Date.now()}_${cleanFileName}`);
       const uploadTask = uploadBytesResumable(storageRef, processedFile);
