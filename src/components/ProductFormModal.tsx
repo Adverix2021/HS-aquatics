@@ -1,13 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { doc, setDoc, collection } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { ref, uploadBytesResumable, getDownloadURL, UploadTask } from 'firebase/storage';
 import { db, storage } from '../lib/firebase';
 import { createProduct, updateProduct, fetchCategories, sanitizeFirestorePayload } from '../services/api';
 import { X, Loader2, Save, Sparkles, Image as ImageIcon, Upload } from 'lucide-react';
 
-// Native HTML5 Canvas Image Compression helper
-const compressImageNative = (file: File, maxWidth = 1200, quality = 0.8): Promise<File> => {
+// Native HTML5 Canvas Image Pre-processing Helper (Max 1200px, WebP 0.8 quality)
+const compressImageNative = (file: File, maxDimension = 1200, quality = 0.8): Promise<File> => {
   return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/')) {
+      return resolve(file);
+    }
     const reader = new FileReader();
     reader.onerror = (err) => reject(err);
     reader.onload = (e) => {
@@ -17,9 +20,14 @@ const compressImageNative = (file: File, maxWidth = 1200, quality = 0.8): Promis
         let width = img.width;
         let height = img.height;
 
-        if (width > maxWidth) {
-          height = Math.round((height * maxWidth) / width);
-          width = maxWidth;
+        if (width > maxDimension || height > maxDimension) {
+          if (width > height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
         }
 
         const canvas = document.createElement('canvas');
@@ -36,9 +44,9 @@ const compressImageNative = (file: File, maxWidth = 1200, quality = 0.8): Promis
         canvas.toBlob(
           (blob) => {
             if (!blob) {
-              return reject(new Error('Canvas compression toBlob failed'));
+              return reject(new Error('Canvas compression output null blob'));
             }
-            const cleanName = file.name.replace(/\.[^/.]+$/, "") + '.webp';
+            const cleanName = file.name.replace(/\.[^/.]+$/, '') + '.webp';
             const compressedFile = new File([blob], cleanName, {
               type: 'image/webp',
               lastModified: Date.now(),
@@ -92,11 +100,14 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   const [imageUrl, setImageUrl] = useState('');
   const [liveArrivalGuarantee, setLiveArrivalGuarantee] = useState(true);
 
-  // UI State
+  // UI & Upload State
   const [categories, setCategories] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const activeUploadTaskRef = useRef<UploadTask | null>(null);
 
   useEffect(() => {
     const loadCategories = async () => {
@@ -136,9 +147,10 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       setLiveArrivalGuarantee(true);
     }
     setError(null);
+    setUploadProgress(null);
   }, [product, isOpen]);
 
-  // Handle local file upload with Native HTML5 Canvas Compression & Firebase Storage
+  // Resumable Upload with 10s Timeout + Real Cancellation
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(null);
     const files = e.target.files;
@@ -149,64 +161,95 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       e.target.value = '';
     }
 
-    // 1. Instant Local Preview (Optimistic UI)
+    // 1. Optimistic Local Preview
     const localPreviewUrl = URL.createObjectURL(file);
     setImageUrl(localPreviewUrl);
 
     setUploadingImage(true);
+    setUploadProgress(0);
 
-    let fileToUpload: File = file;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     try {
-      // Step 1: Native Canvas Compression with Profiling & Fallback
-      console.time('1. Canvas Compression');
+      // 2. Client-Side Canvas Compression (Fallback to original raw file if canvas fails)
+      let fileToUpload: File = file;
       try {
         fileToUpload = await compressImageNative(file, 1200, 0.8);
-      } catch (compressErr: any) {
-        console.error("Native Canvas Compression Error:", compressErr);
-        alert(`Compression error: ${compressErr?.message || 'Compression failed'}. Uploading raw original file...`);
-        fileToUpload = file; // Fallback to raw original file
-      } finally {
-        console.timeEnd('1. Canvas Compression');
+      } catch (compressErr) {
+        console.warn('Canvas pre-processing notice: using raw original file.', compressErr);
+        fileToUpload = file;
       }
 
-      // Step 2: Firebase Storage Upload with Profiling
-      console.time('2. Firebase Upload');
+      // 3. Resumable Storage Upload with Hard 10-Second Timeout
+      const cleanFileName = fileToUpload.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+      const storageRef = ref(storage, `products/${Date.now()}_${cleanFileName}`);
+      const uploadTask = uploadBytesResumable(storageRef, fileToUpload);
+      activeUploadTaskRef.current = uploadTask;
+
+      const downloadURL = await new Promise<string>((resolve, reject) => {
+        // Hard 10-second timeout kill-switch with REAL task cancellation
+        timeoutId = setTimeout(() => {
+          console.error('UPLOAD_TIMEOUT_EXCEEDED: Upload stalled for over 10 seconds. Canceling upload task.');
+          try {
+            uploadTask.cancel();
+          } catch (cancelErr) {
+            console.error('Error canceling upload task:', cancelErr);
+          }
+          reject(new Error('UPLOAD_TIMEOUT_EXCEEDED: Storage upload timed out after 10s. Transfer canceled.'));
+        }, 10000);
+
+        uploadTask.on(
+          'state_changed',
+          (snapshot) => {
+            if (snapshot.totalBytes > 0) {
+              const progress = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+              setUploadProgress(progress);
+            }
+          },
+          (err) => {
+            if (timeoutId) clearTimeout(timeoutId);
+            reject(err);
+          },
+          async () => {
+            if (timeoutId) clearTimeout(timeoutId);
+            try {
+              const url = await getDownloadURL(uploadTask.snapshot.ref);
+              resolve(url);
+            } catch (urlErr) {
+              reject(urlErr);
+            }
+          }
+        );
+      });
+
+      setImageUrl(downloadURL);
+      setUploadProgress(100);
+    } catch (err: any) {
+      console.error('Firebase Upload Error:', err);
+      const errCode = err?.code ? `[${err.code}] ` : '';
+      const errMessage = err?.message || 'Storage upload failed.';
+
+      // Attempt Data URL fallback if storage upload failed or timed out
       try {
-        const cleanFileName = fileToUpload.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-        const storageRef = ref(storage, `products/${Date.now()}_${cleanFileName}`);
-        const snapshot = await uploadBytes(storageRef, fileToUpload);
-        const downloadURL = await getDownloadURL(snapshot.ref);
-        setImageUrl(downloadURL);
-      } catch (firebaseErr: any) {
-        console.error("Firebase Upload Error:", firebaseErr);
-        alert(`Firebase Upload Error: ${firebaseErr?.message || 'Unknown error'}`);
-
-        // Data URL fallback if storage upload fails
-        try {
-          const dataUrl = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = (event) => {
-              if (event.target?.result) resolve(event.target.result as string);
-              else reject(new Error('Failed to convert image to Data URL'));
-            };
-            reader.onerror = (err) => reject(err);
-            reader.readAsDataURL(fileToUpload);
-          });
-          setImageUrl(dataUrl);
-        } catch (fallbackErr: any) {
-          console.error("Data URL Fallback Error:", fallbackErr);
-          setError(`Upload failed: ${firebaseErr?.message || fallbackErr?.message || 'Unknown error'}`);
-        }
-      } finally {
-        console.timeEnd('2. Firebase Upload');
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            if (event.target?.result) resolve(event.target.result as string);
+            else reject(new Error('Failed to convert file output to Data URL'));
+          };
+          reader.onerror = (readErr) => reject(readErr);
+          reader.readAsDataURL(file);
+        });
+        setImageUrl(dataUrl);
+        setError(`Storage note: Upload failed (${errCode}${errMessage}). Loaded local inline image.`);
+      } catch (fallbackErr: any) {
+        setError(`Image Upload Error: ${errCode}${errMessage}`);
       }
-    } catch (globalErr: any) {
-      console.error("Image Upload Processing Error:", globalErr);
-      alert(`Image processing error: ${globalErr?.message || 'Unknown error'}`);
     } finally {
-      // Guaranteed reset of uploading indicator state
+      if (timeoutId) clearTimeout(timeoutId);
+      activeUploadTaskRef.current = null;
       setUploadingImage(false);
+      setUploadProgress(null);
     }
   };
 
@@ -214,24 +257,19 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     e.preventDefault();
     setError(null);
 
-    // Basic Validation
+    // Basic Field Validation
     if (!title.trim() || !description.trim() || price === '' || !category || stockQuantity === '' || !imageUrl.trim()) {
-      const valError = 'Please fill in all required fields (Name, Description, Price, Category, Stock, Image URL)';
-      setError(valError);
+      setError('Please fill in all required fields (Name, Description, Price, Category, Stock, Image URL)');
       return;
     }
 
     if (Number(price) < 0 || Number(stockQuantity) < 0) {
-      const valError = 'Price and Stock Quantity cannot be negative values.';
-      setError(valError);
+      setError('Price and Stock Quantity cannot be negative values.');
       return;
     }
 
-    // Document ID Verification
     const specimenId = product?._id || (product as any)?.id;
     if (isEditMode && !specimenId) {
-      const missingIdError = new Error('Document ID Verification Failed: Unique specimen ID is missing for editing.');
-      console.error('Save failed:', missingIdError);
       setError('Document ID Verification Failed: Specimen ID is missing.');
       alert('Save failed: Unique specimen document ID is missing!');
       return;
@@ -239,6 +277,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
     setSubmitting(true);
 
+    // Sanitized Firestore Payload (No undefined values)
     const rawPayload = {
       title: title.trim(),
       description: description.trim(),
@@ -262,7 +301,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
           throw new Error('Document ID Verification Failed: Specimen ID is missing.');
         }
 
-        // Firestore Update Logic - Write updateDoc/setDoc to permanently save state to database
         const docRef = doc(db, 'products', specimenId);
         await setDoc(
           docRef,
@@ -274,14 +312,12 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
           { merge: true }
         );
 
-        // Notify API service if present
         try {
           await updateProduct(specimenId, payload);
         } catch (apiErr) {
           console.warn('API route sync notice:', apiErr);
         }
       } else {
-        // Create new specimen document in Firestore database
         const newDocRef = doc(collection(db, 'products'));
         const newId = newDocRef.id;
         await setDoc(newDocRef, {
@@ -298,17 +334,14 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
         }
       }
 
-      // Success Callback: Modal closes ONLY if database update is 100% successful
       onSuccess();
       onClose();
     } catch (error: any) {
-      // Strict Error Logging
       console.error('Save failed:', error);
       const errorCode = error?.code ? `[${error.code}] ` : '';
-      const errorMessage = error?.message || 'Failed to update specimen specs in database. Please check permissions or connection.';
-      const fullDetail = `${errorCode}${errorMessage}`;
-      setError(fullDetail);
-      alert(`Save failed: ${fullDetail}`);
+      const errorMessage = error?.message || 'Failed to update specimen specs in database.';
+      setError(`${errorCode}${errorMessage}`);
+      alert(`Save failed: ${errorCode}${errorMessage}`);
     } finally {
       setSubmitting(false);
     }
@@ -451,7 +484,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                   {uploadingImage ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
-                      <span>Compressing & Uploading...</span>
+                      <span>{uploadProgress !== null ? `Uploading ${uploadProgress}%...` : 'Processing...'}</span>
                     </>
                   ) : (
                     <>
@@ -469,7 +502,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                 </label>
               </div>
 
-              {/* Live Preview Thumbnail if imageUrl is present */}
+              {/* Live Preview Thumbnail */}
               {imageUrl ? (
                 <div className="flex items-center gap-3 p-2 bg-slate-50 border border-slate-200 rounded-xl">
                   <img
@@ -511,7 +544,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               <textarea
                 value={careGuide}
                 onChange={(e) => setCareGuide(e.target.value)}
-                placeholder="Enter custom care guide instructions (e.g. Recommended pH 6.5-7.5, Temp 24-28°C, omnivore diet...)"
+                placeholder="Enter custom care guide instructions..."
                 rows={3}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800 leading-relaxed"
               />
@@ -525,7 +558,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               <textarea
                 value={shippingPolicy}
                 onChange={(e) => setShippingPolicy(e.target.value)}
-                placeholder="Enter custom shipping policy details (e.g. Double-bagged with oxygen, styrofoam insulation, 100% DOA refund policy...)"
+                placeholder="Enter custom shipping policy details..."
                 rows={3}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800 leading-relaxed"
               />
