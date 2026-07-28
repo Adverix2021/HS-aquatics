@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { auth } from '../lib/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
 
 interface User {
   _id: string;
@@ -72,6 +74,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('hs_admin_user', JSON.stringify(defaultAdmin));
     }
     setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    // Monitor Firebase Auth state changes & force token refresh for custom claims
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (firebaseUser) {
+        try {
+          // Force refresh ID token to ensure latest custom claims (e.g. { admin: true }) are retrieved
+          await firebaseUser.getIdToken(true);
+          const tokenResult = await firebaseUser.getIdTokenResult();
+          console.log('Custom claims:', tokenResult.claims);
+        } catch (err) {
+          console.error('Error refreshing Firebase Auth token:', err);
+        }
+      }
+    });
+
+    return () => unsubscribe();
   }, []);
 
   const login = (newToken: string, newUser: User) => {
