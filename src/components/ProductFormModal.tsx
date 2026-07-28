@@ -173,11 +173,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
         processedFile = fileToUpload;
       }
 
-      // Diagnostic user & claims logging
-      console.log('UPLOAD DEBUG — current user:', auth.currentUser?.uid, auth.currentUser?.email);
-      const freshToken = await auth.currentUser?.getIdTokenResult(true);
-      console.log('UPLOAD DEBUG — live claims:', freshToken?.claims);
-
       // 2. Resumable Storage Upload
       const cleanFileName = processedFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
       const storageRef = ref(storage, `products/${Date.now()}_${cleanFileName}`);

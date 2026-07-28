@@ -1,6 +1,6 @@
-import admin from 'firebase-admin';
-import { readFileSync, existsSync } from 'fs';
-import path from 'path';
+const admin = require('firebase-admin');
+const { readFileSync, existsSync } = require('fs');
+const path = require('path');
 
 // Load service account key if present locally
 const serviceAccountPath = path.resolve(process.cwd(), 'serviceAccountKey.json');
@@ -30,7 +30,7 @@ const db = admin.firestore();
  */
 async function setAdminClaim(email) {
   if (!email) {
-    console.error('❌ Error: No email provided. Usage: node scripts/setAdminClaim.js <email>');
+    console.error('❌ Error: No email provided. Usage: node scripts/setAdminClaim.cjs <email>');
     process.exit(1);
   }
 

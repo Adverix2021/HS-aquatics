@@ -77,14 +77,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
-    // Monitor Firebase Auth state changes & force token refresh for custom claims
+    // Monitor Firebase Auth state changes & ensure token claims are synchronized
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         try {
-          // Force refresh ID token to ensure latest custom claims (e.g. { admin: true }) are retrieved
+          // Refresh ID token in background to ensure latest custom claims are active
           await firebaseUser.getIdToken(true);
-          const tokenResult = await firebaseUser.getIdTokenResult();
-          console.log('Custom claims:', tokenResult.claims);
         } catch (err) {
           console.error('Error refreshing Firebase Auth token:', err);
         }
