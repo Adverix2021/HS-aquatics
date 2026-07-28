@@ -3,7 +3,7 @@ import { doc, setDoc, collection } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL, UploadTask } from 'firebase/storage';
 import { db, storage } from '../lib/firebase';
 import { createProduct, updateProduct, fetchCategories, sanitizeFirestorePayload } from '../services/api';
-import { X, Loader2, Save, Sparkles, Image as ImageIcon, Upload } from 'lucide-react';
+import { X, Loader2, Save, Sparkles, Image as ImageIcon, Upload, RotateCw, AlertTriangle } from 'lucide-react';
 
 // Native HTML5 Canvas Image Pre-processing Helper (Max 1200px, WebP 0.8 quality)
 const compressImageNative = (file: File, maxDimension = 1200, quality = 0.8): Promise<File> => {
@@ -103,8 +103,10 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   // UI & Upload State
   const [categories, setCategories] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadFailed, setUploadFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const activeUploadTaskRef = useRef<UploadTask | null>(null);
@@ -146,44 +148,35 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       setImageUrl('');
       setLiveArrivalGuarantee(true);
     }
+    setSelectedFile(null);
+    setUploadFailed(false);
     setError(null);
     setUploadProgress(null);
   }, [product, isOpen]);
 
-  // Resumable Upload with 10s Timeout + Real Cancellation
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Core Storage Upload Function (Resumable + Progress + 10s Timeout + No Base64 Fallback)
+  const uploadFileToStorage = async (fileToUpload: File) => {
     setError(null);
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    const file = files[0];
-    if (e.target) {
-      e.target.value = '';
-    }
-
-    // 1. Optimistic Local Preview
-    const localPreviewUrl = URL.createObjectURL(file);
-    setImageUrl(localPreviewUrl);
-
+    setUploadFailed(false);
     setUploadingImage(true);
     setUploadProgress(0);
 
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     try {
-      // 2. Client-Side Canvas Compression (Fallback to original raw file if canvas fails)
-      let fileToUpload: File = file;
+      // 1. Client-Side Canvas Pre-processing
+      let processedFile: File = fileToUpload;
       try {
-        fileToUpload = await compressImageNative(file, 1200, 0.8);
+        processedFile = await compressImageNative(fileToUpload, 1200, 0.8);
       } catch (compressErr) {
-        console.warn('Canvas pre-processing notice: using raw original file.', compressErr);
-        fileToUpload = file;
+        console.warn('Canvas compression notice: proceeding with raw file.', compressErr);
+        processedFile = fileToUpload;
       }
 
-      // 3. Resumable Storage Upload with Hard 10-Second Timeout
-      const cleanFileName = fileToUpload.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+      // 2. Resumable Storage Upload
+      const cleanFileName = processedFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
       const storageRef = ref(storage, `products/${Date.now()}_${cleanFileName}`);
-      const uploadTask = uploadBytesResumable(storageRef, fileToUpload);
+      const uploadTask = uploadBytesResumable(storageRef, processedFile);
       activeUploadTaskRef.current = uploadTask;
 
       const downloadURL = await new Promise<string>((resolve, reject) => {
@@ -222,29 +215,19 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
         );
       });
 
+      // Successful upload: update image URL and clear error states
       setImageUrl(downloadURL);
       setUploadProgress(100);
+      setUploadFailed(false);
+      setError(null);
     } catch (err: any) {
       console.error('Firebase Upload Error:', err);
       const errCode = err?.code ? `[${err.code}] ` : '';
       const errMessage = err?.message || 'Storage upload failed.';
 
-      // Attempt Data URL fallback if storage upload failed or timed out
-      try {
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = (event) => {
-            if (event.target?.result) resolve(event.target.result as string);
-            else reject(new Error('Failed to convert file output to Data URL'));
-          };
-          reader.onerror = (readErr) => reject(readErr);
-          reader.readAsDataURL(file);
-        });
-        setImageUrl(dataUrl);
-        setError(`Storage note: Upload failed (${errCode}${errMessage}). Loaded local inline image.`);
-      } catch (fallbackErr: any) {
-        setError(`Image Upload Error: ${errCode}${errMessage}`);
-      }
+      // Strict failure state — no base64 fallback
+      setUploadFailed(true);
+      setError(`Image upload failed — please try again. ${errCode}${errMessage}`);
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
       activeUploadTaskRef.current = null;
@@ -253,9 +236,46 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     }
   };
 
+  // Input change handler
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const file = files[0];
+    if (e.target) {
+      e.target.value = '';
+    }
+
+    setSelectedFile(file);
+
+    // 1. Optimistic Local Preview
+    const localPreviewUrl = URL.createObjectURL(file);
+    setImageUrl(localPreviewUrl);
+
+    // 2. Trigger Storage Upload
+    await uploadFileToStorage(file);
+  };
+
+  // Retry upload button handler
+  const handleRetryUpload = async () => {
+    if (selectedFile) {
+      await uploadFileToStorage(selectedFile);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (uploadFailed) {
+      setError('Image upload failed — please retry upload before saving.');
+      return;
+    }
+
+    if (uploadingImage) {
+      setError('Please wait for the image upload to finish before submitting.');
+      return;
+    }
 
     // Basic Field Validation
     if (!title.trim() || !description.trim() || price === '' || !category || stockQuantity === '' || !imageUrl.trim()) {
@@ -373,8 +393,21 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
           
           {error && (
-            <div className="p-4 bg-red-50 border border-red-200 text-red-700 text-xs font-semibold rounded-xl leading-relaxed">
-              {error}
+            <div className={`p-4 border text-xs font-semibold rounded-xl leading-relaxed flex items-start gap-2.5 ${uploadFailed ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-red-50 border-red-200 text-red-700'}`}>
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <p>{error}</p>
+                {uploadFailed && selectedFile && (
+                  <button
+                    type="button"
+                    onClick={handleRetryUpload}
+                    className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] rounded-lg transition-all cursor-pointer shadow-sm"
+                  >
+                    <RotateCw className="w-3 h-3" />
+                    <span>Retry Image Upload</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -473,7 +506,10 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                   <input
                     type="text"
                     value={imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
+                    onChange={(e) => {
+                      setImageUrl(e.target.value);
+                      setUploadFailed(false);
+                    }}
                     placeholder="Paste image URL (https://...) or upload file below"
                     required
                     className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800"
@@ -502,18 +538,28 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                 </label>
               </div>
 
+              {/* Progress Bar for Upload */}
+              {uploadingImage && uploadProgress !== null && (
+                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-200">
+                  <div
+                    className="bg-teal-600 h-full transition-all duration-200 ease-out"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+              )}
+
               {/* Live Preview Thumbnail */}
               {imageUrl ? (
                 <div className="flex items-center gap-3 p-2 bg-slate-50 border border-slate-200 rounded-xl">
                   <img
                     src={imageUrl}
                     alt="Specimen preview"
-                    className="w-14 h-14 rounded-lg object-cover border border-slate-200 bg-white"
+                    className="w-14 h-14 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
                     onError={(e) => {
                       (e.currentTarget as HTMLImageElement).style.display = 'none';
                     }}
                   />
-                  <div className="text-[11px] text-slate-600 truncate">
+                  <div className="text-[11px] text-slate-600 truncate flex-1">
                     <p className="font-semibold text-slate-800">Selected Image Preview</p>
                     <p className="text-[10px] text-slate-400 truncate max-w-xs">{imageUrl}</p>
                   </div>
@@ -585,15 +631,15 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
             <button
               type="button"
               onClick={onClose}
-              disabled={submitting}
+              disabled={submitting || uploadingImage}
               className="px-5 py-2.5 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-600 font-semibold text-xs rounded-xl transition-all cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-xl transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              disabled={submitting || uploadingImage || uploadFailed}
+              className="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-xl transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? (
                 <>
