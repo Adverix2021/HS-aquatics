@@ -12,6 +12,12 @@ const productSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Please add a product description']
     },
+    careGuide: {
+      type: String
+    },
+    shippingPolicy: {
+      type: String
+    },
     price: {
       type: Number,
       required: [true, 'Please add a price in INR'],

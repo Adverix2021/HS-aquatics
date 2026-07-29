@@ -80,6 +80,8 @@ export const createProduct = asyncHandler(async (req, res) => {
   const {
     title,
     description,
+    careGuide,
+    shippingPolicy,
     price,
     category,
     scientificName,
@@ -97,6 +99,8 @@ export const createProduct = asyncHandler(async (req, res) => {
   const product = new Product({
     title,
     description,
+    careGuide,
+    shippingPolicy,
     price,
     category,
     scientificName,
@@ -122,6 +126,8 @@ export const updateProduct = asyncHandler(async (req, res) => {
   const {
     title,
     description,
+    careGuide,
+    shippingPolicy,
     price,
     category,
     scientificName,
@@ -135,6 +141,8 @@ export const updateProduct = asyncHandler(async (req, res) => {
   if (product) {
     product.title = title || product.title;
     product.description = description || product.description;
+    product.careGuide = careGuide !== undefined ? careGuide : product.careGuide;
+    product.shippingPolicy = shippingPolicy !== undefined ? shippingPolicy : product.shippingPolicy;
     product.price = price !== undefined ? price : product.price;
     product.category = category || product.category;
     product.scientificName = scientificName !== undefined ? scientificName : product.scientificName;

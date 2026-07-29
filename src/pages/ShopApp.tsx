@@ -37,6 +37,9 @@ export const ShopApp: React.FC = () => {
             image: p.imageUrl,
             metadata: p.scientificName,
             inStock: p.stockQuantity !== undefined ? p.stockQuantity > 0 : true,
+            description: p.description,
+            careGuide: p.careGuide,
+            shippingPolicy: p.shippingPolicy,
           }));
           setLiveProducts(mapped);
         }
