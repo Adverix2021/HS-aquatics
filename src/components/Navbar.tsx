@@ -272,9 +272,6 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
               <span className="font-serif text-base sm:text-lg md:text-xl font-bold tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors leading-none">
                 HS Aquatics
               </span>
-              <span className="text-[9px] uppercase tracking-widest font-semibold text-blue-600 font-display mt-0.5 hidden xs:block">
-                Premium Store
-              </span>
             </div>
           </div>
 

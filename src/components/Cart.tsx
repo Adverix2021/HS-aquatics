@@ -29,6 +29,9 @@ export default function Cart({
   onCheckoutClick
 }: CartProps) {
 
+  // Constant shipping fee
+  const SHIPPING_FEE = 250;
+
   // Calculate the raw price (sum of item.price * quantity) and actual price (taking into account bulk pricing)
   const stats = React.useMemo(() => {
     let rawTotal = 0;
@@ -40,11 +43,15 @@ export default function Cart({
     });
 
     const savings = rawTotal - actualTotal;
+    const shippingFee = cartItems.length > 0 ? SHIPPING_FEE : 0;
+    const grandTotal = actualTotal + shippingFee;
 
     return {
       rawTotal,
       actualTotal,
-      savings
+      savings,
+      shippingFee,
+      grandTotal
     };
   }, [cartItems]);
 
@@ -204,14 +211,19 @@ export default function Cart({
                   )}
 
                   <div className="flex justify-between text-xs text-slate-500">
-                    <span>Insulated Styrofoam Box Packing</span>
+                    <span>Pan-India Insulated Air Shipping</span>
+                    <span className="font-mono text-slate-800 font-semibold">₹{stats.shippingFee}</span>
+                  </div>
+
+                  <div className="flex justify-between text-xs text-slate-500">
+                    <span>30mm Styrofoam Box & Pure Oxygen</span>
                     <span className="font-mono text-emerald-600">FREE</span>
                   </div>
 
                   <div className="pt-2 border-t border-slate-200/80 flex justify-between items-baseline">
                     <span className="font-serif text-base text-slate-900 font-medium">Grand Total</span>
                     <span className="font-mono text-xl font-bold text-blue-600">
-                      ₹{stats.actualTotal}
+                      ₹{stats.grandTotal}
                     </span>
                   </div>
                 </div>
@@ -222,7 +234,7 @@ export default function Cart({
                     if (onCheckoutClick) {
                       onCheckoutClick();
                     } else {
-                      alert(`✨ Booking Order Processed!\n\nGrand Total: ₹${stats.actualTotal}\nPacking Protocol: Triple Poly bags filled with pure oxygen gas inside 30mm Styrofoam coolers.\n\nOur facility team will contact you on your registered email to schedule the air transport flight schedule.`);
+                      alert(`✨ Booking Order Processed!\n\nGrand Total: ₹${stats.grandTotal} (Includes ₹${stats.shippingFee} Air Transport)\nPacking Protocol: Triple Poly bags filled with pure oxygen gas inside 30mm Styrofoam coolers.\n\nOur facility team will contact you on your registered email to schedule the air transport flight schedule.`);
                       onClearCart();
                       onClose();
                     }

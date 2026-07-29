@@ -48,8 +48,9 @@ export default function CartPage() {
     return cartItems.reduce((acc, curr) => acc + calculateBulkPrice(curr.item, curr.quantity), 0);
   }, [cartItems]);
 
+  const shippingFee = React.useMemo(() => (cartItems.length > 0 ? 250 : 0), [cartItems]);
   const tax = React.useMemo(() => subtotal * 0.08, [subtotal]);
-  const grandTotal = React.useMemo(() => subtotal + tax, [subtotal, tax]);
+  const grandTotal = React.useMemo(() => subtotal + shippingFee + tax, [subtotal, shippingFee, tax]);
 
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -326,6 +327,10 @@ export default function CartPage() {
                   <div className="flex justify-between">
                     <span>Acclimated Livestock Subtotal</span>
                     <span className="text-slate-800">₹{subtotal}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Pan-India Insulated Air Shipping</span>
+                    <span className="text-slate-800 font-semibold">₹{shippingFee}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Insulated Shipping Styrofoam Box</span>
