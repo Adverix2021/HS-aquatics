@@ -45,7 +45,7 @@ const WaterRippleShader = {
       vec2 x0 = v -   i + dot(i, C.xx);
       vec2 i1;
       i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
-      vec4 x12 = x0.xyxy + C.xx33;
+      vec4 x12 = x0.xyxy + C.xxzz;
       x12.xy -= i1;
       i = mod(i, 289.0);
       vec3 p = permute( permute( i.y + vec3(0.0, i1.y, 1.0 ))
@@ -60,7 +60,7 @@ const WaterRippleShader = {
       m *= 1.79284291400159 - 0.85373472095314 * (a0*a0 + h*h);
       vec3 g;
       g.x  = a0.x  * x0.x  + h.x  * x0.y;
-      g.yz = a0.yc * x12.xz + h.yz * x12.yw;
+      g.yz = a0.yz * x12.xz + h.yz * x12.yw;
       return 130.0 * dot(m, g);
     }
 

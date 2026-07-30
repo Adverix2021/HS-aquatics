@@ -197,7 +197,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                 : 'bg-[#991B1B]/5 border-[#991B1B]/15 text-[#991B1B]'
             }`}>
               <span className={`w-1.5 h-1.5 rounded-full ${item.inStock ? 'bg-emerald-500' : 'bg-[#991B1B]'} animate-pulse`} />
-              {item.inStock ? 'Quarantine Cleared' : 'In Observation'}
+              {item.inStock ? 'Quarantine Cleared' : 'Out of stock'}
             </span>
           </div>
 
@@ -338,7 +338,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
             ) : (
               <div className="bg-[#991B1B]/5 border border-[#991B1B]/10 rounded-xl p-5 text-center">
                 <p className="text-[#991B1B] text-xs font-display tracking-widest font-bold uppercase mb-2">
-                  Observational Quarantine Active
+                  Out of stock
                 </p>
                 <p className="text-xs text-slate-500 leading-relaxed mb-4">
                   This specific batch is currently undergoing our rigorous acclimatization cycle and is not ready for delivery.

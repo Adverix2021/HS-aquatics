@@ -113,14 +113,13 @@ export const CategoryManager: React.FC = () => {
     setDeletingId(id);
 
     try {
-      await deleteCategory(id);
+      await deleteCategory(id, name);
+      setCategories((prev) => prev.filter((c) => c._id !== id && c.id !== id && c.name?.toLowerCase() !== name.toLowerCase()));
       setSuccess(`Category "${name}" successfully deleted.`);
     } catch (err: any) {
       console.error('Delete category error:', err);
-      const code = err?.code ? `[${err.code}] ` : '';
-      const msg = `${code}${err?.message || err?.response?.data?.message || `Unable to delete category "${name}".`}`;
+      const msg = err?.message || err?.response?.data?.message || `Unable to delete category "${name}".`;
       setError(msg);
-      alert(`Category Delete Failed: ${msg}`);
     } finally {
       setDeletingId(null);
     }

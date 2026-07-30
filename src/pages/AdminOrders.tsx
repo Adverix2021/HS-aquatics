@@ -493,7 +493,7 @@ export const AdminOrders: React.FC = () => {
                           <div className="bg-teal-50 border border-teal-200 p-2.5 rounded-xl space-y-1">
                             <span className="text-[10px] uppercase font-bold text-teal-700 tracking-wider block">12-Digit UPI UTR Reference</span>
                             <span className="font-mono font-bold text-sm text-slate-900 tracking-wider block">{order.utrNumber}</span>
-                            <span className="text-[10px] text-teal-600 block">VPA: {order.upiId || 'umairansari1609-1@okaxis'}</span>
+                            <span className="text-[10px] text-teal-600 block">VPA: {order.upiId || 'sahilsitap28@okaxis'}</span>
                           </div>
                         ) : (
                           <p>

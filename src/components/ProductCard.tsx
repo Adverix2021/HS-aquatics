@@ -99,7 +99,7 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
         {!item.inStock && (
           <div className="absolute inset-0 bg-white/95 border border-slate-200/60 flex flex-col items-center justify-center p-2.5 text-center z-10" onClick={(e) => e.preventDefault()}>
             <p className="text-red-700 text-[8px] xs:text-[10px] font-display tracking-widest font-bold uppercase mb-2 px-2 py-0.5 bg-red-50 border border-red-100 rounded">
-              Quarantine Hold
+              Out of stock
             </p>
             <AnimatedButton
               onClick={handleJoinWaitingList}

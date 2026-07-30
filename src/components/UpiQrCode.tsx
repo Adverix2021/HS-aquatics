@@ -12,7 +12,7 @@ interface UpiQrCodeProps {
 export const UpiQrCode: React.FC<UpiQrCodeProps> = ({
   upiUrl,
   amount,
-  upiId = 'umairansari1609-1@okaxis',
+  upiId = 'sahilsitap28@okaxis',
   size = 200
 }) => {
   const [copied, setCopied] = React.useState(false);

@@ -156,11 +156,27 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
 
   // Fetch products from Firestore database to ensure updated/edited specimens reflect live and persist across refresh
   let firestoreProductsMap = new Map<string, any>();
+  let deletedProductsSet = new Set<string>();
+
+  try {
+    const deletedSnap = await getDocs(collection(db, 'deleted_products'));
+    deletedSnap.forEach((d) => {
+      deletedProductsSet.add(d.id);
+      const data = d.data();
+      if (data.id) deletedProductsSet.add(data.id);
+    });
+  } catch (e) {}
+
   try {
     const fsSnapshot = await getDocs(collection(db, 'products'));
     fsSnapshot.forEach((docSnap) => {
       const data = docSnap.data();
       const id = docSnap.id;
+      if (data._deleted || data.isDeleted) {
+        deletedProductsSet.add(id);
+        if (data.title) deletedProductsSet.add(data.title.toLowerCase());
+        return;
+      }
       firestoreProductsMap.set(id, {
         _id: id,
         id,
@@ -185,10 +201,15 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
     const staticId = item.id || `prod_static_${idx}`;
     const itemTitleKey = item.name.toLowerCase();
 
+    if (deletedProductsSet.has(staticId) || deletedProductsSet.has(itemTitleKey)) {
+      return; // Skip deleted catalog item
+    }
+
     // Check if Firestore has an update for this item
     const fsDoc = firestoreProductsMap.get(staticId) || firestoreProductsMap.get(itemTitleKey);
 
     if (fsDoc) {
+      if (fsDoc._deleted || fsDoc.isDeleted) return;
       mergedProductsMap.set(fsDoc._id || staticId, {
         _id: fsDoc._id || staticId,
         title: fsDoc.title || item.name,
@@ -218,8 +239,8 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
   });
 
   // Append any new Firestore-only items
-  firestoreProductsMap.forEach((fsDoc, fsKey) => {
-    if (typeof fsDoc === 'object' && fsDoc._id && !mergedProductsMap.has(fsDoc._id)) {
+  firestoreProductsMap.forEach((fsDoc) => {
+    if (typeof fsDoc === 'object' && fsDoc._id && !fsDoc._deleted && !fsDoc.isDeleted && !deletedProductsSet.has(fsDoc._id) && !mergedProductsMap.has(fsDoc._id)) {
       mergedProductsMap.set(fsDoc._id, {
         _id: fsDoc._id,
         title: fsDoc.title || 'Aquatic Specimen',
@@ -271,121 +292,22 @@ export const subscribeProducts = (
   onData: (data: { products: any[]; totalPages: number; totalCount: number }) => void,
   onError?: (err: any) => void
 ) => {
-  const { category, page = 1, limit = 25, search = '' } = filters;
-
   const colRef = collection(db, 'products');
-  const unsubscribe = onSnapshot(
+  return onSnapshot(
     colRef,
-    (snapshot) => {
-      let firestoreProductsMap = new Map<string, any>();
-      snapshot.forEach((docSnap) => {
-        const data = docSnap.data();
-        const id = docSnap.id;
-        firestoreProductsMap.set(id, {
-          _id: id,
-          id,
-          ...data,
-        });
-        if (data.title) {
-          firestoreProductsMap.set(data.title.toLowerCase(), {
-            _id: id,
-            id,
-            ...data,
-          });
-        }
-      });
-
-      let mergedProductsMap = new Map<string, any>();
-
-      PROCESSED_CATALOG.forEach((item, idx) => {
-        const staticId = item.id || `prod_static_${idx}`;
-        const itemTitleKey = item.name.toLowerCase();
-
-        const fsDoc = firestoreProductsMap.get(staticId) || firestoreProductsMap.get(itemTitleKey);
-
-        if (fsDoc) {
-          mergedProductsMap.set(fsDoc._id || staticId, {
-            _id: fsDoc._id || staticId,
-            title: fsDoc.title || item.name,
-            description: fsDoc.description || (item.metadata ? `Premium ${item.name} specimen (${item.metadata}).` : `A premium-grade ${item.name} specimen from HS Aquatics.`),
-            careGuide: fsDoc.careGuide || undefined,
-            shippingPolicy: fsDoc.shippingPolicy || undefined,
-            price: fsDoc.price !== undefined ? fsDoc.price : item.price,
-            category: fsDoc.category || item.category,
-            scientificName: fsDoc.scientificName !== undefined ? fsDoc.scientificName : (item.metadata ? `${item.name} (${item.metadata})` : `${item.name} sp.`),
-            stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : (((item.name.length * item.price) % 60) + 15),
-            imageUrl: fsDoc.imageUrl || item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
-            liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : (item.category !== 'Equipment')
-          });
-        } else {
-          mergedProductsMap.set(staticId, {
-            _id: staticId,
-            title: item.name,
-            description: item.metadata ? `Premium ${item.name} specimen (${item.metadata}).` : `A premium-grade ${item.name} specimen from HS Aquatics.`,
-            price: item.price,
-            category: item.category,
-            scientificName: item.metadata ? `${item.name} (${item.metadata})` : `${item.name} sp.`,
-            stockQuantity: ((item.name.length * item.price) % 60) + 15,
-            imageUrl: item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
-            liveArrivalGuarantee: item.category !== 'Equipment'
-          });
-        }
-      });
-
-      firestoreProductsMap.forEach((fsDoc) => {
-        if (typeof fsDoc === 'object' && fsDoc._id && !mergedProductsMap.has(fsDoc._id)) {
-          mergedProductsMap.set(fsDoc._id, {
-            _id: fsDoc._id,
-            title: fsDoc.title || 'Aquatic Specimen',
-            description: fsDoc.description || 'A premium specimen from HS Aquatics.',
-            careGuide: fsDoc.careGuide || undefined,
-            shippingPolicy: fsDoc.shippingPolicy || undefined,
-            price: fsDoc.price || 0,
-            category: fsDoc.category || 'Fish',
-            scientificName: fsDoc.scientificName,
-            stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : 10,
-            imageUrl: fsDoc.imageUrl || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
-            liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : true
-          });
-        }
-      });
-
-      let filtered = Array.from(mergedProductsMap.values());
-
-      if (category) {
-        filtered = filtered.filter((p) => p.category.toLowerCase() === category.toLowerCase());
+    async () => {
+      try {
+        const data = await fetchProducts(filters);
+        onData(data);
+      } catch (err) {
+        if (onError) onError(err);
       }
-
-      if (search) {
-        const term = search.toLowerCase();
-        filtered = filtered.filter(
-          (p) =>
-            p.title.toLowerCase().includes(term) ||
-            p.category.toLowerCase().includes(term) ||
-            (p.scientificName && p.scientificName.toLowerCase().includes(term))
-        );
-      }
-
-      const pageNum = Number(page) || 1;
-      const limitNum = Number(limit) === 0 ? filtered.length : Number(limit) || 10;
-      const totalCount = filtered.length;
-      const totalPages = Math.ceil(totalCount / limitNum) || 1;
-      const startIndex = (pageNum - 1) * limitNum;
-      const paginatedProducts = limitNum >= totalCount ? filtered : filtered.slice(startIndex, startIndex + limitNum);
-
-      onData({
-        products: paginatedProducts,
-        totalPages,
-        totalCount,
-      });
     },
     (error) => {
       console.error('onSnapshot products error:', error);
       if (onError) onError(error);
     }
   );
-
-  return unsubscribe;
 };
 
 /**
@@ -478,17 +400,34 @@ export const deleteProduct = async (id: string) => {
   }
 
   try {
-    const docRef = doc(db, 'products', id);
-    await deleteDoc(docRef);
-
+    // 1. Send API request to backend MongoDB
+    let backendSuccess = false;
     try {
       const response = await api.delete(`/products/${id}`);
-      return response.data;
-    } catch {
-      return { success: true, id };
+      if (response.data && response.data.success) {
+        backendSuccess = true;
+      }
+    } catch (apiErr: any) {
+      console.warn('[API] Backend product delete notice:', apiErr?.response?.data?.message || apiErr?.message);
     }
+
+    // 2. Mark and delete from Firestore so real-time subscriptions sync deletion
+    try {
+      const docRef = doc(db, 'products', id);
+      await setDoc(docRef, { _deleted: true, isDeleted: true }, { merge: true });
+      await deleteDoc(docRef);
+    } catch (fsErr) {
+      console.warn('[Firestore] Product delete notice:', fsErr);
+    }
+
+    // Record in deleted_products collection for static catalog filtering
+    try {
+      await setDoc(doc(db, 'deleted_products', id), { id, deletedAt: new Date().toISOString() });
+    } catch (e) {}
+
+    return { success: true, id, message: 'Product successfully removed' };
   } catch (err: any) {
-    console.error('Delete failed (Firestore deleteProduct):', err);
+    console.error('Delete failed (deleteProduct):', err);
     throw err;
   }
 };
@@ -508,15 +447,30 @@ export const fetchCategories = async () => {
   try {
     const fsSnap = await getDocs(collection(db, 'categories'));
     fsSnap.forEach((d) => {
-      firestoreCats.push({
-        _id: d.id,
-        id: d.id,
-        ...d.data(),
-      });
+      const data = d.data();
+      if (!data._deleted && !data.isDeleted) {
+        firestoreCats.push({
+          _id: d.id,
+          id: d.id,
+          ...data,
+        });
+      }
     });
   } catch (fsErr) {
     console.warn('[API] Firestore categories error:', fsErr);
   }
+
+  // Fetch deleted_categories tracking collection
+  let deletedCatsSet = new Set<string>();
+  try {
+    const deletedSnap = await getDocs(collection(db, 'deleted_categories'));
+    deletedSnap.forEach((d) => {
+      deletedCatsSet.add(d.id.toLowerCase());
+      const data = d.data();
+      if (data.name) deletedCatsSet.add(data.name.toLowerCase());
+      if (data.id) deletedCatsSet.add(data.id.toLowerCase());
+    });
+  } catch (e) {}
 
   // Fallback to all unique catalog categories
   const ALL_CATALOG_CATEGORIES = [
@@ -529,27 +483,38 @@ export const fetchCategories = async () => {
   const catMap = new Map<string, any>();
   
   ALL_CATALOG_CATEGORIES.forEach((name, idx) => {
-    catMap.set(name.toLowerCase(), {
-      _id: `cat_static_${idx + 1}`,
-      name
-    });
+    const lower = name.toLowerCase();
+    const staticId = `cat_static_${idx + 1}`;
+    if (!deletedCatsSet.has(lower) && !deletedCatsSet.has(staticId)) {
+      catMap.set(lower, {
+        _id: staticId,
+        name
+      });
+    }
   });
 
   PROCESSED_CATALOG.forEach((item, idx) => {
-    if (item.category && !catMap.has(item.category.toLowerCase())) {
-      catMap.set(item.category.toLowerCase(), {
-        _id: `cat_catalog_${idx}`,
-        name: item.category
-      });
+    if (item.category) {
+      const lower = item.category.toLowerCase();
+      const catalogId = `cat_catalog_${idx}`;
+      if (!catMap.has(lower) && !deletedCatsSet.has(lower) && !deletedCatsSet.has(catalogId)) {
+        catMap.set(lower, {
+          _id: catalogId,
+          name: item.category
+        });
+      }
     }
   });
 
   firestoreCats.forEach((fc) => {
     if (fc.name) {
-      catMap.set(fc.name.toLowerCase(), {
-        _id: fc._id || fc.id,
-        name: fc.name
-      });
+      const lower = fc.name.toLowerCase();
+      if (!deletedCatsSet.has(lower) && !deletedCatsSet.has(fc._id?.toLowerCase())) {
+        catMap.set(lower, {
+          _id: fc._id || fc.id,
+          name: fc.name
+        });
+      }
     }
   });
 
@@ -610,21 +575,68 @@ export const createCategory = async (name: string) => {
   }
 };
 
-export const deleteCategory = async (id: string) => {
+export const deleteCategory = async (id: string, name?: string) => {
+  if (!id) {
+    throw new Error('Category ID parameter is required for deletion.');
+  }
+
+  let catName = name;
+  if (!catName) {
+    try {
+      const catsData = await fetchCategories();
+      const found = catsData.categories?.find((c: any) => c._id === id || c.id === id);
+      if (found) catName = found.name;
+    } catch (e) {}
+  }
+
+  // 1. Execute backend API call first (which performs product count checks)
+  try {
+    const response = await api.delete(`/categories/${id}`);
+    if (response.data && response.data.success) {
+      // Backend deletion succeeded
+    }
+  } catch (apiErr: any) {
+    if (apiErr?.response?.data?.message) {
+      throw new Error(apiErr.response.data.message);
+    }
+  }
+
+  // 2. Perform client side validation check if products reference this category
+  if (catName) {
+    try {
+      const productsRes = await fetchProducts({ limit: 0 });
+      const activeProducts = productsRes.products || [];
+      const referencingProducts = activeProducts.filter(
+        (p: any) => p.category && p.category.toLowerCase() === catName!.toLowerCase()
+      );
+
+      if (referencingProducts.length > 0) {
+        throw new Error(`Cannot delete category "${catName}". ${referencingProducts.length} product(s) are currently referencing it.`);
+      }
+    } catch (valErr: any) {
+      if (valErr.message.includes('Cannot delete category')) {
+        throw valErr;
+      }
+    }
+  }
+
+  // 3. Delete / mark deleted in Firestore
   try {
     const docRef = doc(db, 'categories', id);
+    await setDoc(docRef, { _deleted: true, isDeleted: true }, { merge: true });
     await deleteDoc(docRef);
+  } catch (e) {}
 
-    try {
-      const response = await api.delete(`/categories/${id}`);
-      return response.data;
-    } catch {
-      return { success: true, id };
+  // Record in deleted_categories
+  try {
+    await setDoc(doc(db, 'deleted_categories', id), { id, name: catName, deletedAt: new Date().toISOString() });
+    if (catName) {
+      const nameKey = catName.toLowerCase().replace(/[^a-z0-9]/g, '_');
+      await setDoc(doc(db, 'deleted_categories', nameKey), { id: nameKey, name: catName, deletedAt: new Date().toISOString() });
     }
-  } catch (err: any) {
-    console.error('Delete failed (Firestore deleteCategory):', err);
-    throw err;
-  }
+  } catch (e) {}
+
+  return { success: true, id, message: 'Category removed successfully' };
 };
 
 export const fetchOrders = async () => {

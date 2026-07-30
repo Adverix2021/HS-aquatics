@@ -219,7 +219,7 @@ export const submitUpiCheckout = asyncHandler(async (req, res) => {
     status: 'Pending Verification',
     paymentMethod: 'Direct UPI',
     utrNumber: String(utrNumber).trim(),
-    upiId: 'umairansari1609-1@okaxis',
+    upiId: process.env.UPI_ID || 'sahilsitap28@okaxis',
     customer: customer || {
       name: shippingAddress?.fullName || 'Valued Customer',
       email: shippingAddress?.email || '',

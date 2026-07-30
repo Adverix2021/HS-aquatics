@@ -47,9 +47,9 @@ interface UpiCheckoutModalProps {
   onSuccess?: (orderId: string, utrNumber: string) => void;
 }
 
-const MERCHANT_UPI_ID = 'umairansari1609-1@okaxis';
-const MERCHANT_PHONE = '7710949202';
-const MERCHANT_NAME = 'HS Aquatics';
+const MERCHANT_UPI_ID = 'sahilsitap28@okaxis';
+const MERCHANT_PHONE = '7738494633';
+const MERCHANT_NAME = 'Sahil Sitap';
 
 export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
   isOpen,
