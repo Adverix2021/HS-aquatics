@@ -4,6 +4,7 @@ export interface CatalogItem {
   name: string;
   price: number;
   inStock: boolean;
+  size?: string;
   metadata?: string;
   bulkPricing?: { quantity: number; price: number };
   image?: string;

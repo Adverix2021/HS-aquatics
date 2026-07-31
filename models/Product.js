@@ -27,7 +27,7 @@ const productSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Please specify a category']
     },
-    scientificName: {
+    size: {
       type: String
     },
     inStock: {

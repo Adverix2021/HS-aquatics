@@ -31,7 +31,6 @@ interface ProductPageProps {
 export default function ProductPage({ item, onBack, onAddToCart }: ProductPageProps) {
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<'description' | 'care' | 'shipping'>('description');
-  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [imageError, setImageError] = useState(false);
   const imageUrl = !imageError && (item.image || (item as any).imageUrl);
 
@@ -157,7 +156,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
       {/* 2. Main Dual-Column Hero Section */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 mb-12">
         
-        {/* Left Column: Premium Interactive Media Gallery */}
+        {/* Left Column: Main Product Image */}
         <div className="lg:col-span-7 flex flex-col gap-4">
           <div className="relative aspect-[4/3] w-full rounded-2xl bg-slate-100 border border-slate-300 flex items-center justify-center overflow-hidden shadow-sm">
             {/* Subtle light streak */}
@@ -165,7 +164,6 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
             
             {/* Main Specimen Artwork */}
             <motion.div
-              key={selectedImageIndex}
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ duration: 0.4 }}
@@ -200,34 +198,6 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
               {item.inStock ? 'Quarantine Cleared' : 'Out of stock'}
             </span>
           </div>
-
-          {/* Dynamic Interactive Gallery Slots */}
-          <div className="grid grid-cols-4 gap-3">
-            {[0, 1, 2, 3].map((idx) => {
-              const isSelected = selectedImageIndex === idx;
-              return (
-                <button
-                  key={idx}
-                  onClick={() => setSelectedImageIndex(idx)}
-                  className={`relative aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 border transition-all duration-300 ${
-                    isSelected 
-                      ? 'border-[#0A5F73] shadow-sm bg-[#0A5F73]/10' 
-                      : 'border-slate-300 hover:border-slate-400'
-                  }`}
-                  aria-label={`View specimen photo version ${idx + 1}`}
-                >
-                  <div className="absolute inset-0 flex items-center justify-center p-2 opacity-65 hover:opacity-100 transition-opacity">
-                    <FishIllustration category={item.category} name={item.name} className="w-12 h-12 transform scale-95" />
-                  </div>
-                  {isSelected && (
-                    <div className="absolute inset-0 bg-[#0A5F73]/5 flex items-center justify-center">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#0A5F73]" />
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         {/* Right Column: Premium Buy Box */}
@@ -244,10 +214,10 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
             </h1>
 
             {/* Size Metadata Badge */}
-            {item.metadata ? (
+            {((item as any).size || item.metadata || (item as any).scientificName) ? (
               <span className="inline-flex items-center gap-1.5 bg-slate-200 border border-slate-300 text-slate-700 text-xs px-3 py-1.5 rounded-full font-mono mb-6">
                 <Layers className="w-3.5 h-3.5 text-[#0A5F73]" />
-                Size Spec: {item.metadata}
+                Size Spec: {(item as any).size || item.metadata || (item as any).scientificName}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 text-slate-400 text-xs px-3 py-1.5 rounded-full font-mono mb-6">

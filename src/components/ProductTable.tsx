@@ -10,6 +10,7 @@ interface Product {
   shippingPolicy?: string;
   price: number;
   category: string;
+  size?: string;
   scientificName?: string;
   stockQuantity: number;
   imageUrl: string;
@@ -298,8 +299,8 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
                       <td className="py-3.5 px-6">
                         <div>
                           <p className="font-semibold text-slate-800">{prod.title}</p>
-                          {prod.scientificName && (
-                            <p className="text-[10px] text-slate-400 font-medium italic mt-0.5">{prod.scientificName}</p>
+                          {(prod.size || prod.scientificName) && (
+                            <p className="text-[10px] text-teal-700 font-medium font-mono mt-0.5">Size: {prod.size || prod.scientificName}</p>
                           )}
                         </div>
                       </td>

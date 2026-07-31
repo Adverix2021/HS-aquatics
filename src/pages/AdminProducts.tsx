@@ -9,6 +9,7 @@ interface Product {
   description: string;
   price: number;
   category: string;
+  size?: string;
   scientificName?: string;
   stockQuantity: number;
   imageUrl: string;

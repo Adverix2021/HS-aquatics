@@ -14,6 +14,7 @@ interface ProductItem {
   price?: number;
   stockQuantity?: number;
   imageUrl?: string;
+  size?: string;
   scientificName?: string;
 }
 
@@ -99,7 +100,7 @@ export const AdminDashboard: React.FC = () => {
             price: p.price,
             stockQuantity: p.stockQuantity,
             imageUrl: p.imageUrl,
-            scientificName: p.scientificName
+            size: p.size || p.scientificName
           }));
         }
       }

@@ -22,7 +22,7 @@
         "description": { "type": "string", "maxLength": 2000 },
         "price": { "type": "number" },
         "category": { "type": "string", "maxLength": 100 },
-        "scientificName": { "type": "string", "maxLength": 100 },
+        "size": { "type": "string", "maxLength": 100 },
         "inStock": { "type": "boolean" },
         "stockQuantity": { "type": "number" },
         "imageUrl": { "type": "string" },

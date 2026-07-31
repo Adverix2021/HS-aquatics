@@ -22,11 +22,11 @@ export const getProducts = asyncHandler(async (req, res) => {
     query.inStock = inStock === 'true';
   }
 
-  // Search by title, scientificName, category, or description (regex case-insensitive)
+  // Search by title, size, category, or description (regex case-insensitive)
   if (search) {
     query.$or = [
       { title: { $regex: search, $options: 'i' } },
-      { scientificName: { $regex: search, $options: 'i' } },
+      { size: { $regex: search, $options: 'i' } },
       { category: { $regex: search, $options: 'i' } },
       { description: { $regex: search, $options: 'i' } }
     ];
@@ -85,6 +85,8 @@ export const createProduct = asyncHandler(async (req, res) => {
     shippingPolicy,
     price,
     category,
+    size,
+    fishSize,
     scientificName,
     stockQuantity,
     imageUrl,
@@ -97,6 +99,8 @@ export const createProduct = asyncHandler(async (req, res) => {
     throw new Error('Please fill in all required fields (title, description, price, category, stockQuantity, imageUrl)');
   }
 
+  const productSize = size !== undefined ? size : (fishSize !== undefined ? fishSize : scientificName);
+
   const product = new Product({
     title,
     description,
@@ -104,7 +108,7 @@ export const createProduct = asyncHandler(async (req, res) => {
     shippingPolicy,
     price,
     category,
-    scientificName,
+    size: productSize,
     stockQuantity,
     imageUrl,
     liveArrivalGuarantee: liveArrivalGuarantee !== undefined ? liveArrivalGuarantee : true
@@ -131,6 +135,8 @@ export const updateProduct = asyncHandler(async (req, res) => {
     shippingPolicy,
     price,
     category,
+    size,
+    fishSize,
     scientificName,
     stockQuantity,
     imageUrl,
@@ -146,7 +152,12 @@ export const updateProduct = asyncHandler(async (req, res) => {
     product.shippingPolicy = shippingPolicy !== undefined ? shippingPolicy : product.shippingPolicy;
     product.price = price !== undefined ? price : product.price;
     product.category = category || product.category;
-    product.scientificName = scientificName !== undefined ? scientificName : product.scientificName;
+    
+    const newSize = size !== undefined ? size : (fishSize !== undefined ? fishSize : scientificName);
+    if (newSize !== undefined) {
+      product.size = newSize;
+    }
+    
     product.stockQuantity = stockQuantity !== undefined ? stockQuantity : product.stockQuantity;
     product.imageUrl = imageUrl || product.imageUrl;
     product.liveArrivalGuarantee = liveArrivalGuarantee !== undefined ? liveArrivalGuarantee : product.liveArrivalGuarantee;

@@ -153,7 +153,7 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
             price: p.price,
             image: p.imageUrl,
             section: p.category === 'Shrimps' ? 'Shrimps' : p.category === 'Snails' ? 'Snails' : 'Fish',
-            info: p.scientificName ? `Scientific: ${p.scientificName}` : 'Acclimated premium livestock batch.',
+            info: (p.size || p.scientificName) ? `Size: ${p.size || p.scientificName}` : 'Acclimated premium livestock batch.',
           }));
 
           setLiveSearchItems([

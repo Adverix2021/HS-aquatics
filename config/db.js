@@ -136,7 +136,7 @@ const connectDB = async () => {
                 category: item.category,
                 description: item.metadata ? `${description} Specimen size: ${item.metadata}.` : description,
                 price: item.price || 50,
-                scientificName: item.metadata ? `${item.name} (${item.metadata})` : `${item.name} sp.`,
+                size: item.metadata || 'Standard',
                 stockQuantity,
                 imageUrl: item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
                 liveArrivalGuarantee: item.category !== 'Equipment'

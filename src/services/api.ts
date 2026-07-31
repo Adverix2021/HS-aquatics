@@ -218,7 +218,7 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         shippingPolicy: fsDoc.shippingPolicy || undefined,
         price: fsDoc.price !== undefined ? fsDoc.price : item.price,
         category: fsDoc.category || item.category,
-        scientificName: fsDoc.scientificName !== undefined ? fsDoc.scientificName : (item.metadata ? `${item.name} (${item.metadata})` : `${item.name} sp.`),
+        size: fsDoc.size || fsDoc.scientificName || item.metadata,
         stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : (((item.name.length * item.price) % 60) + 15),
         imageUrl: fsDoc.imageUrl || item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
         liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : (item.category !== 'Equipment')
@@ -230,7 +230,7 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         description: item.metadata ? `Premium ${item.name} specimen (${item.metadata}).` : `A premium-grade ${item.name} specimen from HS Aquatics.`,
         price: item.price,
         category: item.category,
-        scientificName: item.metadata ? `${item.name} (${item.metadata})` : `${item.name} sp.`,
+        size: item.metadata,
         stockQuantity: ((item.name.length * item.price) % 60) + 15,
         imageUrl: item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
         liveArrivalGuarantee: item.category !== 'Equipment'
@@ -247,7 +247,7 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         description: fsDoc.description || 'A premium specimen from HS Aquatics.',
         price: fsDoc.price || 0,
         category: fsDoc.category || 'Fish',
-        scientificName: fsDoc.scientificName,
+        size: fsDoc.size || fsDoc.scientificName,
         stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : 10,
         imageUrl: fsDoc.imageUrl || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
         liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : true
@@ -267,7 +267,7 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
       (p) =>
         p.title.toLowerCase().includes(term) ||
         p.category.toLowerCase().includes(term) ||
-        (p.scientificName && p.scientificName.toLowerCase().includes(term))
+        (p.size && p.size.toLowerCase().includes(term))
     );
   }
 

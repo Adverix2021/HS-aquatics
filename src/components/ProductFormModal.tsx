@@ -72,6 +72,7 @@ interface Product {
   shippingPolicy?: string;
   price: number;
   category: string;
+  size?: string;
   scientificName?: string;
   stockQuantity: number;
   imageUrl: string;
@@ -95,7 +96,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   const [shippingPolicy, setShippingPolicy] = useState('');
   const [price, setPrice] = useState<number | ''>('');
   const [category, setCategory] = useState('');
-  const [scientificName, setScientificName] = useState('');
+  const [size, setSize] = useState('');
   const [stockQuantity, setStockQuantity] = useState<number | ''>('');
   const [imageUrl, setImageUrl] = useState('');
   const [liveArrivalGuarantee, setLiveArrivalGuarantee] = useState(true);
@@ -131,7 +132,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       setShippingPolicy(product.shippingPolicy || (product as any).shipping_policy || '');
       setPrice(product.price !== undefined ? product.price : '');
       setCategory(product.category || '');
-      setScientificName(product.scientificName || '');
+      setSize(product.size || product.scientificName || (product as any).metadata || '');
       setStockQuantity(product.stockQuantity !== undefined ? product.stockQuantity : '');
       setImageUrl(product.imageUrl || (product as any).image || '');
       setLiveArrivalGuarantee(product.liveArrivalGuarantee !== undefined ? product.liveArrivalGuarantee : true);
@@ -143,7 +144,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       setShippingPolicy('');
       setPrice('');
       setCategory('');
-      setScientificName('');
+      setSize('');
       setStockQuantity('');
       setImageUrl('');
       setLiveArrivalGuarantee(true);
@@ -310,7 +311,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       shippingPolicy: shippingPolicy.trim() || null,
       price: Number(price),
       category,
-      scientificName: scientificName.trim() || null,
+      size: size.trim() || null,
+      metadata: size.trim() || null,
       stockQuantity: Number(stockQuantity),
       imageUrl: imageUrl.trim(),
       image: imageUrl.trim(),
@@ -432,16 +434,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               />
             </div>
 
-            {/* Scientific Name */}
+            {/* Fish Size */}
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                Scientific Name <span className="text-slate-400 text-[9px]">(Optional)</span>
+                Fish Size (e.g., 2-3 inches) <span className="text-slate-400 text-[9px]">(Optional)</span>
               </label>
               <input
                 type="text"
-                value={scientificName}
-                onChange={(e) => setScientificName(e.target.value)}
-                placeholder="e.g. Poecilia reticulata"
+                value={size}
+                onChange={(e) => setSize(e.target.value)}
+                placeholder="e.g. 2-3 inches"
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800"
               />
             </div>
