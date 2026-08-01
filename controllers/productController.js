@@ -12,12 +12,38 @@ export const getProducts = asyncHandler(async (req, res) => {
 
   const query = {};
 
-  // Filter by category (matches single category or within categories array)
+  // Filter by category (matches single category, categories array, or top-level group)
   if (category) {
-    query.$or = [
-      { category: category },
-      { categories: category }
-    ];
+    const catLower = category.toLowerCase().trim();
+    if (catLower === 'fish') {
+      query.$and = [
+        { category: { $nin: [/plants/i, /equipment/i, /merchandise/i, /shrimps/i, /snails/i] } },
+        { categories: { $nin: [/plants/i, /equipment/i, /merchandise/i, /shrimps/i, /snails/i] } }
+      ];
+    } else if (catLower === 'plants') {
+      query.$or = [
+        { category: { $regex: /^plants$/i } },
+        { categories: { $regex: /^plants$/i } },
+        { category: { $in: [/plants/i, /anubias/i, /rare/i, /carpeting/i, /ferns/i, /moss/i, /stem/i] } }
+      ];
+    } else if (catLower === 'merchandise') {
+      query.$or = [
+        { category: { $regex: /^merchandise$/i } },
+        { categories: { $regex: /^merchandise$/i } },
+        { category: { $in: [/merchandise/i, /tools/i, /apparel/i] } }
+      ];
+    } else if (catLower === 'equipment') {
+      query.$or = [
+        { category: { $regex: /^equipment$/i } },
+        { categories: { $regex: /^equipment$/i } },
+        { category: { $in: [/equipment/i, /lighting/i, /filtration/i, /enclosures/i, /co2/i] } }
+      ];
+    } else {
+      query.$or = [
+        { category: { $regex: new RegExp(`^${category}$`, 'i') } },
+        { categories: { $regex: new RegExp(`^${category}$`, 'i') } }
+      ];
+    }
   }
 
   // Filter by stock status

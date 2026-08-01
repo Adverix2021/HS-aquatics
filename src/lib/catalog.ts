@@ -230,7 +230,25 @@ export const RAW_CATALOG: RawCatalogItem[] = [
   {"category":"Tetra","name":"Ornate White Fin Tetra","price":50,"inStock":true,"image":"/Tetra-White-Fin-Ornate.jpg"},
   {"category":"Livebearers","name":"Black Tiger Oscar","price":250,"inStock":true,"image":"/black tiger oscar.jpg"},
   {"category":"Livebearers","name":"Albino Oscar","price":250,"inStock":true,"image":"/Albino-Oscar-1536x1024.jpg"},
-  {"category":"Loach","name":"Blue Botia Loach","price":120,"inStock":true,"image":"/blue botia loach.png"}
+  {"category":"Loach","name":"Blue Botia Loach","price":120,"inStock":true,"image":"/blue botia loach.png"},
+
+  /* Aquatic Plants */
+  {"category":"Plants","name":"Bucephalandra \"Kedagang\"","price":450,"metadata":"Clump","inStock":true},
+  {"category":"Plants","name":"Anubias Nana Petite","price":180,"metadata":"Potted","inStock":true},
+  {"category":"Plants","name":"Micranthemum \"Monte Carlo\"","price":150,"metadata":"Tissue Culture","inStock":true},
+  {"category":"Plants","name":"Java Fern \"Windelov\"","price":200,"metadata":"Rhizome","inStock":true},
+  {"category":"Plants","name":"Ludwigia Pantanal","price":350,"metadata":"3 Stems","inStock":true},
+  {"category":"Plants","name":"Fissidens Fontanus (Phoenix Moss)","price":250,"metadata":"Mesh Pad","inStock":true},
+
+  /* Equipment & Tech */
+  {"category":"Equipment","name":"Premium Ultra-Clear Rimless Tank (ADA Style)","price":4200,"metadata":"45x30x30cm (40L)","inStock":true},
+  {"category":"Equipment","name":"Spectra RGB+W Smart LED Controller","price":6800,"metadata":"60cm / APP Control","inStock":true},
+  {"category":"Equipment","name":"Crystal Canister Filter Pro","price":3900,"metadata":"800 L/H","inStock":true},
+  {"category":"Equipment","name":"Professional Dual-Gauge CO2 Regulator","price":5200,"metadata":"Solenoid 12v","inStock":true},
+
+  /* Brand Merchandise */
+  {"category":"Merchandise","name":"Scaper Tool Set (Black Carbon)","price":1499,"metadata":"Pro Scaping Kit","inStock":true},
+  {"category":"Merchandise","name":"Origin Premium Heavyweight Tee","price":899,"metadata":"240GSM Cotton Apparel","inStock":true}
 ];
 
 export function parseBulkPricing(itemPrice: number, str?: string): { quantity: number; price: number } | undefined {

@@ -137,6 +137,37 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
 
   return (
     <div className="space-y-6">
+
+      {/* Category Filter Tabs Bar */}
+      <div className="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        {[
+          { id: '', label: 'All Products' },
+          { id: 'Fish', label: 'Fish & Livestock' },
+          { id: 'Plants', label: 'Plants' },
+          { id: 'Merchandise', label: 'Merchandise' },
+          { id: 'Equipment', label: 'Equipment' },
+          { id: 'Shrimps', label: 'Shrimps' },
+          { id: 'Snails', label: 'Snails' },
+        ].map((tab) => {
+          const isActive = category.toLowerCase() === tab.id.toLowerCase();
+          return (
+            <button
+              key={tab.id || 'all'}
+              onClick={() => {
+                setCategory(tab.id);
+                setPage(1);
+              }}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-teal-600 text-white shadow-sm'
+                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200/50'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
       
       {/* Search & Filter Controls bar */}
       <div className="flex flex-col lg:flex-row gap-3 justify-between items-stretch lg:items-center bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">

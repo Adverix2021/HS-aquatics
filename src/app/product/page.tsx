@@ -15,6 +15,7 @@ import {
   Layers
 } from 'lucide-react';
 import { CatalogItem } from '../../lib/catalog';
+import { fetchProductById } from '../../services/api';
 import FishIllustration from '../../components/FishIllustrations';
 import AnimatedButton from '../../components/AnimatedButton';
 
@@ -25,14 +26,44 @@ interface ProductPageProps {
 }
 
 export default function ProductPage({ item, onBack, onAddToCart }: ProductPageProps) {
+  const [productData, setProductData] = useState<CatalogItem>(item);
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<'description' | 'care' | 'shipping'>('description');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [imageError, setImageError] = useState(false);
 
+  // Sync prop item and fetch single product details from backend API
+  useEffect(() => {
+    setProductData(item);
+    setSelectedIndex(0);
+    setImageError(false);
+
+    if (item?.id) {
+      fetchProductById(item.id)
+        .then((fetched) => {
+          if (fetched) {
+            console.log('[ProductDetails] Single Product fetched from API:', fetched);
+            setProductData((prev) => ({
+              ...prev,
+              ...fetched,
+              offerPrice: fetched.offerPrice !== undefined ? fetched.offerPrice : prev.offerPrice,
+            }));
+          } else {
+            console.log('[ProductDetails] Single Product data from props:', item);
+          }
+        })
+        .catch((err) => {
+          console.warn('[ProductDetails] Fetch error, using prop data:', err);
+          console.log('[ProductDetails] Single Product data from props:', item);
+        });
+    } else {
+      console.log('[ProductDetails] Single Product data:', item);
+    }
+  }, [item?.id]);
+
   // Safely extract and normalize all image URLs from product data
   const getImageList = (): string[] => {
-    const rawImages = (item as any).images || (item as any).specimenImages || (item as any).gallery;
+    const rawImages = (productData as any).images || (productData as any).specimenImages || (productData as any).gallery;
     let list: string[] = [];
 
     if (Array.isArray(rawImages) && rawImages.length > 0) {
@@ -42,7 +73,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
     }
 
     if (list.length === 0) {
-      const single = item.image || (item as any).imageUrl || (item as any).specimenImage;
+      const single = productData.image || (productData as any).imageUrl || (productData as any).specimenImage;
       if (typeof single === 'string' && single.trim()) {
         list.push(single.trim());
       } else if (typeof single === 'object' && single) {
@@ -59,37 +90,31 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
   const imageList = getImageList();
   const activeImageUrl = !imageError && imageList.length > 0 ? imageList[selectedIndex] || imageList[0] : null;
 
-  // Reset index and error when product changes
-  useEffect(() => {
-    setSelectedIndex(0);
-    setImageError(false);
-  }, [item.id]);
-
   const handleQtyChange = (delta: number) => {
     setQuantity((prev) => Math.max(1, prev + delta));
   };
 
-  const offerPriceNum = typeof item.offerPrice === 'number'
-    ? item.offerPrice
-    : (typeof item.offerPrice === 'string' && (item.offerPrice as string) !== '' && !isNaN(Number(item.offerPrice)) ? Number(item.offerPrice) : null);
+  const offerPriceNum = typeof productData.offerPrice === 'number'
+    ? productData.offerPrice
+    : (typeof productData.offerPrice === 'string' && (productData.offerPrice as string) !== '' && !isNaN(Number(productData.offerPrice)) ? Number(productData.offerPrice) : null);
 
-  const hasOfferPrice = offerPriceNum !== null && offerPriceNum > 0 && offerPriceNum < item.price;
+  const hasOfferPrice = offerPriceNum !== null && offerPriceNum > 0 && offerPriceNum < productData.price;
 
   const handleAddToCartClick = () => {
-    if (item.inStock) {
+    if (productData.inStock) {
       const payloadItem = {
-        ...item,
-        offerPrice: hasOfferPrice ? offerPriceNum : item.offerPrice
+        ...productData,
+        offerPrice: hasOfferPrice ? offerPriceNum : productData.offerPrice
       };
       onAddToCart(payloadItem, quantity);
     }
   };
 
   const handleBuyNowClick = () => {
-    if (item.inStock) {
+    if (productData.inStock) {
       const payloadItem = {
-        ...item,
-        offerPrice: hasOfferPrice ? offerPriceNum : item.offerPrice
+        ...productData,
+        offerPrice: hasOfferPrice ? offerPriceNum : productData.offerPrice
       };
       onAddToCart(payloadItem, quantity);
       setTimeout(() => {
@@ -216,19 +241,19 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
           <div>
             {/* Category / Collection Tag */}
             <span className="text-[10px] font-display uppercase tracking-[0.2em] text-[#0A5F73] font-semibold bg-[#0A5F73]/10 border border-[#0A5F73]/20 px-3 py-1 rounded-md self-start inline-block mb-4">
-              {item.category} Curated Selection
+              {productData.category} Curated Selection
             </span>
 
             {/* Title */}
             <h1 className="font-serif text-3xl sm:text-4xl text-[#0F172A] font-medium leading-tight tracking-tight mb-3">
-              {item.name}
+              {productData.name}
             </h1>
 
             {/* Size Metadata Badge */}
-            {((item as any).size || item.metadata || (item as any).scientificName) ? (
+            {((productData as any).size || productData.metadata || (productData as any).scientificName) ? (
               <span className="inline-flex items-center gap-1.5 bg-slate-200 border border-slate-300 text-slate-700 text-xs px-3 py-1.5 rounded-full font-mono mb-6">
                 <Layers className="w-3.5 h-3.5 text-[#0A5F73]" />
-                Size Spec: {(item as any).size || item.metadata || (item as any).scientificName}
+                Size Spec: {(productData as any).size || productData.metadata || (productData as any).scientificName}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 text-slate-400 text-xs px-3 py-1.5 rounded-full font-mono mb-6">
@@ -240,13 +265,13 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
             <div className="border-t border-b border-slate-100 py-5 mb-6 flex flex-col gap-2 bg-slate-50/30 p-4 rounded-xl">
               {hasOfferPrice ? (
                 (() => {
-                  const discountPercent = Math.round(((item.price - (offerPriceNum as number)) / item.price) * 100);
+                  const discountPercent = Math.round(((productData.price - (offerPriceNum as number)) / productData.price) * 100);
                   return (
-                    <div className="flex flex-col gap-1" id={`pdp-price-${item.id}`}>
+                    <div className="flex flex-col gap-1" id={`pdp-price-${productData.id}`}>
                       <div className="flex items-center gap-3 flex-wrap">
                         <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest">Special Price:</span>
                         <span className="text-3xl font-serif font-bold text-blue-600">₹{offerPriceNum}</span>
-                        <span className="text-lg text-slate-400 line-through font-medium">₹{item.price}</span>
+                        <span className="text-lg text-slate-400 line-through font-medium">₹{productData.price}</span>
                         <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md font-mono">
                           {discountPercent}% OFF
                         </span>
@@ -255,19 +280,19 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                   );
                 })()
               ) : (
-                <div className="flex items-baseline gap-2" id={`pdp-price-${item.id}`}>
+                <div className="flex items-baseline gap-2" id={`pdp-price-${productData.id}`}>
                   <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest">Single Unit:</span>
-                  <span className="text-3xl font-serif font-bold text-[#0F172A]">₹{item.price}</span>
+                  <span className="text-3xl font-serif font-bold text-[#0F172A]">₹{productData.price}</span>
                   <span className="text-xs text-slate-500 font-mono">INR</span>
                 </div>
               )}
               
               {/* Bulk Pricing Display */}
-              {item.bulkPricing && (
+              {productData.bulkPricing && (
                 <div className="mt-2 text-xs text-[#0A5F73] font-semibold flex items-center gap-2">
                   <Tag className="w-4 h-4 text-[#0A5F73]" />
                   <span>
-                    Bulk Offer: Get {item.bulkPricing.quantity} pcs for just ₹{item.bulkPricing.price} (Save ₹{(item.price * item.bulkPricing.quantity) - item.bulkPricing.price}!)
+                    Bulk Offer: Get {productData.bulkPricing.quantity} pcs for just ₹{productData.bulkPricing.price} (Save ₹{(productData.price * productData.bulkPricing.quantity) - productData.bulkPricing.price}!)
                   </span>
                 </div>
               )}
@@ -288,7 +313,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
 
           {/* Quantity and CTA Container */}
           <div>
-            {item.inStock ? (
+            {productData.inStock ? (
               <div className="space-y-5">
                 {/* Quantity Controls */}
                 <div className="flex items-center justify-between bg-slate-200/60 border border-slate-300 rounded-xl p-4">
@@ -398,7 +423,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                   <Info className="w-5 h-5 text-[#0A5F73]" /> Specimen Overview
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed max-w-4xl whitespace-pre-wrap">
-                  {item.description && item.description.trim() ? item.description : 'No description provided for this specimen.'}
+                  {productData.description && productData.description.trim() ? productData.description : 'No description provided for this specimen.'}
                 </p>
               </motion.div>
             )}
@@ -416,7 +441,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                   <Droplets className="w-5 h-5 text-[#0A5F73]" /> Recommended Care Guide
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed max-w-4xl whitespace-pre-wrap">
-                  {item.careGuide && item.careGuide.trim() ? item.careGuide : 'No care guide provided for this specimen.'}
+                  {productData.careGuide && productData.careGuide.trim() ? productData.careGuide : 'No care guide provided for this specimen.'}
                 </p>
               </motion.div>
             )}
@@ -434,7 +459,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                   <Truck className="w-5 h-5 text-[#0A5F73]" /> Safe Packing & Doorstep Delivery Policy
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed max-w-4xl whitespace-pre-wrap">
-                  {item.shippingPolicy && item.shippingPolicy.trim() ? item.shippingPolicy : 'No shipping policy provided for this specimen.'}
+                  {productData.shippingPolicy && productData.shippingPolicy.trim() ? productData.shippingPolicy : 'No shipping policy provided for this specimen.'}
                 </p>
               </motion.div>
             )}

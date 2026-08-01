@@ -272,13 +272,43 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
   let filtered = Array.from(mergedProductsMap.values());
 
   if (category) {
-    const catLower = category.toLowerCase();
-    filtered = filtered.filter((p) => {
-      if (Array.isArray(p.categories) && p.categories.some((c: string) => c.toLowerCase() === catLower)) {
-        return true;
-      }
-      return p.category && p.category.toLowerCase() === catLower;
-    });
+    const catLower = category.toLowerCase().trim();
+    if (catLower === 'fish') {
+      const nonFish = ['plants', 'equipment', 'merchandise', 'shrimps', 'snails'];
+      filtered = filtered.filter((p) => {
+        const cat = p.category ? p.category.toLowerCase() : '';
+        const cats = Array.isArray(p.categories) ? p.categories.map((c: string) => c.toLowerCase()) : [];
+        return !nonFish.includes(cat) && !cats.some((c) => nonFish.includes(c));
+      });
+    } else if (catLower === 'plants') {
+      const plantCats = ['plants', 'rare', 'anubias', 'carpeting', 'ferns', 'moss', 'stem', 'rare stem'];
+      filtered = filtered.filter((p) => {
+        const cat = p.category ? p.category.toLowerCase() : '';
+        const cats = Array.isArray(p.categories) ? p.categories.map((c: string) => c.toLowerCase()) : [];
+        return plantCats.includes(cat) || cats.some((c) => plantCats.includes(c));
+      });
+    } else if (catLower === 'merchandise') {
+      const merchCats = ['merchandise', 'tools', 'apparel'];
+      filtered = filtered.filter((p) => {
+        const cat = p.category ? p.category.toLowerCase() : '';
+        const cats = Array.isArray(p.categories) ? p.categories.map((c: string) => c.toLowerCase()) : [];
+        return merchCats.includes(cat) || cats.some((c) => merchCats.includes(c));
+      });
+    } else if (catLower === 'equipment') {
+      const eqCats = ['equipment', 'lighting', 'filtration', 'enclosures', 'co2'];
+      filtered = filtered.filter((p) => {
+        const cat = p.category ? p.category.toLowerCase() : '';
+        const cats = Array.isArray(p.categories) ? p.categories.map((c: string) => c.toLowerCase()) : [];
+        return eqCats.includes(cat) || cats.some((c) => eqCats.includes(c));
+      });
+    } else {
+      filtered = filtered.filter((p) => {
+        if (Array.isArray(p.categories) && p.categories.some((c: string) => c.toLowerCase() === catLower)) {
+          return true;
+        }
+        return p.category && p.category.toLowerCase() === catLower;
+      });
+    }
   }
 
   if (search) {
@@ -305,6 +335,58 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
     totalPages,
     totalCount
   };
+};
+
+export const fetchProductById = async (id: string) => {
+  try {
+    const response = await api.get(`/products/${id}`);
+    if (response.data && response.data.product) {
+      const p = response.data.product;
+      const docCategories = Array.isArray(p.categories) && p.categories.length > 0
+        ? p.categories
+        : (p.category ? [p.category] : ['Fish']);
+      return {
+        id: p._id || p.id,
+        name: p.title || p.name,
+        category: p.category || docCategories[0],
+        categories: docCategories,
+        price: p.price,
+        offerPrice: p.offerPrice !== undefined && p.offerPrice !== null && p.offerPrice !== '' ? Number(p.offerPrice) : undefined,
+        image: p.imageUrl || p.image || (Array.isArray(p.images) && p.images[0]) || '',
+        images: Array.isArray(p.images) ? p.images : (p.imageUrl ? [p.imageUrl] : []),
+        size: p.size || p.scientificName,
+        metadata: p.size || p.scientificName,
+        inStock: p.stockQuantity !== undefined ? p.stockQuantity > 0 : true,
+        description: p.description,
+        careGuide: p.careGuide,
+        shippingPolicy: p.shippingPolicy,
+      };
+    }
+  } catch (err) {
+    console.warn('[API] fetchProductById endpoint notice:', err);
+  }
+
+  // Fallback to fetchProducts collection/catalog lookup
+  const allData = await fetchProducts({ limit: 0 });
+  const found = allData.products.find((p: any) => p._id === id || p.id === id || (p.title && p.title.toLowerCase() === id.toLowerCase()));
+  if (found) {
+    return {
+      id: found._id || found.id,
+      name: found.title || found.name,
+      category: found.category,
+      price: found.price,
+      offerPrice: found.offerPrice,
+      image: found.imageUrl || found.image,
+      images: Array.isArray(found.images) ? found.images : (found.imageUrl ? [found.imageUrl] : []),
+      size: found.size,
+      metadata: found.size,
+      inStock: found.stockQuantity !== undefined ? found.stockQuantity > 0 : true,
+      description: found.description,
+      careGuide: found.careGuide,
+      shippingPolicy: found.shippingPolicy,
+    };
+  }
+  return null;
 };
 
 export const subscribeProducts = (
@@ -494,10 +576,11 @@ export const fetchCategories = async () => {
 
   // Fallback to all unique catalog categories
   const ALL_CATALOG_CATEGORIES = [
-    'Angels', 'Gourami', 'Barbs', 'Dollar', 'Corydoras', 'Shrimps', 'Betta',
+    'Fish', 'Plants', 'Merchandise', 'Equipment', 'Shrimps', 'Snails',
+    'Angels', 'Gourami', 'Barbs', 'Dollar', 'Corydoras', 'Betta',
     'Pleco', 'Flowerhorn', 'Loach', 'Livebearers', 'Apistogramma', 'Goby',
-    'Rams', 'Algae Eaters', 'Catfish', 'Killifish', 'Snails', 'Rasbora',
-    'Tetra', 'Rainbow', 'Danio', 'Cichlid', 'Equipment', 'Plants'
+    'Rams', 'Algae Eaters', 'Catfish', 'Killifish', 'Rasbora',
+    'Tetra', 'Rainbow', 'Danio', 'Cichlid', 'Tools', 'Apparel', 'Lighting', 'Filtration'
   ];
 
   const catMap = new Map<string, any>();
