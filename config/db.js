@@ -138,7 +138,7 @@ const connectDB = async () => {
                 price: item.price || 50,
                 size: item.metadata || 'Standard',
                 stockQuantity,
-                imageUrl: item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
+                imageUrl: item.image || '',
                 liveArrivalGuarantee: item.category !== 'Equipment'
               });
             }

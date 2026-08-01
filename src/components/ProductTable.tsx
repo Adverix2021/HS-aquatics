@@ -10,6 +10,7 @@ interface Product {
   shippingPolicy?: string;
   price: number;
   category: string;
+  categories?: string[];
   size?: string;
   scientificName?: string;
   stockQuantity: number;
@@ -282,16 +283,21 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
                       {/* Thumbnail Column */}
                       <td className="py-3.5 px-6">
                         <div className="flex justify-center">
-                          <img
-                            src={prod.imageUrl || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=150&q=80'}
-                            alt={prod.title}
-                            className="w-10 h-10 rounded-lg border border-slate-100 object-cover bg-slate-50 shadow-sm shrink-0"
-                            onError={(e) => {
-                              // fallback image if loaded URL errors out
-                              (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=150&q=80';
-                            }}
-                            referrerPolicy="no-referrer"
-                          />
+                          {prod.imageUrl || (prod as any).image ? (
+                            <img
+                              src={prod.imageUrl || (prod as any).image}
+                              alt={prod.title}
+                              className="w-10 h-10 rounded-lg border border-slate-100 object-cover bg-slate-50 shadow-sm shrink-0"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).style.display = 'none';
+                              }}
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center text-slate-400 font-mono text-[9px] text-center p-0.5">
+                              No Image
+                            </div>
+                          )}
                         </div>
                       </td>
 
@@ -307,9 +313,16 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
 
                       {/* Category Column */}
                       <td className="py-3.5 px-6">
-                        <span className="bg-slate-100 border border-slate-200/50 text-slate-600 px-2 py-0.5 rounded text-[10px] font-semibold tracking-wide uppercase">
-                          {prod.category}
-                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          {(Array.isArray(prod.categories) && prod.categories.length > 0
+                            ? prod.categories
+                            : [prod.category]
+                          ).map((catName: string, i: number) => (
+                            <span key={`${catName}-${i}`} className="bg-slate-100 border border-slate-200/50 text-slate-600 px-2 py-0.5 rounded text-[10px] font-semibold tracking-wide uppercase">
+                              {catName}
+                            </span>
+                          ))}
+                        </div>
                       </td>
 
                       {/* Stock Column */}
@@ -321,7 +334,14 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
 
                       {/* Price Column */}
                       <td className="py-3.5 px-6 text-right font-mono font-semibold text-slate-800">
-                        ₹{prod.price?.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        {prod.offerPrice && prod.offerPrice < prod.price ? (
+                          <div className="flex flex-col items-end">
+                            <span className="text-teal-700 font-bold">₹{prod.offerPrice?.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                            <span className="text-[10px] text-slate-400 line-through">₹{prod.price?.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                          </div>
+                        ) : (
+                          <span>₹{prod.price?.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                        )}
                       </td>
 
                       {/* Action buttons Column */}

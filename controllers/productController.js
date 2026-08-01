@@ -12,9 +12,12 @@ export const getProducts = asyncHandler(async (req, res) => {
 
   const query = {};
 
-  // Filter by category
+  // Filter by category (matches single category or within categories array)
   if (category) {
-    query.category = category;
+    query.$or = [
+      { category: category },
+      { categories: category }
+    ];
   }
 
   // Filter by stock status
@@ -84,7 +87,9 @@ export const createProduct = asyncHandler(async (req, res) => {
     careGuide,
     shippingPolicy,
     price,
+    offerPrice,
     category,
+    categories,
     size,
     fishSize,
     scientificName,
@@ -93,10 +98,16 @@ export const createProduct = asyncHandler(async (req, res) => {
     liveArrivalGuarantee
   } = req.body;
 
+  // Derive categories list and primary category
+  const categoriesList = Array.isArray(categories) && categories.length > 0
+    ? categories
+    : (category ? [category] : []);
+  const primaryCategory = category || (categoriesList.length > 0 ? categoriesList[0] : '');
+
   // Validation
-  if (!title || !description || price === undefined || !category || stockQuantity === undefined || !imageUrl) {
+  if (!title || !description || price === undefined || (!primaryCategory && categoriesList.length === 0) || stockQuantity === undefined) {
     res.status(400);
-    throw new Error('Please fill in all required fields (title, description, price, category, stockQuantity, imageUrl)');
+    throw new Error('Please fill in all required fields (title, description, price, categories, stockQuantity)');
   }
 
   const productSize = size !== undefined ? size : (fishSize !== undefined ? fishSize : scientificName);
@@ -107,10 +118,12 @@ export const createProduct = asyncHandler(async (req, res) => {
     careGuide,
     shippingPolicy,
     price,
-    category,
+    offerPrice: typeof offerPrice === 'number' && offerPrice > 0 ? offerPrice : (offerPrice === null || offerPrice === undefined || offerPrice === '' ? null : Number(offerPrice) || null),
+    category: primaryCategory,
+    categories: categoriesList,
     size: productSize,
     stockQuantity,
-    imageUrl,
+    imageUrl: imageUrl || '',
     liveArrivalGuarantee: liveArrivalGuarantee !== undefined ? liveArrivalGuarantee : true
   });
 
@@ -134,7 +147,9 @@ export const updateProduct = asyncHandler(async (req, res) => {
     careGuide,
     shippingPolicy,
     price,
+    offerPrice,
     category,
+    categories,
     size,
     fishSize,
     scientificName,
@@ -151,7 +166,23 @@ export const updateProduct = asyncHandler(async (req, res) => {
     product.careGuide = careGuide !== undefined ? careGuide : product.careGuide;
     product.shippingPolicy = shippingPolicy !== undefined ? shippingPolicy : product.shippingPolicy;
     product.price = price !== undefined ? price : product.price;
-    product.category = category || product.category;
+
+    if (offerPrice !== undefined) {
+      if (offerPrice === '' || offerPrice === null || offerPrice === 0) {
+        product.offerPrice = null;
+      } else {
+        const parsed = Number(offerPrice);
+        product.offerPrice = !isNaN(parsed) && parsed > 0 ? parsed : null;
+      }
+    }
+
+    if (Array.isArray(categories) && categories.length > 0) {
+      product.categories = categories;
+      product.category = categories[0];
+    } else if (category) {
+      product.category = category;
+      product.categories = [category];
+    }
     
     const newSize = size !== undefined ? size : (fishSize !== undefined ? fishSize : scientificName);
     if (newSize !== undefined) {

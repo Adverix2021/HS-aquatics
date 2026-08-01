@@ -71,7 +71,9 @@ interface Product {
   careGuide?: string;
   shippingPolicy?: string;
   price: number;
+  offerPrice?: number;
   category: string;
+  categories?: string[];
   size?: string;
   scientificName?: string;
   stockQuantity: number;
@@ -95,11 +97,22 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   const [careGuide, setCareGuide] = useState('');
   const [shippingPolicy, setShippingPolicy] = useState('');
   const [price, setPrice] = useState<number | ''>('');
+  const [offerPrice, setOfferPrice] = useState<number | ''>('');
   const [category, setCategory] = useState('');
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [size, setSize] = useState('');
   const [stockQuantity, setStockQuantity] = useState<number | ''>('');
   const [imageUrl, setImageUrl] = useState('');
   const [liveArrivalGuarantee, setLiveArrivalGuarantee] = useState(true);
+
+  // Category Checkbox Selection Handler
+  const handleCategoryChange = (categoryName: string, isChecked: boolean) => {
+    if (isChecked) {
+      setSelectedCategories((prev) => Array.from(new Set([...prev, categoryName])));
+    } else {
+      setSelectedCategories((prev) => prev.filter((c) => c !== categoryName));
+    }
+  };
 
   // UI & Upload State
   const [categories, setCategories] = useState<any[]>([]);
@@ -131,7 +144,14 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       setCareGuide(product.careGuide || (product as any).care_guide || '');
       setShippingPolicy(product.shippingPolicy || (product as any).shipping_policy || '');
       setPrice(product.price !== undefined ? product.price : '');
+      setOfferPrice(product.offerPrice !== undefined && product.offerPrice !== null ? product.offerPrice : '');
       setCategory(product.category || '');
+      
+      const initialCategories = Array.isArray(product.categories) && product.categories.length > 0
+        ? product.categories
+        : (product.category ? [product.category] : []);
+      setSelectedCategories(initialCategories);
+
       setSize(product.size || product.scientificName || (product as any).metadata || '');
       setStockQuantity(product.stockQuantity !== undefined ? product.stockQuantity : '');
       setImageUrl(product.imageUrl || (product as any).image || '');
@@ -143,7 +163,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       setCareGuide('');
       setShippingPolicy('');
       setPrice('');
+      setOfferPrice('');
       setCategory('');
+      setSelectedCategories([]);
       setSize('');
       setStockQuantity('');
       setImageUrl('');
@@ -284,8 +306,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     }
 
     // Basic Field Validation
-    if (!title.trim() || !description.trim() || price === '' || !category || stockQuantity === '' || !imageUrl.trim()) {
-      setError('Please fill in all required fields (Name, Description, Price, Category, Stock, Image URL)');
+    if (!title.trim() || !description.trim() || price === '' || selectedCategories.length === 0 || stockQuantity === '' || !imageUrl.trim()) {
+      setError('Please fill in all required fields (Name, Description, Price, Categories, Stock, Image URL)');
       return;
     }
 
@@ -303,6 +325,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
     setSubmitting(true);
 
+    const primaryCategory = selectedCategories[0] || category || '';
+
     // Sanitized Firestore Payload (No undefined values)
     const rawPayload = {
       title: title.trim(),
@@ -310,7 +334,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       careGuide: careGuide.trim() || null,
       shippingPolicy: shippingPolicy.trim() || null,
       price: Number(price),
-      category,
+      offerPrice: offerPrice !== '' && !isNaN(Number(offerPrice)) ? Number(offerPrice) : null,
+      category: primaryCategory,
+      categories: selectedCategories,
       size: size.trim() || null,
       metadata: size.trim() || null,
       stockQuantity: Number(stockQuantity),
@@ -448,30 +474,56 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               />
             </div>
 
-            {/* Category selection */}
-            <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                Category <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                required
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-700 font-semibold cursor-pointer"
-              >
-                <option value="">Choose category...</option>
-                {categories.map((cat) => (
-                  <option key={cat._id} value={cat.name}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
+            {/* Categories selection (Checkboxes for Multiple Categories) */}
+            <div className="sm:col-span-2">
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Categories <span className="text-red-500">*</span> (Select one or more)
+                </label>
+                {selectedCategories.length > 0 && (
+                  <span className="text-[10px] font-mono text-teal-700 bg-teal-50 border border-teal-200/60 px-2.5 py-0.5 rounded-full font-bold">
+                    {selectedCategories.length} Selected
+                  </span>
+                )}
+              </div>
+
+              <div className="p-3 bg-slate-50/80 border border-slate-200 rounded-xl max-h-48 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {categories.length === 0 ? (
+                  <p className="text-xs text-slate-400 col-span-2 py-2 text-center">Loading categories...</p>
+                ) : (
+                  categories.map((cat) => {
+                    const catName = typeof cat === 'string' ? cat : cat.name;
+                    const catId = typeof cat === 'object' ? (cat._id || cat.id || catName) : catName;
+                    const isChecked = selectedCategories.includes(catName);
+
+                    return (
+                      <label
+                        key={catId}
+                        className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                          isChecked
+                            ? 'bg-teal-50 border-teal-300 text-teal-900 shadow-sm'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100/60'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          value={catName}
+                          checked={isChecked}
+                          onChange={(e) => handleCategoryChange(catName, e.target.checked)}
+                          className="w-4 h-4 text-teal-600 border-slate-300 rounded focus:ring-teal-500 cursor-pointer accent-teal-600"
+                        />
+                        <span className="truncate">{catName}</span>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
             </div>
 
             {/* Price INR */}
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                Price (INR ₹) <span className="text-red-500">*</span>
+                Original Price (INR ₹) <span className="text-red-500">*</span>
               </label>
               <input
                 type="number"
@@ -482,6 +534,22 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                 placeholder="e.g. 299"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-mono transition-all text-slate-800 font-bold"
+              />
+            </div>
+
+            {/* Offer Price INR (Optional) */}
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-teal-700 mb-2">
+                Offer Price (INR ₹) <span className="text-slate-400 font-normal lowercase">(optional)</span>
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={offerPrice}
+                onChange={(e) => setOfferPrice(e.target.value !== '' ? Number(e.target.value) : '')}
+                placeholder="e.g. 249"
+                className="w-full px-4 py-3 rounded-xl border border-teal-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-mono transition-all text-slate-800 font-bold bg-teal-50/30"
               />
             </div>
 

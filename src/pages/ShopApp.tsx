@@ -72,9 +72,9 @@ export const ShopApp: React.FC = () => {
         setSelectedProduct(null);
         if (hash.startsWith('#/')) {
           const section = decodeURIComponent(hash.replace('#/', ''));
-          const validSections = ['Fish', 'Shrimps', 'Snails', 'Plants', 'Equipment', 'Merchandise', 'Shipping', 'Policy', 'About Us', 'Cart'];
+          const validSections = ['Fish', 'Shrimps', 'Snails', 'Plants', 'Equipment', 'Merchandise', 'Shipping', 'Policy', 'About Us', 'Cart', 'Home'];
           if (validSections.includes(section)) {
-            setCurrentSection(section);
+            setCurrentSection(section === 'Home' ? 'Fish' : section);
           }
         }
       }
@@ -145,8 +145,8 @@ export const ShopApp: React.FC = () => {
             onCartClick={() => setIsCartOpen(true)}
           />
   
-          {/* Hero Banner Area (changes contextually based on section, hidden on PDP) */}
-          {currentSection !== 'Cart' && !selectedProduct && (
+          {/* Hero Banner Area (rendered exclusively on Home page, hidden on secondary sections and PDP) */}
+          {(currentSection === 'Fish' || currentSection === 'Home') && !selectedProduct && (
             <HeroBackground>
               <div className="text-center sm:text-left">
                 <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-[11px] font-semibold font-display tracking-widest text-cyan-300 uppercase mb-4 shadow-sm backdrop-blur-md">

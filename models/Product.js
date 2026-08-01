@@ -27,6 +27,10 @@ const productSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Please specify a category']
     },
+    categories: {
+      type: [String],
+      default: []
+    },
     size: {
       type: String
     },
@@ -41,7 +45,7 @@ const productSchema = new mongoose.Schema(
     },
     imageUrl: {
       type: String,
-      required: [true, 'Please add an image URL']
+      default: ''
     },
     liveArrivalGuarantee: {
       type: Boolean,
@@ -56,9 +60,17 @@ const productSchema = new mongoose.Schema(
 // Index category for fast catalog querying
 productSchema.index({ category: 1 });
 
-// Pre-save hook to automatically derive inStock status from stockQuantity
+// Pre-save hook to automatically derive inStock status from stockQuantity and sync categories
 productSchema.pre('save', function () {
   this.inStock = typeof this.stockQuantity === 'number' ? this.stockQuantity > 0 : true;
+
+  if (Array.isArray(this.categories) && this.categories.length > 0) {
+    if (!this.category) {
+      this.category = this.categories[0];
+    }
+  } else if (this.category) {
+    this.categories = [this.category];
+  }
 });
 
 const Product = mongoose.model('Product', productSchema);

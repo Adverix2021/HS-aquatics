@@ -3,6 +3,7 @@ export interface CatalogItem {
   category: string;
   name: string;
   price: number;
+  offerPrice?: number;
   inStock: boolean;
   size?: string;
   metadata?: string;
@@ -17,6 +18,7 @@ export interface RawCatalogItem {
   category: string;
   name: string;
   price: number;
+  offerPrice?: number;
   inStock: boolean;
   metadata?: string;
   bulkPricing?: string;

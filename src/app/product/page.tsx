@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ChevronRight, 
@@ -7,15 +7,11 @@ import {
   Minus, 
   ShoppingBag, 
   Droplets, 
-  Thermometer, 
-  Heart, 
   ShieldCheck, 
   Truck, 
-  Check, 
   Tag, 
   Sparkles,
   Info,
-  Calendar,
   Layers
 } from 'lucide-react';
 import { CatalogItem } from '../../lib/catalog';
@@ -31,8 +27,43 @@ interface ProductPageProps {
 export default function ProductPage({ item, onBack, onAddToCart }: ProductPageProps) {
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<'description' | 'care' | 'shipping'>('description');
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const [imageError, setImageError] = useState(false);
-  const imageUrl = !imageError && (item.image || (item as any).imageUrl);
+
+  // Safely extract and normalize all image URLs from product data
+  const getImageList = (): string[] => {
+    const rawImages = (item as any).images || (item as any).specimenImages || (item as any).gallery;
+    let list: string[] = [];
+
+    if (Array.isArray(rawImages) && rawImages.length > 0) {
+      list = rawImages
+        .map((img) => (typeof img === 'string' ? img : img?.url || img?.src || ''))
+        .filter((url): url is string => typeof url === 'string' && url.trim().length > 0);
+    }
+
+    if (list.length === 0) {
+      const single = item.image || (item as any).imageUrl || (item as any).specimenImage;
+      if (typeof single === 'string' && single.trim()) {
+        list.push(single.trim());
+      } else if (typeof single === 'object' && single) {
+        const urlStr = (single as any).url || (single as any).src;
+        if (typeof urlStr === 'string' && urlStr.trim()) {
+          list.push(urlStr.trim());
+        }
+      }
+    }
+
+    return list;
+  };
+
+  const imageList = getImageList();
+  const activeImageUrl = !imageError && imageList.length > 0 ? imageList[selectedIndex] || imageList[0] : null;
+
+  // Reset index and error when product changes
+  useEffect(() => {
+    setSelectedIndex(0);
+    setImageError(false);
+  }, [item.id]);
 
   const handleQtyChange = (delta: number) => {
     setQuantity((prev) => Math.max(1, prev + delta));
@@ -47,81 +78,12 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
   const handleBuyNowClick = () => {
     if (item.inStock) {
       onAddToCart(item, quantity);
-      // Trigger checkout indirectly by navigating to cart after small delay
       setTimeout(() => {
-        // We will trigger navigation via standard custom event or state in the parent
         const event = new CustomEvent('hs-navigation', { detail: 'Cart' });
         window.dispatchEvent(event);
       }, 300);
     }
   };
-
-  // Dynamically tailor descriptions & care parameters to make the PDP feel exceptionally detailed and pro-grade
-  const categoryLower = item.category.toLowerCase();
-  
-  const getDynamicDescription = () => {
-    if (categoryLower.includes('shrimp')) {
-      return `The premium ${item.name} is a meticulously selected ornamental dwarf shrimp species. Renowned for its intense color saturation and highly active foraging nature, this shrimp makes an excellent addition to specialized nano tanks or peaceful, heavily planted community aquariums. Individually graded, acclimated for 14 days, and completely pathogen-free.`;
-    }
-    if (categoryLower.includes('snail')) {
-      return `The rare ${item.name} serves as a pristine, functional, and gorgeous utility specimen in any high-end aquascape. This species acts as an organic vacuum, systematically grazing on diatom films, spot algae, and organic detritus while completely sparing delicate plants. Fully quarantined and prepared for immediate introduction.`;
-    }
-    if (categoryLower.includes('pleco') || categoryLower.includes('cory')) {
-      return `The exquisite bottom-dwelling ${item.name} is a prime specimen of benthic luxury. Sourced from optimal lineage and quarantined with our signature 14-day observation protocol, this specimen excels at community compatibility and adds fascinating architectural interest to sandy or wood-accented biotopes.`;
-    }
-    if (categoryLower.includes('betta')) {
-      return `Our flagship selection, the show-grade ${item.name} Betta, is a masterwork of aquatic genetics. Characterized by spectacular, immaculate finnage, pristine posture, and robust vitality, each individual is housed in a state-of-the-art single-system drip module during quarantine. Uniquely beautiful and full of personality.`;
-    }
-    return `The elite ${item.name} is a majestic representative of our premium ${item.category} catalog. Exhibiting rich pigmentation, vibrant schooling behaviors, and spectacular vitality, this specimen has been thoroughly conditioned on pro-grade micro-foods and stabilized across multiple water parameter configurations.`;
-  };
-
-  const getCareParams = () => {
-    if (categoryLower.includes('shrimp')) {
-      return {
-        pH: '6.5 - 7.5',
-        temp: '21°C - 25°C',
-        diet: 'Algae wafers, high-mineral pellets, blanched spinach.',
-        temperament: 'Extremely peaceful, social dwarf shrimp.',
-        hardness: '4 - 8 dGH, 1 - 3 dKH'
-      };
-    }
-    if (categoryLower.includes('snail')) {
-      return {
-        pH: '7.2 - 8.2',
-        temp: '22°C - 28°C',
-        diet: 'Calcium-rich detritus pellets, decaying plant matter, algae.',
-        temperament: 'Peaceful, completely harmless to tankmates.',
-        hardness: '6 - 12 dGH, 3 - 6 dKH'
-      };
-    }
-    if (categoryLower.includes('pleco')) {
-      return {
-        pH: '6.0 - 7.2',
-        temp: '24°C - 29°C',
-        diet: 'Wood fiber cellulose, specialized pleco wafers, fresh zucchini.',
-        temperament: 'Peaceful but territorial towards similar bottom-dwellers.',
-        hardness: '2 - 8 dGH'
-      };
-    }
-    if (categoryLower.includes('betta')) {
-      return {
-        pH: '6.0 - 7.0',
-        temp: '25°C - 28°C',
-        diet: 'High-protein insect larvae, premium betta pellets, frozen bloodworms.',
-        temperament: 'Solitary, aggressive to other males.',
-        hardness: '2 - 6 dGH'
-      };
-    }
-    return {
-      pH: '6.5 - 7.2',
-      temp: '24°C - 27°C',
-      diet: 'High-protein micro pellets, live/frozen brine shrimp, premium flakes.',
-      temperament: 'Active, peaceful schooling community fish.',
-      hardness: '3 - 8 dGH'
-    };
-  };
-
-  const params = getCareParams();
 
   return (
     <motion.div 
@@ -156,29 +118,30 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
       {/* 2. Main Dual-Column Hero Section */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 mb-12">
         
-        {/* Left Column: Main Product Image */}
+        {/* Left Column: Product Gallery */}
         <div className="lg:col-span-7 flex flex-col gap-4">
-          <div className="relative aspect-[4/3] w-full rounded-2xl bg-slate-100 border border-slate-300 flex items-center justify-center overflow-hidden shadow-sm">
+          <div className="relative aspect-[4/3] w-full rounded-2xl bg-slate-100 border border-slate-300 flex items-center justify-center overflow-hidden shadow-sm min-h-[250px] sm:min-h-[350px]">
             {/* Subtle light streak */}
             <div className="absolute inset-0 bg-gradient-to-tr from-[#0A5F73]/5 via-transparent to-transparent pointer-events-none" />
             
             {/* Main Specimen Artwork */}
             <motion.div
+              key={activeImageUrl || 'fallback'}
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.4 }}
+              transition={{ duration: 0.3 }}
               className="w-full h-full flex items-center justify-center p-4"
             >
-              {imageUrl ? (
+              {activeImageUrl ? (
                 <img
-                  src={imageUrl}
+                  src={activeImageUrl}
                   alt={item.name}
                   onError={() => setImageError(true)}
-                  className="w-full h-full object-contain hover:scale-105 transition-transform duration-700"
+                  className="w-full h-full max-h-[400px] object-contain hover:scale-105 transition-transform duration-700"
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <FishIllustration category={item.category} name={item.name} className="w-full h-full transform hover:scale-105 transition-transform duration-700" />
+                <FishIllustration category={item.category} name={item.name} className="w-full h-full max-h-[350px] transform hover:scale-105 transition-transform duration-700" />
               )}
             </motion.div>
 
@@ -198,6 +161,40 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
               {item.inStock ? 'Quarantine Cleared' : 'Out of stock'}
             </span>
           </div>
+
+          {/* Interactive Thumbnails List (rendered if multiple images exist) */}
+          {imageList?.length > 1 && (
+            <div className="grid grid-cols-4 sm:grid-cols-5 gap-3">
+              {imageList.map((imgUrl, idx) => {
+                const isSelected = selectedIndex === idx;
+                return (
+                  <button
+                    key={`${imgUrl}-${idx}`}
+                    onClick={() => {
+                      setSelectedIndex(idx);
+                      setImageError(false);
+                    }}
+                    className={`relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-slate-100 border transition-all duration-300 cursor-pointer ${
+                      isSelected 
+                        ? 'border-[#0A5F73] shadow-md ring-2 ring-[#0A5F73]/20 bg-white' 
+                        : 'border-slate-300 hover:border-slate-400 opacity-70 hover:opacity-100'
+                    }`}
+                    aria-label={`View specimen photo version ${idx + 1}`}
+                  >
+                    <img
+                      src={imgUrl}
+                      alt={`${item.name} preview ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                    {isSelected && (
+                      <div className="absolute inset-0 border-2 border-[#0A5F73] rounded-xl pointer-events-none" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Right Column: Premium Buy Box */}
@@ -227,11 +224,29 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
 
             {/* Pricing Section */}
             <div className="border-t border-b border-slate-100 py-5 mb-6 flex flex-col gap-2 bg-slate-50/30 p-4 rounded-xl">
-              <div className="flex items-baseline gap-2">
-                <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest">Single Unit:</span>
-                <span className="text-3xl font-serif font-bold text-[#0F172A]">₹{item.price}</span>
-                <span className="text-xs text-slate-500 font-mono">INR</span>
-              </div>
+              {item.offerPrice && item.offerPrice < item.price ? (
+                (() => {
+                  const discount = Math.round(((item.price - item.offerPrice) / item.price) * 100);
+                  return (
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest">Special Price:</span>
+                        <span className="text-3xl font-serif font-bold text-blue-600">₹{item.offerPrice}</span>
+                        <span className="text-lg text-slate-400 line-through font-medium">₹{item.price}</span>
+                        <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md font-mono">
+                          {discount}% OFF
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()
+              ) : (
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest">Single Unit:</span>
+                  <span className="text-3xl font-serif font-bold text-[#0F172A]">₹{item.price}</span>
+                  <span className="text-xs text-slate-500 font-mono">INR</span>
+                </div>
+              )}
               
               {/* Bulk Pricing Display */}
               {item.bulkPricing && (
@@ -415,3 +430,4 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
     </motion.div>
   );
 }
+

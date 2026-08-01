@@ -210,6 +210,10 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
 
     if (fsDoc) {
       if (fsDoc._deleted || fsDoc.isDeleted) return;
+      const docCategories = Array.isArray(fsDoc.categories) && fsDoc.categories.length > 0
+        ? fsDoc.categories
+        : (fsDoc.category ? [fsDoc.category] : [item.category]);
+
       mergedProductsMap.set(fsDoc._id || staticId, {
         _id: fsDoc._id || staticId,
         title: fsDoc.title || item.name,
@@ -217,10 +221,12 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         careGuide: fsDoc.careGuide || undefined,
         shippingPolicy: fsDoc.shippingPolicy || undefined,
         price: fsDoc.price !== undefined ? fsDoc.price : item.price,
-        category: fsDoc.category || item.category,
+        offerPrice: fsDoc.offerPrice ? Number(fsDoc.offerPrice) : undefined,
+        category: fsDoc.category || docCategories[0] || item.category,
+        categories: docCategories,
         size: fsDoc.size || fsDoc.scientificName || item.metadata,
         stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : (((item.name.length * item.price) % 60) + 15),
-        imageUrl: fsDoc.imageUrl || item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
+        imageUrl: fsDoc.imageUrl || fsDoc.image || (Array.isArray(fsDoc.images) && fsDoc.images[0]) || item.image || '',
         liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : (item.category !== 'Equipment')
       });
     } else {
@@ -230,9 +236,10 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         description: item.metadata ? `Premium ${item.name} specimen (${item.metadata}).` : `A premium-grade ${item.name} specimen from HS Aquatics.`,
         price: item.price,
         category: item.category,
+        categories: [item.category],
         size: item.metadata,
         stockQuantity: ((item.name.length * item.price) % 60) + 15,
-        imageUrl: item.image || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
+        imageUrl: item.image || '',
         liveArrivalGuarantee: item.category !== 'Equipment'
       });
     }
@@ -241,15 +248,21 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
   // Append any new Firestore-only items
   firestoreProductsMap.forEach((fsDoc) => {
     if (typeof fsDoc === 'object' && fsDoc._id && !fsDoc._deleted && !fsDoc.isDeleted && !deletedProductsSet.has(fsDoc._id) && !mergedProductsMap.has(fsDoc._id)) {
+      const docCategories = Array.isArray(fsDoc.categories) && fsDoc.categories.length > 0
+        ? fsDoc.categories
+        : (fsDoc.category ? [fsDoc.category] : ['Fish']);
+
       mergedProductsMap.set(fsDoc._id, {
         _id: fsDoc._id,
         title: fsDoc.title || 'Aquatic Specimen',
         description: fsDoc.description || 'A premium specimen from HS Aquatics.',
         price: fsDoc.price || 0,
-        category: fsDoc.category || 'Fish',
+        offerPrice: fsDoc.offerPrice ? Number(fsDoc.offerPrice) : undefined,
+        category: fsDoc.category || docCategories[0] || 'Fish',
+        categories: docCategories,
         size: fsDoc.size || fsDoc.scientificName,
         stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : 10,
-        imageUrl: fsDoc.imageUrl || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80',
+        imageUrl: fsDoc.imageUrl || fsDoc.image || (Array.isArray(fsDoc.images) && fsDoc.images[0]) || '',
         liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : true
       });
     }
@@ -258,7 +271,13 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
   let filtered = Array.from(mergedProductsMap.values());
 
   if (category) {
-    filtered = filtered.filter((p) => p.category.toLowerCase() === category.toLowerCase());
+    const catLower = category.toLowerCase();
+    filtered = filtered.filter((p) => {
+      if (Array.isArray(p.categories) && p.categories.some((c: string) => c.toLowerCase() === catLower)) {
+        return true;
+      }
+      return p.category && p.category.toLowerCase() === catLower;
+    });
   }
 
   if (search) {

@@ -29,72 +29,7 @@ export default function FishIllustration({ category, name = '', className = "w-f
       return matchedItem.image;
     }
 
-    // 1. Bettas
-    if (cat.includes('betta') || nm.includes('betta')) {
-      if (nm.includes('hell boy') || nm.includes('red') || nm.includes('samurai')) {
-        return 'https://images.unsplash.com/photo-1600353068444-f47d51b0a51c?auto=format&fit=crop&w=600&h=450&q=80';
-      }
-      return 'https://images.unsplash.com/photo-1524704654690-b56c05c78a02?auto=format&fit=crop&w=600&h=450&q=80';
-    }
-
-    // 2. Neon Tetras / Cardinals / Tetras
-    if (cat.includes('tetra') || nm.includes('tetra')) {
-      if (nm.includes('neon') || nm.includes('cardinal')) {
-        return 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&h=450&q=80';
-      }
-      if (nm.includes('rummy')) {
-        return 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=600&h=450&q=80';
-      }
-      return 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&h=450&q=80';
-    }
-
-    // 3. Shrimps
-    if (cat.includes('shrimp') || nm.includes('shrimp')) {
-      if (nm.includes('amano')) {
-        return 'https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?auto=format&fit=crop&w=600&h=450&q=80';
-      }
-      return 'https://images.unsplash.com/photo-1565191999001-551c187427bb?auto=format&fit=crop&w=600&h=450&q=80';
-    }
-
-    // 4. Snails
-    if (cat.includes('snail') || nm.includes('snail')) {
-      return 'https://images.unsplash.com/photo-1533038590840-1cde6b66b726?auto=format&fit=crop&w=600&h=450&q=80';
-    }
-
-    // 5. Corydoras
-    if (cat.includes('cory') || nm.includes('cory') || nm.includes('corydoras')) {
-      return 'https://images.unsplash.com/photo-1546182990-dffeafbe841d?auto=format&fit=crop&w=600&h=450&q=80';
-    }
-
-    // 6. Angelfish
-    if (cat.includes('angel') || nm.includes('angel')) {
-      return 'https://images.unsplash.com/photo-1501443762634-0bcbeafc575a?auto=format&fit=crop&w=600&h=450&q=80';
-    }
-
-    // 7. Guppies / Endlers / Livebearers
-    if (nm.includes('guppy') || nm.includes('endler')) {
-      return 'https://images.unsplash.com/photo-1615959950785-5b48590cb7c8?auto=format&fit=crop&w=600&h=450&q=80';
-    }
-
-    // 8. Pea Puffer
-    if (nm.includes('puffer') || nm.includes('pea')) {
-      return 'https://images.unsplash.com/photo-1599488615731-7e5c2823ff28?auto=format&fit=crop&w=600&h=450&q=80';
-    }
-
-    // 9. Flowerhorn
-    if (nm.includes('flowerhorn') || cat.includes('flowerhorn')) {
-      return 'https://images.unsplash.com/photo-1534567153574-2b12153a87f0?auto=format&fit=crop&w=600&h=450&q=80';
-    }
-
-    // 10. Discus / Rams / Cichlids
-    if (nm.includes('ram') || nm.includes('cichlid') || nm.includes('discus')) {
-      return 'https://images.unsplash.com/photo-1572111504021-40afd33115da?auto=format&fit=crop&w=600&h=450&q=80';
-    }
-
-    // 11. Generic/Fallback category based dynamic search on Unsplash (very high-quality images!)
-    const cleanCat = category.replace(/[^a-zA-Z0-9]/g, ' ');
-    const cleanNm = name.replace(/[^a-zA-Z0-9]/g, ' ');
-    return `https://images.unsplash.com/featured/?aquarium,${encodeURIComponent(cleanCat)},${encodeURIComponent(cleanNm)}&w=600&h=450&q=80`;
+    return '';
   };
 
   const imageUrl = getRealisticImageUrl();

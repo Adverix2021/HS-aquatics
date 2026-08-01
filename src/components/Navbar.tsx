@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ShoppingCart, Menu, X, ShieldAlert, Search } from 'lucide-react';
 import { PROCESSED_CATALOG } from '../lib/catalog';
-import { subscribeProducts } from '../services/api';
+import { fetchCategories, subscribeCategories, subscribeProducts } from '../services/api';
 
 // Central lists for non-livestock search mapping
 const PLANTS = [
@@ -69,12 +69,18 @@ interface NavbarProps {
 function MobileFishMenuSection({
   isActive,
   onSectionChange,
-  onCategoryClick
+  onCategoryClick,
+  categories,
+  loading,
+  error
 }: {
   key?: React.Key;
   isActive: boolean;
   onSectionChange: (sec: string) => void;
   onCategoryClick: (cat: string) => void;
+  categories: any[];
+  loading: boolean;
+  error: string | null;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -97,7 +103,7 @@ function MobileFishMenuSection({
           </div>
           <div className="text-left">
             <span className="font-display font-bold text-xs uppercase tracking-wider block">Fish</span>
-            <p className="text-[10px] text-slate-400 font-sans normal-case font-normal mt-0.5">Explore 60+ premium species</p>
+            <p className="text-[10px] text-slate-400 font-sans normal-case font-normal mt-0.5">Explore premium categories</p>
           </div>
         </div>
         <svg
@@ -119,15 +125,34 @@ function MobileFishMenuSection({
             transition={{ duration: 0.25, ease: 'easeOut' }}
             className="overflow-hidden bg-slate-50/50 border border-slate-100 rounded-2xl p-2 grid grid-cols-2 gap-2"
           >
-            {FISH_CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => onCategoryClick(cat)}
-                className="w-full text-left px-3 py-2.5 text-[11px] font-sans text-slate-700 hover:text-white hover:bg-[#0055FF] rounded-xl transition-all font-medium truncate border border-slate-200/40 bg-white hover:border-[#0055FF] hover:shadow-sm"
-              >
-                {cat}
-              </button>
-            ))}
+            {loading ? (
+              <div className="col-span-2 py-4 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+                <span className="w-3 h-3 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+                Loading categories...
+              </div>
+            ) : error ? (
+              <div className="col-span-2 py-3 px-2 text-center text-[11px] text-amber-600 bg-amber-50 rounded-xl">
+                {error}
+              </div>
+            ) : categories.length === 0 ? (
+              <div className="col-span-2 py-3 text-center text-xs text-slate-400">
+                No categories available
+              </div>
+            ) : (
+              categories.map((cat: any) => {
+                const catName = typeof cat === 'string' ? cat : cat.name;
+                const catId = typeof cat === 'object' ? (cat._id || cat.id) : catName;
+                return (
+                  <button
+                    key={catId || catName}
+                    onClick={() => onCategoryClick(catName)}
+                    className="w-full text-left px-3 py-2.5 text-[11px] font-sans text-slate-700 hover:text-white hover:bg-[#0055FF] rounded-xl transition-all font-medium truncate border border-slate-200/40 bg-white hover:border-[#0055FF] hover:shadow-sm"
+                  >
+                    {catName}
+                  </button>
+                );
+              })
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -140,6 +165,58 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
   const [searchQuery, setSearchQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [liveSearchItems, setLiveSearchItems] = useState<any[]>(ALL_SEARCH_ITEMS);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState<boolean>(true);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadCategories = async () => {
+      try {
+        setCategoriesLoading(true);
+        setCategoriesError(null);
+        const res = await fetchCategories();
+        if (isMounted) {
+          if (res && res.success && Array.isArray(res.categories)) {
+            setCategories(res.categories);
+          } else if (res && Array.isArray(res.categories)) {
+            setCategories(res.categories);
+          } else {
+            setCategories([]);
+          }
+        }
+      } catch (err: any) {
+        if (isMounted) {
+          console.error('Error fetching categories for Navbar:', err);
+          setCategoriesError('Unable to load categories');
+        }
+      } finally {
+        if (isMounted) {
+          setCategoriesLoading(false);
+        }
+      }
+    };
+
+    loadCategories();
+
+    const unsubscribe = subscribeCategories(
+      (data) => {
+        if (isMounted && data && Array.isArray(data.categories)) {
+          setCategories(data.categories);
+          setCategoriesLoading(false);
+        }
+      },
+      (err) => {
+        console.warn('Navbar categories subscription:', err);
+      }
+    );
+
+    return () => {
+      isMounted = false;
+      if (unsubscribe) unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     const unsubscribe = subscribeProducts(
@@ -173,6 +250,16 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
       unsubscribe();
     };
   }, []);
+
+const excludedCategories = ['plants', 'snails', 'shrimps', 'equipment', 'merchandise'];
+
+  const filteredFishCategories = React.useMemo(() => {
+    if (!Array.isArray(categories)) return [];
+    return categories.filter((cat: any) => {
+      const catName = typeof cat === 'string' ? cat : (cat?.name || '');
+      return !excludedCategories.includes(catName.toLowerCase().trim());
+    });
+  }, [categories]);
 
   const handleCategoryDropdownClick = (category: string) => {
     const mapped = category === 'Flower Horn' ? 'Flowerhorn' : category;
@@ -298,24 +385,51 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
                     {/* Two-Column Premium Dropdown Menu */}
                     <div className="absolute left-1/2 -translate-x-1/2 top-full pt-2 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transform translate-y-[10px] group-hover:translate-y-0 transition-all duration-[250ms] ease-out z-50">
                       <div className="w-[420px] bg-white text-slate-700 p-5 rounded-2xl shadow-xl border border-slate-200/80">
-                        <div className="text-[10px] font-display font-bold text-slate-400 uppercase tracking-widest mb-3 px-1">
-                          Browse Fish Taxonomies
+                        <div className="flex items-center justify-between mb-3 px-1">
+                          <span className="text-[10px] font-display font-bold text-slate-400 uppercase tracking-widest">
+                            Browse Fish Categories
+                          </span>
+                          {filteredFishCategories.length > 0 && (
+                            <span className="text-[9px] font-mono text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md font-bold">
+                              {filteredFishCategories.length} Categories
+                            </span>
+                          )}
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          {FISH_CATEGORIES.map((cat) => (
-                            <a
-                              key={cat}
-                              href={`/${cat.toLowerCase().replace(/\s+/g, '-')}`}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                handleCategoryDropdownClick(cat);
-                              }}
-                              className="block px-3 py-2 text-xs font-sans text-slate-600 hover:text-blue-600 hover:bg-blue-50/80 rounded-xl transition-colors text-left font-semibold"
-                            >
-                              {cat}
-                            </a>
-                          ))}
-                        </div>
+
+                        {categoriesLoading ? (
+                          <div className="py-8 flex items-center justify-center gap-2 text-xs text-slate-400 font-sans">
+                            <span className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+                            Loading categories...
+                          </div>
+                        ) : categoriesError ? (
+                          <div className="p-3 text-center text-xs text-amber-600 bg-amber-50 border border-amber-100 rounded-xl font-sans">
+                            {categoriesError}
+                          </div>
+                        ) : filteredFishCategories.length === 0 ? (
+                          <div className="py-6 text-center text-xs text-slate-400 font-sans">
+                            No categories found.
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2 max-h-[320px] overflow-y-auto pr-1">
+                            {filteredFishCategories.map((cat: any) => {
+                              const catName = typeof cat === 'string' ? cat : cat.name;
+                              const catId = typeof cat === 'object' ? (cat._id || cat.id) : catName;
+                              return (
+                                <a
+                                  key={catId || catName}
+                                  href={`/shop?category=${encodeURIComponent(catName)}`}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    handleCategoryDropdownClick(catName);
+                                  }}
+                                  className="block px-3 py-2 text-xs font-sans text-slate-600 hover:text-blue-600 hover:bg-blue-50/80 rounded-xl transition-colors text-left font-semibold truncate"
+                                >
+                                  {catName}
+                                </a>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -597,6 +711,9 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
                           handleCategoryDropdownClick(cat);
                           setIsOpen(false);
                         }}
+                        categories={filteredFishCategories}
+                        loading={categoriesLoading}
+                        error={categoriesError}
                       />
 
                       {/* Shrimps Button */}
@@ -675,7 +792,6 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
                           <p className="text-[10px] text-slate-400 normal-case font-normal mt-0.5">Tissue culture & rare stems</p>
                         </div>
                       </button>
-
                       {/* Equipment */}
                       <button
                         onClick={() => {

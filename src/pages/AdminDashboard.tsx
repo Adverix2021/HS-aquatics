@@ -359,12 +359,19 @@ export const AdminDashboard: React.FC = () => {
                   {lowStockItems.map((prod) => (
                     <div key={prod.id} className="p-5 flex items-center justify-between text-xs sm:text-sm">
                       <div className="flex items-center gap-4">
-                        <img
-                          src={prod.imageUrl || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=150&q=80'}
-                          alt={prod.title}
-                          className="w-9 h-9 object-cover rounded-lg border border-slate-100 shrink-0"
-                          referrerPolicy="no-referrer"
-                        />
+                        {prod.imageUrl || (prod as any).image ? (
+                          <img
+                            src={prod.imageUrl || (prod as any).image}
+                            alt={prod.title}
+                            className="w-9 h-9 object-cover rounded-lg border border-slate-100 shrink-0"
+                            referrerPolicy="no-referrer"
+                            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center text-slate-400 font-mono text-[9px]">
+                            N/A
+                          </div>
+                        )}
                         <div>
                           <p className="font-semibold text-slate-800">{prod.title}</p>
                           <p className="text-[10px] text-slate-400 font-medium">{prod.category || 'Livestock'}</p>

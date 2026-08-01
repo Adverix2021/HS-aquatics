@@ -15,7 +15,9 @@ interface ProductCardProps {
 
 export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }: ProductCardProps) {
   const [imageError, setImageError] = useState(false);
-  const imageUrl = !imageError && (item.image || (item as any).imageUrl);
+  const rawImages = (item as any).images || (item as any).specimenImages;
+  const firstArrayImage = Array.isArray(rawImages) && rawImages.length > 0 ? (typeof rawImages[0] === 'string' ? rawImages[0] : rawImages[0]?.url) : null;
+  const imageUrl = !imageError && (item.image || (item as any).imageUrl || (item as any).specimenImage || firstArrayImage);
   const renderBulkOfferBadge = () => {
     if (!item.bulkPricing) return null;
     const { quantity: bulkQty, price: bulkPrice } = item.bulkPricing;
@@ -141,10 +143,25 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
 
           {/* Pricing Row */}
           <div className="mt-2.5 sm:mt-4 flex flex-col gap-1">
-            <div className="flex items-baseline gap-1">
-              <span className="text-sm xs:text-base sm:text-xl font-bold text-blue-600">₹{item.price}</span>
-              <span className="text-[8px] xs:text-[9px] text-slate-400 uppercase tracking-widest font-mono">INR</span>
-            </div>
+            {item.offerPrice && item.offerPrice < item.price ? (
+              (() => {
+                const discount = Math.round(((item.price - item.offerPrice) / item.price) * 100);
+                return (
+                  <div className="flex items-center flex-wrap gap-1.5">
+                    <span className="text-sm xs:text-base sm:text-xl font-bold text-blue-600">₹{item.offerPrice}</span>
+                    <span className="text-xs xs:text-sm text-slate-400 line-through font-medium">₹{item.price}</span>
+                    <span className="text-[9px] xs:text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md font-mono">
+                      {discount}% OFF
+                    </span>
+                  </div>
+                );
+              })()
+            ) : (
+              <div className="flex items-baseline gap-1">
+                <span className="text-sm xs:text-base sm:text-xl font-bold text-blue-600">₹{item.price}</span>
+                <span className="text-[8px] xs:text-[9px] text-slate-400 uppercase tracking-widest font-mono">INR</span>
+              </div>
+            )}
             
             {/* Bulk Offer Area */}
             <div className="h-4 sm:h-5 flex items-center">
