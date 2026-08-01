@@ -23,6 +23,10 @@ const productSchema = new mongoose.Schema(
       required: [true, 'Please add a price in INR'],
       min: [0, 'Price cannot be less than 0']
     },
+    offerPrice: {
+      type: Number,
+      default: null
+    },
     category: {
       type: String,
       required: [true, 'Please specify a category']

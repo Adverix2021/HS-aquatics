@@ -15,9 +15,39 @@ interface ProductCardProps {
 
 export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }: ProductCardProps) {
   const [imageError, setImageError] = useState(false);
-  const rawImages = (item as any).images || (item as any).specimenImages;
-  const firstArrayImage = Array.isArray(rawImages) && rawImages.length > 0 ? (typeof rawImages[0] === 'string' ? rawImages[0] : rawImages[0]?.url) : null;
-  const imageUrl = !imageError && (item.image || (item as any).imageUrl || (item as any).specimenImage || firstArrayImage);
+
+  // Safely extract and normalize image URL matching ProductDetails logic
+  const getProductImage = (): string | null => {
+    const rawImages = (item as any).images || (item as any).specimenImages || (item as any).gallery;
+    if (Array.isArray(rawImages) && rawImages.length > 0) {
+      for (const img of rawImages) {
+        const url = typeof img === 'string' ? img : img?.url || img?.src;
+        if (typeof url === 'string' && url.trim()) {
+          return url.trim();
+        }
+      }
+    }
+    const single = item.image || (item as any).imageUrl || (item as any).specimenImage;
+    if (typeof single === 'string' && single.trim()) {
+      return single.trim();
+    }
+    if (typeof single === 'object' && single) {
+      const urlStr = (single as any).url || (single as any).src;
+      if (typeof urlStr === 'string' && urlStr.trim()) {
+        return urlStr.trim();
+      }
+    }
+    return null;
+  };
+
+  const productImage = getProductImage();
+
+  // Reset image error state whenever item or computed image changes
+  React.useEffect(() => {
+    setImageError(false);
+  }, [item?.id, productImage]);
+
+  const imageUrl = !imageError ? productImage : null;
   const renderBulkOfferBadge = () => {
     if (!item.bulkPricing) return null;
     const { quantity: bulkQty, price: bulkPrice } = item.bulkPricing;
@@ -143,25 +173,33 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
 
           {/* Pricing Row */}
           <div className="mt-2.5 sm:mt-4 flex flex-col gap-1">
-            {item.offerPrice && item.offerPrice < item.price ? (
-              (() => {
-                const discount = Math.round(((item.price - item.offerPrice) / item.price) * 100);
+            {(() => {
+              const offerPriceNum = typeof item.offerPrice === 'number'
+                ? item.offerPrice
+                : (typeof item.offerPrice === 'string' && item.offerPrice !== '' && !isNaN(Number(item.offerPrice)) ? Number(item.offerPrice) : null);
+
+              const hasDiscount = offerPriceNum !== null && offerPriceNum > 0 && offerPriceNum < item.price;
+
+              if (hasDiscount) {
+                const discountPercent = Math.round(((item.price - offerPriceNum) / item.price) * 100);
                 return (
-                  <div className="flex items-center flex-wrap gap-1.5">
-                    <span className="text-sm xs:text-base sm:text-xl font-bold text-blue-600">₹{item.offerPrice}</span>
+                  <div className="flex items-center flex-wrap gap-1.5" id={`product-card-pricing-${item.id}`}>
                     <span className="text-xs xs:text-sm text-slate-400 line-through font-medium">₹{item.price}</span>
+                    <span className="text-sm xs:text-base sm:text-xl font-bold text-blue-600">₹{offerPriceNum}</span>
                     <span className="text-[9px] xs:text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md font-mono">
-                      {discount}% OFF
+                      {discountPercent}% OFF
                     </span>
                   </div>
                 );
-              })()
-            ) : (
-              <div className="flex items-baseline gap-1">
-                <span className="text-sm xs:text-base sm:text-xl font-bold text-blue-600">₹{item.price}</span>
-                <span className="text-[8px] xs:text-[9px] text-slate-400 uppercase tracking-widest font-mono">INR</span>
-              </div>
-            )}
+              }
+
+              return (
+                <div className="flex items-baseline gap-1" id={`product-card-pricing-${item.id}`}>
+                  <span className="text-sm xs:text-base sm:text-xl font-bold text-blue-600">₹{item.price}</span>
+                  <span className="text-[8px] xs:text-[9px] text-slate-400 uppercase tracking-widest font-mono">INR</span>
+                </div>
+              );
+            })()}
             
             {/* Bulk Offer Area */}
             <div className="h-4 sm:h-5 flex items-center">

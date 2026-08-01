@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { Search, SlidersHorizontal, ArrowUpDown, Plus, Minus, Check, Sparkles, Tag, ChevronLeft, ChevronRight } from 'lucide-react';
 import { CatalogItem, PROCESSED_CATALOG } from '../lib/catalog';
 import { subscribeProducts } from '../services/api';
+import ProductCard from './ProductCard';
 import FishIllustration from './FishIllustrations';
 import AnimatedButton from './AnimatedButton';
 
@@ -31,7 +32,9 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
             name: p.title,
             category: p.category,
             price: p.price,
-            image: p.imageUrl,
+            offerPrice: p.offerPrice,
+            image: p.imageUrl || p.image || (Array.isArray(p.images) && p.images[0]) || (p as any).specimenImage || '',
+            images: Array.isArray(p.images) ? p.images : (p.imageUrl ? [p.imageUrl] : []),
             size: p.size || p.scientificName,
             metadata: p.size || p.scientificName,
             inStock: p.stockQuantity !== undefined ? p.stockQuantity > 0 : true,
@@ -245,115 +248,13 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
             {paginatedItems.map((item) => {
               const qty = getQty(item.id);
               return (
-                <motion.div
+                <ProductCard
                   key={item.id}
-                  layout
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4 }}
-                  className="group relative bg-slate-100 rounded-2xl border border-slate-300 hover:border-blue-500 shadow-sm hover:shadow-[0_8px_30px_rgba(0,85,255,0.08)] transition-all duration-500 overflow-hidden flex flex-col justify-between"
-                >
-                  {/* Visual Top Area Wrapped in Link */}
-                  <a
-                    href={`#/product/${item.id}`}
-                    onClick={(e) => {
-                      if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
-                        e.preventDefault();
-                        window.location.hash = `#/product/${item.id}`;
-                      }
-                    }}
-                    className="cursor-pointer block group"
-                  >
-                    <div className="relative h-28 xs:h-36 sm:h-48 bg-gradient-to-br from-blue-100/40 via-slate-100 to-blue-100/20 flex items-center justify-center overflow-hidden border-b border-slate-300">
-                      {/* Background accent glow */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-transparent to-blue-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                      
-                      {/* Illustration representation */}
-                      <FishIllustration category={item.category} name={item.name} className="w-20 h-20 xs:w-28 xs:h-28 sm:w-36 sm:h-36 transform group-hover:scale-105 transition-transform duration-500" />
-   
-                      {/* Left top category badge */}
-                      <span className="absolute top-1.5 left-1.5 xs:top-3 xs:left-3 bg-slate-200 border border-slate-300 text-slate-700 text-[8px] xs:text-[9px] font-display uppercase tracking-widest px-1.5 py-0.5 rounded">
-                        {item.category}
-                      </span>
-   
-                      {/* Right top stock/live status badge */}
-                      <span className={`absolute top-1.5 right-1.5 xs:top-3 xs:right-3 flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] xs:text-[9px] font-display uppercase tracking-widest font-semibold border bg-slate-100/90 border-slate-300 shadow-sm`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${item.inStock ? 'bg-emerald-600' : 'bg-[#D00000]'} animate-pulse`}></span>
-                        {item.inStock ? 'In Stock' : 'Out'}
-                      </span>
-                    </div>
-   
-                    {/* Body Info */}
-                    <div className="p-2.5 xs:p-4 sm:p-6">
-                      {/* Title */}
-                      <h3 className="font-serif text-xs xs:text-sm sm:text-lg text-slate-800 group-hover:text-blue-600 transition-colors duration-300 tracking-wide line-clamp-1">
-                        {item.name}
-                      </h3>
-   
-                      {/* Size metadata if available */}
-                      {item.metadata ? (
-                        <p className="text-[9px] xs:text-[10px] sm:text-xs text-slate-500 mt-1 flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
-                          Size: {item.metadata}
-                        </p>
-                      ) : (
-                        <p className="text-[9px] xs:text-[10px] sm:text-xs text-slate-400 mt-1 italic">Standard Size Specimen</p>
-                      )}
-   
-                      {/* Price and Bulk Info */}
-                      <div className="mt-2.5 sm:mt-4 flex flex-col gap-1 sm:gap-1.5">
-                        <div className="flex items-baseline gap-1 sm:gap-2">
-                          <span className="text-sm xs:text-base sm:text-2xl font-serif text-slate-800">₹{item.price}</span>
-                          <span className="text-[8px] xs:text-[9px] sm:text-[10px] text-slate-400 uppercase tracking-widest font-mono">INR</span>
-                        </div>
-                        
-                        {/* Bulk Pricing Promo */}
-                        <div className="h-4 sm:h-5 flex items-center">
-                          {renderBulkOfferBadge(item)}
-                        </div>
-                      </div>
-                    </div>
-                  </a>
-   
-                  {/* Bottom Interactive Area */}
-                  <div className="p-2.5 xs:p-4 sm:p-6 pt-3 sm:pt-4 border-t border-slate-300 bg-slate-200/40 flex flex-col xs:flex-row items-stretch xs:items-center justify-between gap-2.5 sm:gap-3">
-                    {/* Quantity controls */}
-                    <div className="flex items-center justify-between xs:justify-start bg-slate-100 border border-slate-300 rounded-xl px-2 py-1 xs:py-1.5 shadow-sm w-full xs:w-auto">
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); updateQty(item.id, -1); }}
-                        className="p-1 text-slate-500 hover:text-slate-800 transition-all cursor-pointer min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:bg-slate-300/50"
-                        disabled={!item.inStock}
-                        aria-label="Decrease quantity"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="w-8 text-center text-xs font-mono text-slate-700 font-semibold select-none">
-                        {qty}
-                      </span>
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); updateQty(item.id, 1); }}
-                        className="p-1 text-slate-500 hover:text-slate-800 transition-all cursor-pointer min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:bg-slate-300/50"
-                        disabled={!item.inStock}
-                        aria-label="Increase quantity"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-   
-                    {/* Add to Cart button */}
-                    <AnimatedButton
-                      onClick={() => {
-                        onAddToCart(item, qty);
-                      }}
-                      disabled={!item.inStock}
-                      variant="primary"
-                      className="w-full xs:flex-1 text-[11px] py-3 px-3 rounded-xl font-bold tracking-wider uppercase h-11 flex items-center justify-center gap-1.5 shadow-sm"
-                    >
-                      <Plus className="w-4 h-4 shrink-0" />
-                      <span>Add to Cart</span>
-                    </AnimatedButton>
-                  </div>
-                </motion.div>
+                  item={item}
+                  quantity={qty}
+                  onQtyChange={(delta) => updateQty(item.id, delta)}
+                  onAddToCart={onAddToCart}
+                />
               );
             })}
           </div>
