@@ -312,8 +312,14 @@ export function getItemsByCategory(category: string): CatalogItem[] {
 }
 
 export function calculateBulkPrice(item: CatalogItem, quantity: number): number {
+  const offerPriceNum = typeof item.offerPrice === 'number'
+    ? item.offerPrice
+    : (typeof item.offerPrice === 'string' && (item.offerPrice as string) !== '' && !isNaN(Number(item.offerPrice)) ? Number(item.offerPrice) : null);
+
+  const effectiveUnit = (offerPriceNum !== null && offerPriceNum > 0 && offerPriceNum < item.price) ? offerPriceNum : item.price;
+
   if (!item.bulkPricing || quantity < item.bulkPricing.quantity) {
-    return item.price * quantity;
+    return effectiveUnit * quantity;
   }
   
   // Apply bulk pricing
@@ -323,5 +329,5 @@ export function calculateBulkPrice(item: CatalogItem, quantity: number): number 
   const bulkBatches = Math.floor(quantity / bulkQty);
   const remaining = quantity % bulkQty;
   
-  return (bulkBatches * bulkPrice) + (remaining * item.price);
+  return (bulkBatches * bulkPrice) + (remaining * effectiveUnit);
 }

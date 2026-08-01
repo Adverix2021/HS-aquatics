@@ -69,15 +69,29 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
     setQuantity((prev) => Math.max(1, prev + delta));
   };
 
+  const offerPriceNum = typeof item.offerPrice === 'number'
+    ? item.offerPrice
+    : (typeof item.offerPrice === 'string' && (item.offerPrice as string) !== '' && !isNaN(Number(item.offerPrice)) ? Number(item.offerPrice) : null);
+
+  const hasOfferPrice = offerPriceNum !== null && offerPriceNum > 0 && offerPriceNum < item.price;
+
   const handleAddToCartClick = () => {
     if (item.inStock) {
-      onAddToCart(item, quantity);
+      const payloadItem = {
+        ...item,
+        offerPrice: hasOfferPrice ? offerPriceNum : item.offerPrice
+      };
+      onAddToCart(payloadItem, quantity);
     }
   };
 
   const handleBuyNowClick = () => {
     if (item.inStock) {
-      onAddToCart(item, quantity);
+      const payloadItem = {
+        ...item,
+        offerPrice: hasOfferPrice ? offerPriceNum : item.offerPrice
+      };
+      onAddToCart(payloadItem, quantity);
       setTimeout(() => {
         const event = new CustomEvent('hs-navigation', { detail: 'Cart' });
         window.dispatchEvent(event);
@@ -224,24 +238,24 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
 
             {/* Pricing Section */}
             <div className="border-t border-b border-slate-100 py-5 mb-6 flex flex-col gap-2 bg-slate-50/30 p-4 rounded-xl">
-              {item.offerPrice && item.offerPrice < item.price ? (
+              {hasOfferPrice ? (
                 (() => {
-                  const discount = Math.round(((item.price - item.offerPrice) / item.price) * 100);
+                  const discountPercent = Math.round(((item.price - (offerPriceNum as number)) / item.price) * 100);
                   return (
-                    <div className="flex flex-col gap-1">
+                    <div className="flex flex-col gap-1" id={`pdp-price-${item.id}`}>
                       <div className="flex items-center gap-3 flex-wrap">
                         <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest">Special Price:</span>
-                        <span className="text-3xl font-serif font-bold text-blue-600">₹{item.offerPrice}</span>
+                        <span className="text-3xl font-serif font-bold text-blue-600">₹{offerPriceNum}</span>
                         <span className="text-lg text-slate-400 line-through font-medium">₹{item.price}</span>
                         <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md font-mono">
-                          {discount}% OFF
+                          {discountPercent}% OFF
                         </span>
                       </div>
                     </div>
                   );
                 })()
               ) : (
-                <div className="flex items-baseline gap-2">
+                <div className="flex items-baseline gap-2" id={`pdp-price-${item.id}`}>
                   <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest">Single Unit:</span>
                   <span className="text-3xl font-serif font-bold text-[#0F172A]">₹{item.price}</span>
                   <span className="text-xs text-slate-500 font-mono">INR</span>
