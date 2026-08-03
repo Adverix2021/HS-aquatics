@@ -218,8 +218,8 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         _id: fsDoc._id || staticId,
         title: fsDoc.title || item.name,
         description: fsDoc.description || (item.metadata ? `Premium ${item.name} specimen (${item.metadata}).` : `A premium-grade ${item.name} specimen from HS Aquatics.`),
-        careGuide: fsDoc.careGuide || undefined,
-        shippingPolicy: fsDoc.shippingPolicy || undefined,
+        careGuide: fsDoc.careGuide !== undefined ? fsDoc.careGuide : (item.careGuide || ''),
+        shippingPolicy: fsDoc.shippingPolicy !== undefined ? fsDoc.shippingPolicy : (item.shippingPolicy || ''),
         price: fsDoc.price !== undefined ? fsDoc.price : item.price,
         offerPrice: fsDoc.offerPrice !== undefined && fsDoc.offerPrice !== null && fsDoc.offerPrice !== '' ? Number(fsDoc.offerPrice) : item.offerPrice,
         category: fsDoc.category || docCategories[0] || item.category,
@@ -234,6 +234,8 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         _id: staticId,
         title: item.name,
         description: item.metadata ? `Premium ${item.name} specimen (${item.metadata}).` : `A premium-grade ${item.name} specimen from HS Aquatics.`,
+        careGuide: item.careGuide || '',
+        shippingPolicy: item.shippingPolicy || '',
         price: item.price,
         offerPrice: item.offerPrice,
         category: item.category,
@@ -257,6 +259,8 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         _id: fsDoc._id,
         title: fsDoc.title || 'Aquatic Specimen',
         description: fsDoc.description || 'A premium specimen from HS Aquatics.',
+        careGuide: fsDoc.careGuide || '',
+        shippingPolicy: fsDoc.shippingPolicy || '',
         price: fsDoc.price || 0,
         offerPrice: fsDoc.offerPrice !== undefined && fsDoc.offerPrice !== null && fsDoc.offerPrice !== '' ? Number(fsDoc.offerPrice) : undefined,
         category: fsDoc.category || docCategories[0] || 'Fish',
@@ -264,7 +268,7 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         size: fsDoc.size || fsDoc.scientificName,
         stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : 10,
         imageUrl: fsDoc.imageUrl || fsDoc.image || (Array.isArray(fsDoc.images) && fsDoc.images[0]) || '',
-        liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : true
+        liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : false
       });
     }
   });

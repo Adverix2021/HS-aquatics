@@ -155,7 +155,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       setSize(product.size || product.scientificName || (product as any).metadata || '');
       setStockQuantity(product.stockQuantity !== undefined ? product.stockQuantity : '');
       setImageUrl(product.imageUrl || (product as any).image || '');
-      setLiveArrivalGuarantee(product.liveArrivalGuarantee !== undefined ? product.liveArrivalGuarantee : true);
+      setLiveArrivalGuarantee(product.liveArrivalGuarantee !== undefined ? Boolean(product.liveArrivalGuarantee) : false);
     } else {
       // Clear fields for add mode
       setTitle('');
@@ -169,7 +169,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       setSize('');
       setStockQuantity('');
       setImageUrl('');
-      setLiveArrivalGuarantee(true);
+      setLiveArrivalGuarantee(false);
     }
     setSelectedFile(null);
     setUploadFailed(false);
@@ -331,18 +331,18 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     const rawPayload = {
       title: title.trim(),
       description: description.trim(),
-      careGuide: careGuide.trim() || null,
-      shippingPolicy: shippingPolicy.trim() || null,
+      careGuide: careGuide.trim(),
+      shippingPolicy: shippingPolicy.trim(),
       price: Number(price),
       offerPrice: offerPrice !== '' && !isNaN(Number(offerPrice)) ? Number(offerPrice) : null,
       category: primaryCategory,
       categories: selectedCategories,
-      size: size.trim() || null,
-      metadata: size.trim() || null,
+      size: size.trim() || '',
+      metadata: size.trim() || '',
       stockQuantity: Number(stockQuantity),
       imageUrl: imageUrl.trim(),
       image: imageUrl.trim(),
-      liveArrivalGuarantee,
+      liveArrivalGuarantee: Boolean(liveArrivalGuarantee),
       updatedAt: new Date().toISOString(),
     };
 

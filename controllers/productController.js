@@ -141,8 +141,8 @@ export const createProduct = asyncHandler(async (req, res) => {
   const product = new Product({
     title,
     description,
-    careGuide,
-    shippingPolicy,
+    careGuide: careGuide !== undefined ? careGuide : '',
+    shippingPolicy: shippingPolicy !== undefined ? shippingPolicy : '',
     price,
     offerPrice: typeof offerPrice === 'number' && offerPrice > 0 ? offerPrice : (offerPrice === null || offerPrice === undefined || offerPrice === '' ? null : Number(offerPrice) || null),
     category: primaryCategory,
@@ -150,7 +150,7 @@ export const createProduct = asyncHandler(async (req, res) => {
     size: productSize,
     stockQuantity,
     imageUrl: imageUrl || '',
-    liveArrivalGuarantee: liveArrivalGuarantee !== undefined ? liveArrivalGuarantee : true
+    liveArrivalGuarantee: liveArrivalGuarantee !== undefined ? Boolean(liveArrivalGuarantee) : false
   });
 
   const createdProduct = await product.save();
@@ -217,7 +217,7 @@ export const updateProduct = asyncHandler(async (req, res) => {
     
     product.stockQuantity = stockQuantity !== undefined ? stockQuantity : product.stockQuantity;
     product.imageUrl = imageUrl || product.imageUrl;
-    product.liveArrivalGuarantee = liveArrivalGuarantee !== undefined ? liveArrivalGuarantee : product.liveArrivalGuarantee;
+    product.liveArrivalGuarantee = liveArrivalGuarantee !== undefined ? Boolean(liveArrivalGuarantee) : product.liveArrivalGuarantee;
 
     const updatedProduct = await product.save();
 

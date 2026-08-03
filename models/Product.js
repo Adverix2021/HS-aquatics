@@ -13,10 +13,12 @@ const productSchema = new mongoose.Schema(
       required: [true, 'Please add a product description']
     },
     careGuide: {
-      type: String
+      type: String,
+      default: ""
     },
     shippingPolicy: {
-      type: String
+      type: String,
+      default: ""
     },
     price: {
       type: Number,
@@ -53,7 +55,7 @@ const productSchema = new mongoose.Schema(
     },
     liveArrivalGuarantee: {
       type: Boolean,
-      default: true // Default to true since equipment is the only exception
+      default: false
     }
   },
   {
