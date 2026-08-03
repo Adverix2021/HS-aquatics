@@ -348,6 +348,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
     const payload = sanitizeFirestorePayload(rawPayload);
 
+    console.log("Submitting payload:", payload);
+
     try {
       if (isEditMode) {
         if (!specimenId) {

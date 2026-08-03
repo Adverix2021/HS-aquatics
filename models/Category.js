@@ -7,6 +7,14 @@ const categorySchema = new mongoose.Schema(
       required: [true, 'Please add a category name'],
       unique: true,
       trim: true
+    },
+    careGuide: {
+      type: String,
+      default: ''
+    },
+    shippingPolicy: {
+      type: String,
+      default: ''
     }
   },
   {

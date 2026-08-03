@@ -20,6 +20,8 @@
       "properties": {
         "title": { "type": "string", "maxLength": 200 },
         "description": { "type": "string", "maxLength": 2000 },
+        "careGuide": { "type": "string", "maxLength": 5000 },
+        "shippingPolicy": { "type": "string", "maxLength": 5000 },
         "price": { "type": "number" },
         "category": { "type": "string", "maxLength": 100 },
         "size": { "type": "string", "maxLength": 100 },
@@ -37,9 +39,11 @@
       "properties": {
         "name": { "type": "string", "maxLength": 100 },
         "slug": { "type": "string", "maxLength": 100 },
-        "description": { "type": "string", "maxLength": 500 }
+        "description": { "type": "string", "maxLength": 500 },
+        "careGuide": { "type": "string", "maxLength": 5000 },
+        "shippingPolicy": { "type": "string", "maxLength": 5000 }
       },
-      "required": ["name", "slug"]
+      "required": ["name"]
     },
     "Order": {
       "title": "Order",

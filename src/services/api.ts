@@ -613,9 +613,12 @@ export const fetchCategories = async () => {
     if (fc.name) {
       const lower = fc.name.toLowerCase();
       if (!deletedCatsSet.has(lower) && !deletedCatsSet.has(fc._id?.toLowerCase())) {
+        const existing = catMap.get(lower) || {};
         catMap.set(lower, {
-          _id: fc._id || fc.id,
-          name: fc.name
+          _id: fc._id || fc.id || existing._id,
+          name: fc.name,
+          careGuide: fc.careGuide !== undefined ? fc.careGuide : (existing.careGuide || ''),
+          shippingPolicy: fc.shippingPolicy !== undefined ? fc.shippingPolicy : (existing.shippingPolicy || '')
         });
       }
     }
@@ -651,7 +654,13 @@ export const subscribeCategories = (
   );
 };
 
-export const createCategory = async (name: string) => {
+export const createCategory = async (
+  categoryInput: string | { name: string; careGuide?: string; shippingPolicy?: string }
+) => {
+  const name = typeof categoryInput === 'string' ? categoryInput : categoryInput.name;
+  const careGuide = typeof categoryInput === 'object' ? categoryInput.careGuide || '' : '';
+  const shippingPolicy = typeof categoryInput === 'object' ? categoryInput.shippingPolicy || '' : '';
+
   const cleanName = name.trim();
   const catId = `cat_${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
 
@@ -659,21 +668,61 @@ export const createCategory = async (name: string) => {
     _id: catId,
     id: catId,
     name: cleanName,
+    careGuide: careGuide ? careGuide.trim() : '',
+    shippingPolicy: shippingPolicy ? shippingPolicy.trim() : '',
     createdAt: new Date().toISOString()
   });
+
+  console.log("Submitting payload:", payload);
 
   try {
     const docRef = doc(db, 'categories', catId);
     await setDoc(docRef, payload, { merge: true });
 
     try {
-      const response = await api.post('/categories', { name: cleanName });
+      const response = await api.post('/categories', { name: cleanName, careGuide, shippingPolicy });
       return response.data;
     } catch {
-      return { success: true, category: { _id: catId, name: cleanName } };
+      return { success: true, category: { _id: catId, name: cleanName, careGuide, shippingPolicy } };
     }
   } catch (err: any) {
     console.error('Save failed (Firestore createCategory):', err?.code || err?.message, err);
+    throw err;
+  }
+};
+
+export const updateCategory = async (
+  id: string,
+  categoryData: { name?: string; careGuide?: string; shippingPolicy?: string }
+) => {
+  if (!id) {
+    throw new Error('Category ID is required for updating.');
+  }
+
+  const rawPayload = {
+    ...categoryData,
+    _id: id,
+    id: id,
+    updatedAt: new Date().toISOString()
+  };
+
+  const payload = sanitizeFirestorePayload(rawPayload);
+
+  console.log("Submitting payload:", payload);
+
+  try {
+    const docRef = doc(db, 'categories', id);
+    await setDoc(docRef, payload, { merge: true });
+
+    try {
+      const response = await api.put(`/categories/${id}`, payload);
+      return response.data;
+    } catch (apiErr) {
+      console.warn('API route sync notice (updateCategory):', apiErr);
+      return { success: true, category: payload };
+    }
+  } catch (err: any) {
+    console.error('Save failed (Firestore updateCategory):', err?.code || err?.message, err);
     throw err;
   }
 };

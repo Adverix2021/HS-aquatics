@@ -2,6 +2,7 @@ import express from 'express';
 import {
   getCategories,
   createCategory,
+  updateCategory,
   deleteCategory
 } from '../controllers/categoryController.js';
 import { protectRoute } from '../middleware/authMiddleware.js';
@@ -15,9 +16,10 @@ router
   .get(getCategories)
   .post(protectRoute, adminOnly, createCategory);
 
-// Route for deleting a category by ID
+// Route for updating or deleting a category by ID
 router
   .route('/:id')
+  .put(protectRoute, adminOnly, updateCategory)
   .delete(protectRoute, adminOnly, deleteCategory);
 
 export default router;

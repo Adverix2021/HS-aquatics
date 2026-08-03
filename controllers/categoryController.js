@@ -19,7 +19,7 @@ export const getCategories = asyncHandler(async (req, res) => {
  * @access  Private/Admin
  */
 export const createCategory = asyncHandler(async (req, res) => {
-  const { name } = req.body;
+  const { name, careGuide, shippingPolicy } = req.body;
 
   if (!name || name.trim() === '') {
     res.status(400);
@@ -37,8 +37,57 @@ export const createCategory = asyncHandler(async (req, res) => {
     throw new Error('Category already exists');
   }
 
-  const category = await Category.create({ name: trimmedName });
+  const category = await Category.create({
+    name: trimmedName,
+    careGuide: careGuide !== undefined ? careGuide : '',
+    shippingPolicy: shippingPolicy !== undefined ? shippingPolicy : ''
+  });
   res.status(201).json({ success: true, category });
+});
+
+/**
+ * @desc    Update a category
+ * @route   PUT /api/categories/:id
+ * @access  Private/Admin
+ */
+export const updateCategory = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const { name, careGuide, shippingPolicy } = req.body;
+
+  let category = null;
+
+  if (mongoose.Types.ObjectId.isValid(id)) {
+    category = await Category.findById(id);
+  }
+
+  if (!category) {
+    const nameSearch = id.startsWith('cat_') ? id.replace('cat_', '').replace(/_/g, ' ') : id;
+    category = await Category.findOne({
+      $or: [
+        { _id: id },
+        { id: id },
+        { name: { $regex: new RegExp(`^${nameSearch}$`, 'i') } }
+      ]
+    });
+  }
+
+  if (!category) {
+    // If category didn't exist in MongoDB yet, create it
+    const newCategory = await Category.create({
+      name: name ? name.trim() : id,
+      careGuide: careGuide !== undefined ? careGuide : '',
+      shippingPolicy: shippingPolicy !== undefined ? shippingPolicy : ''
+    });
+    return res.json({ success: true, category: newCategory });
+  }
+
+  if (name !== undefined && name.trim() !== '') category.name = name.trim();
+  if (careGuide !== undefined) category.careGuide = careGuide;
+  if (shippingPolicy !== undefined) category.shippingPolicy = shippingPolicy;
+
+  const updatedCategory = await category.save();
+
+  res.json({ success: true, category: updatedCategory });
 });
 
 /**
