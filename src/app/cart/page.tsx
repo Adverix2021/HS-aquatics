@@ -15,7 +15,10 @@ import {
   ArrowRight, 
   ChevronLeft,
   RefreshCw,
-  QrCode
+  QrCode,
+  Ticket,
+  Check,
+  X
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { calculateBulkPrice } from '../../lib/catalog';
@@ -25,7 +28,22 @@ import AnimatedButton from '../../components/AnimatedButton';
 import UpiCheckoutModal from '../../components/UpiCheckoutModal';
 
 export default function CartPage() {
-  const { cartItems, updateQuantity, removeFromCart, clearCart } = useCart();
+  const {
+    cartItems,
+    updateQuantity,
+    removeFromCart,
+    clearCart,
+    appliedCoupon,
+    discountAmount,
+    applyCoupon,
+    removeCoupon,
+    recordCouponRedemption
+  } = useCart();
+
+  // Promo Code State
+  const [promoInput, setPromoInput] = useState('');
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoMsg, setPromoMsg] = useState<{ success: boolean; text: string } | null>(null);
 
   // Checkout visual workflow states
   const [isCheckingOut, setIsCheckingOut] = useState(false);
@@ -49,8 +67,24 @@ export default function CartPage() {
   }, [cartItems]);
 
   const shippingFee = React.useMemo(() => (cartItems.length > 0 ? 250 : 0), [cartItems]);
-  const tax = React.useMemo(() => subtotal * 0.08, [subtotal]);
-  const grandTotal = React.useMemo(() => subtotal + shippingFee + tax, [subtotal, shippingFee, tax]);
+  const couponDiscount = React.useMemo(() => Math.min(subtotal, discountAmount), [subtotal, discountAmount]);
+  const subtotalAfterCoupon = React.useMemo(() => Math.max(0, subtotal - couponDiscount), [subtotal, couponDiscount]);
+  const tax = React.useMemo(() => subtotalAfterCoupon * 0.08, [subtotalAfterCoupon]);
+  const grandTotal = React.useMemo(() => subtotalAfterCoupon + shippingFee + tax, [subtotalAfterCoupon, shippingFee, tax]);
+
+  const handleApplyPromoCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!promoInput.trim()) return;
+    setPromoLoading(true);
+    setPromoMsg(null);
+
+    const res = await applyCoupon(promoInput.trim(), subtotal);
+    setPromoLoading(false);
+    setPromoMsg({ success: res.success, text: res.message });
+    if (res.success) {
+      setPromoInput('');
+    }
+  };
 
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,6 +117,7 @@ export default function CartPage() {
       const response = await processPayment(grandTotal, 'tok_secure_air_99');
       
       if (response.success) {
+        await recordCouponRedemption();
         setReceipt(response);
         clearCart();
       } else {
@@ -323,11 +358,76 @@ export default function CartPage() {
               <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-sm">
                 <h2 className="font-serif text-base font-semibold text-slate-800">Air Cargo Billing Invoice</h2>
                 
+                {/* Promo Code Entry Box */}
+                <div className="border-t border-b border-slate-100 py-3 my-1">
+                  {appliedCoupon ? (
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2">
+                        <Ticket className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <div>
+                          <div className="font-mono font-bold text-emerald-800">{appliedCoupon.code}</div>
+                          <div className="text-[10px] text-emerald-600">
+                            {appliedCoupon.name} (-₹{couponDiscount.toFixed(2)})
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={removeCoupon}
+                        className="p-1 text-emerald-700 hover:text-red-600 font-bold cursor-pointer"
+                        title="Remove coupon"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleApplyPromoCode} className="space-y-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-sans block">
+                        Have a Promo / Coupon Code?
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <div className="relative flex-1">
+                          <Ticket className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={promoInput}
+                            onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                            placeholder="ENTER CODE"
+                            className="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-xl py-2 pl-9 pr-3 text-xs font-mono font-bold uppercase text-slate-800 outline-none"
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={promoLoading || !promoInput.trim()}
+                          className="px-4 py-2 bg-slate-900 hover:bg-blue-600 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-50 cursor-pointer shadow-xs shrink-0"
+                        >
+                          {promoLoading ? 'Validating...' : 'Apply'}
+                        </button>
+                      </div>
+                      {promoMsg && (
+                        <p className={`text-[10px] font-semibold flex items-center gap-1 ${
+                          promoMsg.success ? 'text-emerald-600' : 'text-red-500'
+                        }`}>
+                          {promoMsg.success ? <Check className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                          <span>{promoMsg.text}</span>
+                        </p>
+                      )}
+                    </form>
+                  )}
+                </div>
+
                 <div className="space-y-2.5 text-xs text-slate-500 font-mono">
                   <div className="flex justify-between">
                     <span>Acclimated Livestock Subtotal</span>
-                    <span className="text-slate-800">₹{subtotal}</span>
+                    <span className="text-slate-800">₹{subtotal.toFixed(2)}</span>
                   </div>
+
+                  {couponDiscount > 0 && (
+                    <div className="flex justify-between text-emerald-600 font-semibold">
+                      <span>Promo Discount ({appliedCoupon?.code})</span>
+                      <span>-₹{couponDiscount.toFixed(2)}</span>
+                    </div>
+                  )}
+
                   <div className="flex justify-between">
                     <span>Pan-India Insulated Air Shipping</span>
                     <span className="text-slate-800 font-semibold">₹{shippingFee}</span>

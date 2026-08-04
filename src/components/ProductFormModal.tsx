@@ -3,7 +3,7 @@ import { doc, setDoc, collection } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL, UploadTask } from 'firebase/storage';
 import { db, storage, auth } from '../lib/firebase';
 import { createProduct, updateProduct, fetchCategories, sanitizeFirestorePayload } from '../services/api';
-import { X, Loader2, Save, Sparkles, Image as ImageIcon, Upload, RotateCw, AlertTriangle } from 'lucide-react';
+import { X, Loader2, Save, Sparkles, Image as ImageIcon, Upload, RotateCw, AlertTriangle, Search, Globe, ChevronDown, ChevronUp } from 'lucide-react';
 
 // Native HTML5 Canvas Image Pre-processing Helper (Max 1200px, WebP 0.8 quality)
 const compressImageNative = (file: File, maxDimension = 1200, quality = 0.8): Promise<File> => {
@@ -79,6 +79,14 @@ interface Product {
   stockQuantity: number;
   imageUrl: string;
   liveArrivalGuarantee: boolean;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string;
+  seo?: {
+    seoTitle?: string;
+    seoDescription?: string;
+    seoKeywords?: string;
+  };
 }
 
 interface ProductFormModalProps {
@@ -104,6 +112,12 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   const [stockQuantity, setStockQuantity] = useState<number | ''>('');
   const [imageUrl, setImageUrl] = useState('');
   const [liveArrivalGuarantee, setLiveArrivalGuarantee] = useState(true);
+
+  // SEO Fields
+  const [seoTitle, setSeoTitle] = useState('');
+  const [seoDescription, setSeoDescription] = useState('');
+  const [seoKeywords, setSeoKeywords] = useState('');
+  const [seoExpanded, setSeoExpanded] = useState(true);
 
   // Category Checkbox Selection Handler
   const handleCategoryChange = (categoryName: string, isChecked: boolean) => {
@@ -156,6 +170,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       setStockQuantity(product.stockQuantity !== undefined ? product.stockQuantity : '');
       setImageUrl(product.imageUrl || (product as any).image || '');
       setLiveArrivalGuarantee(product.liveArrivalGuarantee !== undefined ? Boolean(product.liveArrivalGuarantee) : false);
+
+      // Populate SEO Metadata
+      setSeoTitle(product.seoTitle || product.seo?.seoTitle || (product as any).metaTitle || '');
+      setSeoDescription(product.seoDescription || product.seo?.seoDescription || (product as any).metaDescription || '');
+      setSeoKeywords(product.seoKeywords || product.seo?.seoKeywords || (product as any).metaKeywords || '');
     } else {
       // Clear fields for add mode
       setTitle('');
@@ -170,6 +189,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       setStockQuantity('');
       setImageUrl('');
       setLiveArrivalGuarantee(false);
+      setSeoTitle('');
+      setSeoDescription('');
+      setSeoKeywords('');
     }
     setSelectedFile(null);
     setUploadFailed(false);
@@ -343,6 +365,14 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       imageUrl: imageUrl.trim(),
       image: imageUrl.trim(),
       liveArrivalGuarantee: Boolean(liveArrivalGuarantee),
+      seoTitle: seoTitle.trim(),
+      seoDescription: seoDescription.trim(),
+      seoKeywords: seoKeywords.trim(),
+      seo: {
+        seoTitle: seoTitle.trim(),
+        seoDescription: seoDescription.trim(),
+        seoKeywords: seoKeywords.trim(),
+      },
       updatedAt: new Date().toISOString(),
     };
 
@@ -699,6 +729,106 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               <label htmlFor="liveArrivalGuarantee" className="text-xs font-medium text-slate-700 select-none cursor-pointer">
                 Include <strong className="text-teal-700">Live Arrival Guarantee</strong> (Recommended for live specimens)
               </label>
+            </div>
+
+            {/* Collapsible Search Engine Optimization (SEO) Section */}
+            <div className="sm:col-span-2 border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/50 mt-2">
+              <button
+                type="button"
+                onClick={() => setSeoExpanded(!seoExpanded)}
+                className="w-full flex items-center justify-between p-4 bg-white border-b border-slate-200 text-left cursor-pointer hover:bg-slate-50 transition-colors"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center border border-teal-100">
+                    <Globe className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-900 font-serif">Search Engine Optimization (SEO)</h3>
+                    <p className="text-[10px] text-slate-500">Configure search result previews, meta titles, descriptions & keywords</p>
+                  </div>
+                </div>
+                <div className="text-slate-400">
+                  {seoExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                </div>
+              </button>
+
+              {seoExpanded && (
+                <div className="p-5 space-y-4 bg-white/60">
+                  {/* Google Search Preview Card */}
+                  <div className="p-3.5 bg-slate-900 text-white rounded-xl border border-slate-800 text-xs font-sans">
+                    <div className="flex items-center gap-1.5 text-[10px] text-emerald-400 font-mono mb-1">
+                      <Search className="w-3 h-3" />
+                      <span>Google Search Preview</span>
+                    </div>
+                    <p className="text-blue-400 font-medium text-sm truncate hover:underline cursor-pointer">
+                      {seoTitle.trim() || title.trim() || 'Product Name | HS Aquatics'}
+                    </p>
+                    <p className="text-emerald-500 text-[10px] truncate">
+                      https://hsaquatics.com/product/{title ? title.toLowerCase().replace(/\s+/g, '-') : 'specimen'}
+                    </p>
+                    <p className="text-slate-300 text-[11px] line-clamp-2 mt-1 leading-relaxed">
+                      {seoDescription.trim() || description.trim() || 'Premium live aquatic specimen available for safe nationwide transit with live arrival guarantee.'}
+                    </p>
+                  </div>
+
+                  {/* Meta Title Field */}
+                  <div>
+                    <div className="flex justify-between items-center mb-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                        Meta Title
+                      </label>
+                      <span className={`text-[10px] font-mono ${seoTitle.length > 60 ? 'text-amber-600 font-bold' : 'text-slate-400'}`}>
+                        {seoTitle.length}/60 chars
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      maxLength={100}
+                      value={seoTitle}
+                      onChange={(e) => setSeoTitle(e.target.value)}
+                      placeholder={title ? `${title} | HS Aquatics` : 'e.g. Red Discus Fish - Premium Aquatic Specimen'}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800"
+                    />
+                    <p className="text-[10px] text-slate-400 mt-1">Recommended length: 50-60 characters for best search engine visibility.</p>
+                  </div>
+
+                  {/* Meta Description Field */}
+                  <div>
+                    <div className="flex justify-between items-center mb-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                        Meta Description
+                      </label>
+                      <span className={`text-[10px] font-mono ${seoDescription.length > 160 ? 'text-amber-600 font-bold' : 'text-slate-400'}`}>
+                        {seoDescription.length}/160 chars
+                      </span>
+                    </div>
+                    <textarea
+                      rows={3}
+                      maxLength={300}
+                      value={seoDescription}
+                      onChange={(e) => setSeoDescription(e.target.value)}
+                      placeholder="Enter a compelling summary for search results (recommended ~150-160 characters)..."
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800 leading-relaxed"
+                    />
+                    <p className="text-[10px] text-slate-400 mt-1">Recommended length: 140-160 characters.</p>
+                  </div>
+
+                  {/* Meta Keywords Field */}
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                      Meta Keywords (Comma-Separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={seoKeywords}
+                      onChange={(e) => setSeoKeywords(e.target.value)}
+                      placeholder="e.g. discus fish, freshwater fish, live aquarium, tropical fish, aquarium plants"
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800"
+                    />
+                    <p className="text-[10px] text-slate-400 mt-1">Separate keywords with commas for search crawlers.</p>
+                  </div>
+                </div>
+              )}
             </div>
 
           </div>

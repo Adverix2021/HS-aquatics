@@ -17,6 +17,16 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
+    // Sessions collection for live visitor analytics - allow read & write
+    match /sessions/{sessionId} {
+      allow read, write: if true;
+    }
+
+    // Coupons collection - allow read & write
+    match /coupons/{couponId} {
+      allow read, write: if true;
+    }
+
     // Users collection - allow read & write
     match /users/{userId} {
       allow read, write: if true;

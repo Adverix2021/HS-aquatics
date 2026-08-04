@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { CatalogItem } from '../lib/catalog';
+import { Coupon, validateAndApplyCoupon, incrementCouponUsage } from '../services/couponService';
 
 export interface CartItem {
   item: CatalogItem;
@@ -12,12 +13,21 @@ interface CartContextType {
   removeFromCart: (itemId: string) => void;
   updateQuantity: (itemId: string, delta: number) => void;
   clearCart: () => void;
+
+  // Coupon state & methods
+  appliedCoupon: Coupon | null;
+  discountAmount: number;
+  applyCoupon: (code: string, cartTotal: number) => Promise<{ success: boolean; message: string }>;
+  removeCoupon: () => void;
+  recordCouponRedemption: () => Promise<void>;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
+  const [discountAmount, setDiscountAmount] = useState<number>(0);
 
   // Initialize from localStorage on load
   useEffect(() => {
@@ -29,12 +39,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         console.error('Error parsing cart items', e);
       }
     }
+
+    const savedCoupon = localStorage.getItem('hs-aquatics-coupon');
+    if (savedCoupon) {
+      try {
+        const parsed = JSON.parse(savedCoupon);
+        setAppliedCoupon(parsed.coupon);
+        setDiscountAmount(parsed.discountAmount || 0);
+      } catch (e) {
+        console.error('Error parsing saved coupon', e);
+      }
+    }
   }, []);
 
   const saveCart = (items: CartItem[]) => {
     setCartItems(items);
     localStorage.setItem('hs-aquatics-cart', JSON.stringify(items));
-    // Dispatch standard storage event to update other components or listeners
     window.dispatchEvent(new Event('storage'));
   };
 
@@ -67,12 +87,54 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     saveCart(updated);
   };
 
+  const applyCoupon = async (code: string, cartTotal: number) => {
+    const res = await validateAndApplyCoupon(code, cartTotal);
+    if (res.success && res.coupon && res.discountAmount !== undefined) {
+      setAppliedCoupon(res.coupon);
+      setDiscountAmount(res.discountAmount);
+      localStorage.setItem(
+        'hs-aquatics-coupon',
+        JSON.stringify({ coupon: res.coupon, discountAmount: res.discountAmount })
+      );
+      return { success: true, message: res.message };
+    } else {
+      return { success: false, message: res.message };
+    }
+  };
+
+  const removeCoupon = () => {
+    setAppliedCoupon(null);
+    setDiscountAmount(0);
+    localStorage.removeItem('hs-aquatics-coupon');
+  };
+
+  const recordCouponRedemption = async () => {
+    if (appliedCoupon && appliedCoupon.id) {
+      await incrementCouponUsage(appliedCoupon.id);
+      removeCoupon();
+    }
+  };
+
   const clearCart = () => {
     saveCart([]);
+    removeCoupon();
   };
 
   return (
-    <CartContext.Provider value={{ cartItems, addToCart, removeFromCart, updateQuantity, clearCart }}>
+    <CartContext.Provider
+      value={{
+        cartItems,
+        addToCart,
+        removeFromCart,
+        updateQuantity,
+        clearCart,
+        appliedCoupon,
+        discountAmount,
+        applyCoupon,
+        removeCoupon,
+        recordCouponRedemption
+      }}
+    >
       {children}
     </CartContext.Provider>
   );

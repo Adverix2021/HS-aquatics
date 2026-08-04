@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ChevronRight, 
@@ -16,8 +16,11 @@ import {
 } from 'lucide-react';
 import { CatalogItem } from '../../lib/catalog';
 import { fetchProductById } from '../../services/api';
+import { trackProductView } from '../../lib/analyticsTracker';
+import { Helmet } from 'react-helmet-async';
 import FishIllustration from '../../components/FishIllustrations';
 import AnimatedButton from '../../components/AnimatedButton';
+import { subscribeStoreConfig, DEFAULT_SHIPPING_POLICY } from '../../services/settingsService';
 
 interface ProductPageProps {
   item: CatalogItem;
@@ -27,10 +30,37 @@ interface ProductPageProps {
 
 export default function ProductPage({ item, onBack, onAddToCart }: ProductPageProps) {
   const [productData, setProductData] = useState<CatalogItem>(item);
+  const [globalShippingPolicy, setGlobalShippingPolicy] = useState<string>(DEFAULT_SHIPPING_POLICY);
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<'description' | 'care' | 'shipping'>('description');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [imageError, setImageError] = useState(false);
+
+  // Subscribe to master storeConfig (globalShippingPolicy) from Firestore
+  useEffect(() => {
+    const unsubscribe = subscribeStoreConfig((config) => {
+      if (config.globalShippingPolicy) {
+        setGlobalShippingPolicy(config.globalShippingPolicy);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Ref set to prevent double-counting in React Strict Mode during development
+  const trackedViewsRef = useRef<Set<string>>(new Set());
+
+  // Increment views count in Firestore when single product page loads
+  useEffect(() => {
+    const productId = item?.id;
+    if (!productId) return;
+
+    if (trackedViewsRef.current.has(productId)) {
+      return; // Already tracked during this component lifecycle session
+    }
+    trackedViewsRef.current.add(productId);
+
+    trackProductView(productId);
+  }, [item?.id]);
 
   // Sync prop item and fetch single product details from backend API
   useEffect(() => {
@@ -124,6 +154,11 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
     }
   };
 
+  // SEO Fallback Calculations
+  const seoTitle = productData?.seoTitle || (productData as any)?.seo?.seoTitle || (productData?.name ? `${productData.name} | HS Aquatics` : 'HS Aquatics - Premium Aquatic Specimens');
+  const seoDescription = productData?.seoDescription || (productData as any)?.seo?.seoDescription || productData?.description || 'Discover premium live aquatic specimens, freshwater fish, and aquarium essentials with live arrival guarantee at HS Aquatics.';
+  const seoKeywords = productData?.seoKeywords || (productData as any)?.seo?.seoKeywords || `${productData?.name || 'aquatic fish'}, aquarium, freshwater fish, HS Aquatics, live fish, ${productData?.category || 'aquatics'}`;
+
   return (
     <motion.div 
       initial={{ opacity: 0, y: 15 }}
@@ -133,6 +168,16 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
       className="w-full min-h-screen bg-transparent text-slate-800 py-4 animate-fade-in"
       id={`pdp-${item.id}`}
     >
+      {/* Dynamic SEO Head Tags Injection */}
+      <Helmet>
+        <title>{seoTitle}</title>
+        <meta name="description" content={seoDescription} />
+        <meta name="keywords" content={seoKeywords} />
+        <meta property="og:title" content={seoTitle} />
+        <meta property="og:description" content={seoDescription} />
+        <meta property="og:type" content="product" />
+        {activeImageUrl && <meta property="og:image" content={activeImageUrl} />}
+      </Helmet>
       {/* 1. Breadcrumbs & Return CTA */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 border-b border-slate-200 pb-4">
         <nav aria-label="Breadcrumbs" className="flex items-center gap-2 text-xs font-mono text-slate-400">
@@ -455,11 +500,20 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                 transition={{ duration: 0.3 }}
                 className="space-y-4"
               >
-                <h3 className="font-serif text-lg text-[#0F172A] font-medium mb-2 flex items-center gap-2">
-                  <Truck className="w-5 h-5 text-[#0A5F73]" /> Safe Packing & Doorstep Delivery Policy
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-serif text-lg text-[#0F172A] font-medium flex items-center gap-2">
+                    <Truck className="w-5 h-5 text-[#0A5F73]" /> Safe Packing & Doorstep Delivery Policy
+                  </h3>
+                  {!(productData.shippingPolicy && productData.shippingPolicy.trim()) && (
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md">
+                      Global Store Policy Fallback
+                    </span>
+                  )}
+                </div>
                 <p className="text-sm text-slate-600 leading-relaxed max-w-4xl whitespace-pre-wrap">
-                  {productData.shippingPolicy && productData.shippingPolicy.trim() ? productData.shippingPolicy : 'No shipping policy provided for this specimen.'}
+                  {productData.shippingPolicy && productData.shippingPolicy.trim()
+                    ? productData.shippingPolicy
+                    : globalShippingPolicy}
                 </p>
               </motion.div>
             )}

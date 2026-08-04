@@ -1,0 +1,122 @@
+import { db } from '../lib/firebase';
+import {
+  doc,
+  getDoc,
+  setDoc,
+  onSnapshot,
+  collection,
+  getDocs,
+  writeBatch
+} from 'firebase/firestore';
+
+export interface StoreConfig {
+  globalShippingPolicy?: string;
+  updatedAt?: string;
+}
+
+const STORE_CONFIG_PATH = 'settings/storeConfig';
+
+/**
+ * Default fallback policy if none is set in Firestore yet
+ */
+export const DEFAULT_SHIPPING_POLICY = `🚚 HS-Aquatics Pan-India Shipping Policy & Live Arrival Guarantee:
+
+1. Climate-Controlled Packing: All live aquatic specimens are professionally packed in double-sealed, oxygenated heavy-duty bags insulated inside custom molded Styrofoam boxes. Heat packs or gel cold packs are added according to seasonal weather forecasts.
+
+2. Transit Time & Air Cargo Dispatch: Live orders are dispatched via express air cargo / priority courier to ensure delivery within 24–48 hours nationwide across India.
+
+3. Live Arrival Guarantee (D.O.A. Claim):
+   - In the rare event of Dead On Arrival (D.O.A.), we offer a 100% refund or store credit for the affected specimen.
+   - Requirement: An unedited 30-second unboxing video of the sealed bag MUST be sent to our WhatsApp or support email within 2 hours of package delivery receipt.
+
+4. Acclimatization Notice: Please follow our step-by-step drip acclimatization guide included in the package before introducing specimens to your main display aquarium.`;
+
+/**
+ * Fetch master store configuration from settings/storeConfig
+ */
+export async function fetchStoreConfig(): Promise<StoreConfig> {
+  try {
+    const docRef = doc(db, 'settings', 'storeConfig');
+    const docSnap = await getDoc(docRef);
+
+    if (docSnap.exists()) {
+      return docSnap.data() as StoreConfig;
+    } else {
+      return { globalShippingPolicy: DEFAULT_SHIPPING_POLICY };
+    }
+  } catch (err) {
+    console.error('Error fetching storeConfig from Firestore:', err);
+    return { globalShippingPolicy: DEFAULT_SHIPPING_POLICY };
+  }
+}
+
+/**
+ * Real-time subscription to settings/storeConfig
+ */
+export function subscribeStoreConfig(
+  onData: (config: StoreConfig) => void,
+  onError?: (err: any) => void
+) {
+  const docRef = doc(db, 'settings', 'storeConfig');
+  return onSnapshot(
+    docRef,
+    (snapshot) => {
+      if (snapshot.exists()) {
+        onData(snapshot.data() as StoreConfig);
+      } else {
+        onData({ globalShippingPolicy: DEFAULT_SHIPPING_POLICY });
+      }
+    },
+    (err) => {
+      console.error('Error in storeConfig subscription:', err);
+      if (onError) onError(err);
+    }
+  );
+}
+
+/**
+ * Save or update global shipping policy in settings/storeConfig
+ */
+export async function saveGlobalShippingPolicy(policyText: string): Promise<void> {
+  const docRef = doc(db, 'settings', 'storeConfig');
+  await setDoc(
+    docRef,
+    {
+      globalShippingPolicy: policyText,
+      updatedAt: new Date().toISOString()
+    },
+    { merge: true }
+  );
+}
+
+/**
+ * Admin Utility: Apply global shipping policy to all existing products in Firestore via writeBatch()
+ */
+export async function applyGlobalShippingPolicyToAllProducts(
+  policyText: string
+): Promise<{ updatedCount: number }> {
+  const productsRef = collection(db, 'products');
+  const snapshot = await getDocs(productsRef);
+
+  if (snapshot.empty) {
+    return { updatedCount: 0 };
+  }
+
+  const docs = snapshot.docs;
+  const chunkSize = 400; // Batch limit is 500; 400 is safe
+  let updatedCount = 0;
+
+  for (let i = 0; i < docs.length; i += chunkSize) {
+    const chunk = docs.slice(i, i + chunkSize);
+    const batch = writeBatch(db);
+
+    chunk.forEach((docSnap) => {
+      batch.update(docSnap.ref, { shippingPolicy: policyText });
+    });
+
+    await batch.commit();
+    updatedCount += chunk.length;
+  }
+
+  return { updatedCount };
+}

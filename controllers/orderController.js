@@ -1,82 +1,172 @@
-// In-memory or database order store fallback
-let mockOrders = [
-  {
-    id: 'ORD-892401',
-    userId: 'usr_rahul',
-    customer: {
-      name: 'Rahul Sharma',
-      email: 'rahul.s@example.com',
-      phone: '+91 98765 43210',
-      address: '42 Marine Drive, Fort',
-      city: 'Mumbai',
-      state: 'Maharashtra',
-      pincode: '400001'
-    },
-    items: [
-      { id: '1', title: 'Blue Diamond Guppy (Pair)', price: 299, quantity: 2, imageUrl: 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=150&q=80' },
-      { id: '2', title: 'Neocaridina Red Cherry Shrimp (Pack of 10)', price: 499, quantity: 1, imageUrl: 'https://images.unsplash.com/photo-1535591273668-578e31182c4f?auto=format&fit=crop&w=150&q=80' }
-    ],
-    totalPrice: 1097,
-    status: 'Processing',
-    paymentId: 'pay_Mz83910Klsd',
-    paymentMethod: 'Razorpay UPI',
-    paymentStatus: 'Paid',
-    createdAt: new Date(Date.now() - 3600000 * 4).toISOString()
-  },
-  {
-    id: 'ORD-892402',
-    userId: 'usr_ananya',
-    customer: {
-      name: 'Ananya Iyer',
-      email: 'ananya.iyer@example.com',
-      phone: '+91 91234 56789',
-      address: '108 Indiranagar 100ft Road',
-      city: 'Bengaluru',
-      state: 'Karnataka',
-      pincode: '560038'
-    },
-    items: [
-      { id: '3', title: 'Super Red Dragon Discus (Juvenile)', price: 2499, quantity: 1, imageUrl: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=150&q=80' }
-    ],
-    totalPrice: 2499,
-    status: 'Shipped',
-    paymentId: 'pay_Nx98231Plq',
-    paymentMethod: 'Razorpay Netbanking',
-    paymentStatus: 'Paid',
-    createdAt: new Date(Date.now() - 3600000 * 28).toISOString()
-  },
-  {
-    id: 'ORD-892403',
-    userId: 'usr_vikram',
-    customer: {
-      name: 'Vikram Mehta',
-      email: 'vikram.m@example.com',
-      phone: '+91 99887 76655',
-      address: '15 Park Street, Near City Center',
-      city: 'Kolkata',
-      state: 'West Bengal',
-      pincode: '700016'
-    },
-    items: [
-      { id: '4', title: 'Anubias Nana Petite (Potted)', price: 350, quantity: 3, imageUrl: 'https://images.unsplash.com/photo-1518877593221-1f28583780b4?auto=format&fit=crop&w=150&q=80' }
-    ],
-    totalPrice: 1050,
-    status: 'Delivered',
-    paymentId: 'pay_Kj12093Mnc',
-    paymentMethod: 'Razorpay Card',
-    paymentStatus: 'Paid',
-    createdAt: new Date(Date.now() - 3600000 * 72).toISOString()
-  }
-];
+import Order from '../models/Order.js';
+import Product from '../models/Product.js';
+import { processOrderPayment } from '../services/inventoryService.js';
+
+// Fallback in-memory orders if DB is empty or initializing
+let mockOrders = [];
 
 export const getOrders = async (req, res) => {
   try {
+    let mongoOrders = [];
+    try {
+      mongoOrders = await Order.find({}).sort({ createdAt: -1 }).populate('user', 'name email').lean();
+    } catch (dbErr) {
+      console.warn('MongoDB Orders fetch notice:', dbErr.message);
+    }
+
+    const ordersToReturn = mongoOrders.length > 0 ? mongoOrders : mockOrders;
+
     res.json({
       success: true,
-      orders: mockOrders
+      orders: ordersToReturn,
+      data: {
+        items: ordersToReturn,
+        pagination: { page: 1, limit: ordersToReturn.length, total: ordersToReturn.length }
+      }
     });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Server error retrieving orders.' });
+  }
+};
+
+export const createOrder = async (req, res) => {
+  try {
+    const { email, items, shippingAddress, taxAmount = 0, shippingAmount = 0, discountAmount = 0, customerNotes = '', adminNotes = '' } = req.body;
+
+    if (!email || !Array.isArray(items) || items.length === 0 || !shippingAddress) {
+      return res.status(400).json({ success: false, message: 'Missing required order fields' });
+    }
+
+    const enrichedItems = [];
+    let subtotal = 0;
+
+    for (const it of items) {
+      let unitPrice = it.price || 0;
+      let title = it.title || it.name || 'Aquatic Specimen';
+      let sku = it.sku || '';
+
+      if (it.productId) {
+        try {
+          const product = await Product.findById(it.productId);
+          if (product) {
+            unitPrice = product.price;
+            title = product.title || product.name || title;
+            sku = product.sku || sku;
+          }
+        } catch (e) {}
+      }
+
+      const lineTotal = Number((unitPrice * (it.quantity || 1)).toFixed(2));
+      subtotal += lineTotal;
+
+      enrichedItems.push({
+        productId: it.productId,
+        product: it.productId,
+        title,
+        name: title,
+        sku,
+        variant: it.variant || {},
+        quantity: it.quantity || 1,
+        price: unitPrice,
+        lineTotal
+      });
+    }
+
+    const totalAmount = Number((subtotal + Number(taxAmount) + Number(shippingAmount) - Number(discountAmount)).toFixed(2));
+
+    const newOrder = new Order({
+      userId: req.user ? req.user._id : null,
+      email,
+      items: enrichedItems,
+      subtotal,
+      taxAmount,
+      shippingAmount,
+      discountAmount,
+      totalAmount,
+      shippingAddress,
+      customerNotes: String(customerNotes).trim(),
+      adminNotes: String(adminNotes).trim(),
+      paymentStatus: 'Pending',
+      fulfillmentStatus: 'Unfulfilled',
+      shippingStatus: 'Unfulfilled'
+    });
+
+    const savedOrder = await newOrder.save();
+    res.status(201).json({ success: true, orderId: savedOrder._id, order: savedOrder });
+  } catch (error) {
+    console.error('Error creating order:', error);
+    res.status(500).json({ success: false, message: error.message || 'Failed to create order.' });
+  }
+};
+
+export const updatePaymentStatus = async (req, res) => {
+  try {
+    const { orderId, paymentStatus } = req.body;
+    if (!orderId || !['Pending', 'Paid', 'Refunded', 'PartiallyRefunded', 'Failed'].includes(paymentStatus)) {
+      return res.status(400).json({ success: false, message: 'Invalid payment status payload' });
+    }
+
+    let order = await Order.findById(orderId);
+    if (!order) {
+      // Fallback for mock orders
+      const mockIdx = mockOrders.findIndex(o => o.id === orderId || o._id === orderId);
+      if (mockIdx !== -1) {
+        mockOrders[mockIdx].paymentStatus = paymentStatus;
+        return res.json({ success: true, order: mockOrders[mockIdx] });
+      }
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    order.paymentStatus = paymentStatus;
+    if (paymentStatus === 'Paid') {
+      const lowStockAlerts = await processOrderPayment(order);
+      console.log('Low-stock alerts post payment:', lowStockAlerts);
+    }
+
+    await order.save();
+    res.json({ success: true, order });
+  } catch (error) {
+    console.error('Error updating payment status:', error);
+    res.status(500).json({ success: false, message: 'Failed to update payment status.' });
+  }
+};
+
+export const updateFulfillmentStatus = async (req, res) => {
+  try {
+    const { orderId, fulfillmentStatus, trackingInfo } = req.body;
+    const targetId = orderId || req.params.id;
+    const targetStatus = fulfillmentStatus || req.body.status;
+
+    if (!targetId) {
+      return res.status(400).json({ success: false, message: 'Order ID is required' });
+    }
+
+    let order = await Order.findById(targetId);
+    if (!order) {
+      const mockIdx = mockOrders.findIndex(o => o.id === targetId || o._id === targetId);
+      if (mockIdx !== -1) {
+        mockOrders[mockIdx].fulfillmentStatus = targetStatus;
+        mockOrders[mockIdx].status = targetStatus;
+        mockOrders[mockIdx].shippingStatus = targetStatus;
+        return res.json({ success: true, order: mockOrders[mockIdx] });
+      }
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    if (targetStatus) {
+      order.fulfillmentStatus = targetStatus;
+      order.shippingStatus = targetStatus;
+    }
+
+    if (trackingInfo && Array.isArray(trackingInfo)) {
+      order.trackingInfo = trackingInfo;
+    }
+
+    await order.save();
+    res.json({ success: true, order });
+  } catch (error) {
+    console.error('Error updating fulfillment status:', error);
+    res.status(500).json({ success: false, message: 'Failed to update fulfillment status.' });
   }
 };
 
@@ -85,15 +175,24 @@ export const updateOrderStatus = async (req, res) => {
     const { id } = req.params;
     const { status } = req.body;
 
-    const orderIndex = mockOrders.findIndex((o) => o.id === id);
+    let order = await Order.findById(id);
+    if (order) {
+      order.fulfillmentStatus = status;
+      order.shippingStatus = status;
+      await order.save();
+      return res.json({ success: true, order });
+    }
+
+    const orderIndex = mockOrders.findIndex((o) => o.id === id || o._id === id);
     if (orderIndex !== -1) {
       mockOrders[orderIndex].status = status;
+      mockOrders[orderIndex].fulfillmentStatus = status;
+      mockOrders[orderIndex].shippingStatus = status;
       mockOrders[orderIndex].updatedAt = new Date().toISOString();
       return res.json({ success: true, order: mockOrders[orderIndex] });
     }
 
-    // If not found in mock, create/return valid stub
-    const newOrder = { id, status, updatedAt: new Date().toISOString() };
+    const newOrder = { id, status, fulfillmentStatus: status, shippingStatus: status, updatedAt: new Date().toISOString() };
     mockOrders.unshift(newOrder);
     res.json({ success: true, order: newOrder });
   } catch (error) {

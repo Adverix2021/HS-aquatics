@@ -439,6 +439,8 @@ export const sanitizeFirestorePayload = (data: any): any => {
 export const createProduct = async (productData: any) => {
   const specimenId = productData._id || productData.id || doc(collection(db, 'products')).id;
   const rawPayload = {
+    views: productData.views ?? 0,
+    sales: productData.sales ?? 0,
     ...productData,
     _id: specimenId,
     id: specimenId,

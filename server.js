@@ -15,6 +15,7 @@ import productRoutes from './routes/productRoutes.js';
 import checkoutRoutes from './routes/checkoutRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
+import { getSalesAnalytics } from './controllers/analyticsController.js';
 
 // Error handler imports
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
@@ -54,6 +55,7 @@ app.use('/api/checkout', checkoutRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/admin/orders', orderRoutes);
+app.get('/api/admin/sales-analytics', getSalesAnalytics);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

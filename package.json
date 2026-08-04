@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "nodemon server.js",
+    "dev": "tsx server.js",
     "build": "vite build",
     "start": "node server.js",
     "preview": "vite preview",
@@ -32,7 +32,9 @@
     "razorpay": "^2.9.8",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
+    "react-helmet-async": "^3.0.0",
     "react-router-dom": "^7.18.1",
+    "recharts": "^3.10.1",
     "three": "^0.185.1"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { fetchProducts, subscribeProducts, deleteProduct, fetchCategories } from '../services/api';
-import { Edit2, Trash2, Search, Filter, ChevronLeft, ChevronRight, AlertTriangle, Plus, RefreshCw } from 'lucide-react';
+import { fetchProducts, subscribeProducts, deleteProduct, fetchCategories, createProduct } from '../services/api';
+import { Edit2, Trash2, Search, Filter, ChevronLeft, ChevronRight, AlertTriangle, Plus, RefreshCw, Copy, Loader2, CheckCircle2 } from 'lucide-react';
 
 interface Product {
   _id: string;
@@ -42,6 +42,10 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
   const [confirmDeleteName, setConfirmDeleteName] = useState<string>('');
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // Duplication State
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const loadProducts = async () => {
     setLoading(true);
@@ -135,8 +139,50 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
     }
   };
 
+  const handleDuplicate = async (product: Product) => {
+    setDuplicatingId(product._id);
+    setToastMessage(null);
+    setDeleteError(null);
+
+    // Strip out _id, id, createdAt, updatedAt, __v to force brand new record generation
+    const { _id, id, createdAt, updatedAt, __v, ...rest } = product as any;
+
+    const baseTitle = product.title || (product as any).name || 'Specimen';
+    const clonedProduct = {
+      ...rest,
+      title: `${baseTitle} (Copy)`,
+      stockQuantity: 0,
+      careGuide: product.careGuide || '',
+      shippingPolicy: product.shippingPolicy || '',
+      liveArrivalGuarantee: product.liveArrivalGuarantee !== undefined ? Boolean(product.liveArrivalGuarantee) : false,
+    };
+
+    console.log("Submitting payload:", clonedProduct);
+
+    try {
+      await createProduct(clonedProduct);
+      setToastMessage(`Successfully duplicated "${baseTitle}" as "${clonedProduct.title}".`);
+      loadProducts();
+      setTimeout(() => setToastMessage(null), 4000);
+    } catch (err: any) {
+      console.error('Duplicate error:', err);
+      const msg = err?.message || err?.response?.data?.message || 'Failed to duplicate product.';
+      setDeleteError(`Duplicate failed: ${msg}`);
+    } finally {
+      setDuplicatingId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
+
+      {/* Success Notification Banner */}
+      {toastMessage && (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl flex items-center gap-3 text-xs font-semibold animate-in fade-in duration-200 shadow-sm">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
 
       {/* Category Filter Tabs Bar */}
       <div className="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -377,13 +423,25 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
 
                       {/* Action buttons Column */}
                       <td className="py-3.5 px-6">
-                        <div className="flex items-center justify-center gap-2">
+                        <div className="flex items-center justify-center gap-1.5">
                           <button
                             onClick={() => onEditProduct(prod)}
                             title="Edit Specimen"
                             className="p-1.5 rounded-lg border border-slate-100 hover:border-teal-200 bg-white text-slate-500 hover:text-teal-600 hover:bg-teal-50/30 transition-all cursor-pointer"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleDuplicate(prod)}
+                            disabled={duplicatingId === prod._id}
+                            title="Duplicate Specimen"
+                            className="p-1.5 rounded-lg border border-slate-100 hover:border-blue-200 bg-white text-slate-500 hover:text-blue-600 hover:bg-blue-50/30 transition-all cursor-pointer disabled:opacity-40"
+                          >
+                            {duplicatingId === prod._id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
                           </button>
                           <button
                             onClick={() => initiateDelete(prod)}

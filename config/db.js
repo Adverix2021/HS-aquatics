@@ -24,7 +24,11 @@ const connectDB = async () => {
       console.log(`[HS Aquatics] MongoDB Connected: ${mongoose.connection.host}`);
     } else {
       console.log('[HS Aquatics] No MONGO_URI specified, initializing in-memory database...');
-      mongoServer = await MongoMemoryServer.create();
+      const createWithTimeout = Promise.race([
+        MongoMemoryServer.create(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('MongoMemoryServer initialization timed out')), 5000))
+      ]);
+      mongoServer = await createWithTimeout;
       mongoUri = mongoServer.getUri();
       await mongoose.connect(mongoUri);
       console.log(`[HS Aquatics] In-Memory MongoDB Connected.`);
@@ -34,13 +38,17 @@ const connectDB = async () => {
     console.log(`[HS Aquatics] Primary MongoDB notice: ${briefMessage}. Switching to in-memory store...`);
     try {
       if (!mongoServer) {
-        mongoServer = await MongoMemoryServer.create();
+        const createWithTimeout = Promise.race([
+          MongoMemoryServer.create(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('MongoMemoryServer fallback timed out')), 5000))
+        ]);
+        mongoServer = await createWithTimeout;
         mongoUri = mongoServer.getUri();
         await mongoose.connect(mongoUri);
         console.log(`[HS Aquatics] In-Memory MongoDB Fallback Connected.`);
       }
     } catch (fallbackError) {
-      console.log(`[HS Aquatics] In-Memory MongoDB fallback note: ${fallbackError.message}. Operating with Firestore/Direct API mode.`);
+      console.log(`[HS Aquatics] In-Memory MongoDB fallback note: ${fallbackError.message}. Operating in mock/direct API mode.`);
       return;
     }
   }

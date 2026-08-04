@@ -43,6 +43,7 @@ export interface Order {
   id: string;
   orderId?: string;
   userId?: string;
+  email?: string;
   customer?: CustomerDetails;
   items?: OrderItem[];
   totalPrice?: number;
@@ -56,8 +57,49 @@ export interface Order {
   utrNumber?: string;
   upiId?: string;
   createdAt?: string;
-  shippingAddress?: string;
+  shippingAddress?: string | Record<string, any>;
 }
+
+const getCustomerName = (order: Order): string => {
+  if (typeof order.customer?.name === 'string' && order.customer.name.trim()) return order.customer.name;
+  if (order.shippingAddress && typeof order.shippingAddress === 'object' && typeof (order.shippingAddress as any).name === 'string') return (order.shippingAddress as any).name;
+  return 'Customer';
+};
+
+const getCustomerEmail = (order: Order): string => {
+  if (typeof order.customer?.email === 'string' && order.customer.email.trim()) return order.customer.email;
+  if (typeof order.email === 'string' && order.email.trim()) return order.email;
+  if (order.shippingAddress && typeof order.shippingAddress === 'object' && typeof (order.shippingAddress as any).email === 'string') return (order.shippingAddress as any).email;
+  return 'N/A';
+};
+
+const getCustomerPhone = (order: Order): string => {
+  if (typeof order.customer?.phone === 'string' && order.customer.phone.trim()) return order.customer.phone;
+  if (order.shippingAddress && typeof order.shippingAddress === 'object' && typeof (order.shippingAddress as any).phone === 'string') return (order.shippingAddress as any).phone;
+  return 'N/A';
+};
+
+const getShippingDest = (order: Order): string => {
+  if (typeof order.shippingAddress === 'string' && order.shippingAddress.trim()) {
+    return order.shippingAddress;
+  }
+  if (order.shippingAddress && typeof order.shippingAddress === 'object') {
+    const sa = order.shippingAddress as any;
+    const line1 = sa.addressLine1 || sa.address || sa.street || sa.line1 || '';
+    const line2 = sa.addressLine2 || sa.line2 || '';
+    const city = sa.city || '';
+    const state = sa.state || sa.stateOrProvince || '';
+    const pin = sa.pincode || sa.postalCode || '';
+    const country = sa.country || '';
+    const formatted = [line1, line2, city, state, pin, country].filter(Boolean).join(', ');
+    if (formatted) return formatted;
+  }
+  if (order.customer?.address) {
+    const c = order.customer;
+    return `${c.address}, ${c.city || ''} ${c.state || ''} ${c.pincode || ''}`.replace(/\s+/g, ' ').trim();
+  }
+  return 'Address provided during checkout';
+};
 
 const ORDER_STATUSES = [
   'Pending Verification',
@@ -107,79 +149,7 @@ export const AdminOrders: React.FC = () => {
         }
       }
 
-      // 3. If still empty, supply mock sample transactions for staff demonstration
-      if (loaded.length === 0) {
-        loaded = [
-          {
-            id: 'ORD-892401',
-            userId: 'usr_rahul',
-            customer: {
-              name: 'Rahul Sharma',
-              email: 'rahul.s@example.com',
-              phone: '+91 98765 43210',
-              address: '42 Marine Drive, Fort',
-              city: 'Mumbai',
-              state: 'Maharashtra',
-              pincode: '400001'
-            },
-            items: [
-              { id: '1', title: 'Blue Diamond Guppy (Pair)', price: 299, quantity: 2, imageUrl: 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=150&q=80' },
-              { id: '2', title: 'Neocaridina Red Cherry Shrimp (Pack of 10)', price: 499, quantity: 1, imageUrl: 'https://images.unsplash.com/photo-1535591273668-578e31182c4f?auto=format&fit=crop&w=150&q=80' }
-            ],
-            totalPrice: 1097,
-            status: 'Processing',
-            paymentId: 'pay_Mz83910Klsd',
-            paymentMethod: 'Razorpay UPI',
-            paymentStatus: 'Paid',
-            createdAt: new Date(Date.now() - 3600000 * 4).toISOString()
-          },
-          {
-            id: 'ORD-892402',
-            userId: 'usr_ananya',
-            customer: {
-              name: 'Ananya Iyer',
-              email: 'ananya.iyer@example.com',
-              phone: '+91 91234 56789',
-              address: '108 Indiranagar 100ft Road',
-              city: 'Bengaluru',
-              state: 'Karnataka',
-              pincode: '560038'
-            },
-            items: [
-              { id: '3', title: 'Super Red Dragon Discus (Juvenile)', price: 2499, quantity: 1, imageUrl: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=150&q=80' }
-            ],
-            totalPrice: 2499,
-            status: 'Shipped',
-            paymentId: 'pay_Nx98231Plq',
-            paymentMethod: 'Razorpay Netbanking',
-            paymentStatus: 'Paid',
-            createdAt: new Date(Date.now() - 3600000 * 28).toISOString()
-          },
-          {
-            id: 'ORD-892403',
-            userId: 'usr_vikram',
-            customer: {
-              name: 'Vikram Mehta',
-              email: 'vikram.m@example.com',
-              phone: '+91 99887 76655',
-              address: '15 Park Street, Near City Center',
-              city: 'Kolkata',
-              state: 'West Bengal',
-              pincode: '700016'
-            },
-            items: [
-              { id: '4', title: 'Anubias Nana Petite (Potted)', price: 350, quantity: 3, imageUrl: 'https://images.unsplash.com/photo-1518877593221-1f28583780b4?auto=format&fit=crop&w=150&q=80' }
-            ],
-            totalPrice: 1050,
-            status: 'Delivered',
-            paymentId: 'pay_Kj12093Mnc',
-            paymentMethod: 'Razorpay Card',
-            paymentStatus: 'Paid',
-            createdAt: new Date(Date.now() - 3600000 * 72).toISOString()
-          }
-        ];
-      }
-
+      // 3. If still empty, keep loaded empty
       setOrders(loaded);
     } catch (err) {
       console.error('Failed to load orders:', err);
@@ -244,13 +214,19 @@ export const AdminOrders: React.FC = () => {
     const matchesStatus = !statusFilter || (order.status || 'Payment Received').toLowerCase() === statusFilter.toLowerCase();
     
     const searchLower = search.toLowerCase().trim();
+    const cName = getCustomerName(order).toLowerCase();
+    const cEmail = getCustomerEmail(order).toLowerCase();
+    const cPhone = getCustomerPhone(order).toLowerCase();
+    const orderIdStr = (order.id || '').toLowerCase();
+    const payIdStr = (order.paymentId || '').toLowerCase();
+
     const matchesSearch =
       !searchLower ||
-      order.id.toLowerCase().includes(searchLower) ||
-      (order.customer?.name && order.customer.name.toLowerCase().includes(searchLower)) ||
-      (order.customer?.email && order.customer.email.toLowerCase().includes(searchLower)) ||
-      (order.customer?.phone && order.customer.phone.toLowerCase().includes(searchLower)) ||
-      (order.paymentId && order.paymentId.toLowerCase().includes(searchLower));
+      orderIdStr.includes(searchLower) ||
+      cName.includes(searchLower) ||
+      cEmail.includes(searchLower) ||
+      cPhone.includes(searchLower) ||
+      payIdStr.includes(searchLower);
 
     return matchesStatus && matchesSearch;
   });
@@ -391,15 +367,11 @@ export const AdminOrders: React.FC = () => {
           <div className="space-y-6">
             {filteredOrders.map((order) => {
               const isUpdating = updatingId === order.id;
-              const totalAmount = order.totalPrice || order.total || 0;
-              const customerName = order.customer?.name || 'Customer';
-              const customerEmail = order.customer?.email || 'N/A';
-              const customerPhone = order.customer?.phone || 'N/A';
-              const shippingDest =
-                order.shippingAddress ||
-                (order.customer?.address
-                  ? `${order.customer.address}, ${order.customer.city || ''} ${order.customer.state || ''} ${order.customer.pincode || ''}`
-                  : 'Address provided during checkout');
+              const totalAmount = order.totalPrice || order.totalAmount || order.total || 0;
+              const customerName = getCustomerName(order);
+              const customerEmail = getCustomerEmail(order);
+              const customerPhone = getCustomerPhone(order);
+              const shippingDest = getShippingDest(order);
 
               return (
                 <div

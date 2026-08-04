@@ -5,6 +5,8 @@ import { db, auth } from '../lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { useAuth } from '../context/AuthContext';
 import { fetchProducts, fetchCategories } from '../services/api';
+import Analytics from './Analytics';
+import KeyStatsCard from '../components/KeyStatsCard';
 import { Package, AlertTriangle, Tags, ShieldCheck, TrendingUp, RefreshCw, ShoppingBag, DollarSign, ArrowRight, Layers } from 'lucide-react';
 
 interface ProductItem {
@@ -145,8 +147,15 @@ export const AdminDashboard: React.FC = () => {
     loadDashboardData();
   };
 
-  const totalRevenue = orders.reduce((sum, order) => sum + (order.totalPrice || 0), 0);
+  const totalRevenue = orders.reduce(
+    (sum, order) => sum + (order.totalPrice || (order as any).totalAmount || (order as any).total || 0),
+    0
+  );
   const lowStockItems = products.filter((p) => (p.stockQuantity ?? 0) < 5);
+
+  if (typeof window !== 'undefined' && window.location.search.includes('tab=analytics')) {
+    return <Analytics />;
+  }
 
   if (isAdmin === false) {
     return (
@@ -219,6 +228,9 @@ export const AdminDashboard: React.FC = () => {
                 <span className="text-sm font-semibold text-teal-600">Admin Verified</span>
               </div>
             </div>
+
+            {/* Wix-Style Analytics Key Stats Overview Widget */}
+            <KeyStatsCard />
 
             {/* Stat Cards Row */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
@@ -321,7 +333,7 @@ export const AdminDashboard: React.FC = () => {
                   {orders.slice(0, 5).map((order) => (
                     <div key={order.id} className="p-5 flex items-center justify-between text-xs sm:text-sm">
                       <div>
-                        <p className="font-mono font-bold text-slate-800">Order #{order.id.slice(0, 8)}</p>
+                        <p className="font-mono font-bold text-slate-800">Order #{(order.id || (order as any)._id || 'ORD-000').toString().slice(0, 8)}</p>
                         <p className="text-[10px] text-slate-400 font-medium">User: {order.userId || 'Guest'}</p>
                       </div>
                       <div className="text-right flex items-center gap-4">

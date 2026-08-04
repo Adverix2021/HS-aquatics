@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { createRazorpayOrder, verifyRazorpayPayment } from '../lib/razorpayFunctions';
 import { auth, googleProvider } from '../lib/firebase';
+import { recordOrderSalesBatch } from '../lib/analyticsTracker';
 import { onAuthStateChanged, signInWithPopup, User } from 'firebase/auth';
 
 declare global {
@@ -222,6 +223,13 @@ export const RazorpayCheckoutModal: React.FC<RazorpayCheckoutModalProps> = ({
             });
 
             if (verificationResult.success) {
+              recordOrderSalesBatch(
+                cartItems.map((c) => ({
+                  id: c.item.id,
+                  productId: c.item.id,
+                  quantity: c.quantity || 1
+                }))
+              );
               setSuccessOrder(orderData.orderId);
               onSuccess(orderData.orderId);
             } else {

@@ -1,11 +1,37 @@
 import mongoose from 'mongoose';
 
-// Product Schema
+// Variant Schema for size, color, attributes, custom price offset, and stock
+const variantSchema = new mongoose.Schema(
+  {
+    attributes: { type: Map, of: String },
+    priceOffset: { type: Number, default: 0 },
+    stockQuantity: { type: Number, default: 0 },
+    sku: { type: String, trim: true },
+    image: { type: String, default: '' }
+  },
+  { _id: false }
+);
+
+// SEO Data Schema
+const seoDataSchema = new mongoose.Schema(
+  {
+    metaTitle: { type: String, trim: true },
+    metaDescription: { type: String, trim: true },
+    urlHandle: { type: String, trim: true }
+  },
+  { _id: false }
+);
+
+// Wix-Style Advanced Product Schema
 const productSchema = new mongoose.Schema(
   {
     title: {
       type: String,
       required: [true, 'Please add a product title'],
+      trim: true
+    },
+    name: {
+      type: String,
       trim: true
     },
     description: {
@@ -14,11 +40,11 @@ const productSchema = new mongoose.Schema(
     },
     careGuide: {
       type: String,
-      default: ""
+      default: ''
     },
     shippingPolicy: {
       type: String,
-      default: ""
+      default: ''
     },
     price: {
       type: Number,
@@ -47,7 +73,8 @@ const productSchema = new mongoose.Schema(
     stockQuantity: {
       type: Number,
       required: [true, 'Please add a stock quantity'],
-      min: [0, 'Stock quantity cannot be less than 0']
+      min: [0, 'Stock quantity cannot be less than 0'],
+      default: 10
     },
     imageUrl: {
       type: String,
@@ -56,6 +83,36 @@ const productSchema = new mongoose.Schema(
     liveArrivalGuarantee: {
       type: Boolean,
       default: false
+    },
+    // Wix-style additions
+    sku: {
+      type: String,
+      trim: true,
+      uppercase: true
+    },
+    weight: {
+      type: Number,
+      default: 0 // grams or kg
+    },
+    ribbons: {
+      type: [String], // e.g., 'New Arrival', 'Best Seller', 'Limited Stock'
+      default: []
+    },
+    seoData: {
+      type: seoDataSchema,
+      default: () => ({})
+    },
+    variants: {
+      type: [variantSchema],
+      default: []
+    },
+    lowStockThreshold: {
+      type: Number,
+      default: 5
+    },
+    isActive: {
+      type: Boolean,
+      default: true
     }
   },
   {
@@ -63,11 +120,17 @@ const productSchema = new mongoose.Schema(
   }
 );
 
-// Index category for fast catalog querying
+// Index for fast category lookups
 productSchema.index({ category: 1 });
 
-// Pre-save hook to automatically derive inStock status from stockQuantity and sync categories
+// Pre-save hook: Sync title & name, derive inStock, ensure category array and SKU fallback
 productSchema.pre('save', function () {
+  if (!this.name && this.title) {
+    this.name = this.title;
+  } else if (!this.title && this.name) {
+    this.title = this.name;
+  }
+
   this.inStock = typeof this.stockQuantity === 'number' ? this.stockQuantity > 0 : true;
 
   if (Array.isArray(this.categories) && this.categories.length > 0) {
@@ -77,7 +140,13 @@ productSchema.pre('save', function () {
   } else if (this.category) {
     this.categories = [this.category];
   }
+
+  if (!this.sku && (this.title || this.name)) {
+    const raw = (this.title || this.name || 'AQU').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+    const base = raw.slice(0, 3) || 'AQU';
+    this.sku = `${base}-${Date.now().toString().slice(-6)}`;
+  }
 });
 
-const Product = mongoose.model('Product', productSchema);
+const Product = mongoose.models.Product || mongoose.model('Product', productSchema);
 export default Product;

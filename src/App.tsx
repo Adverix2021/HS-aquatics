@@ -8,6 +8,9 @@ import AdminDashboard from './pages/AdminDashboard';
 import AdminOrders from './pages/AdminOrders';
 import AdminProducts from './pages/AdminProducts';
 import CategoryManager from './pages/CategoryManager';
+import Analytics from './pages/Analytics';
+import AdminCoupons from './pages/AdminCoupons';
+import AdminSettings from './pages/AdminSettings';
 
 export default function App() {
   return (
@@ -50,6 +53,30 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <CategoryManager />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/analytics"
+            element={
+              <ProtectedRoute>
+                <Analytics />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/coupons"
+            element={
+              <ProtectedRoute>
+                <AdminCoupons />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/settings"
+            element={
+              <ProtectedRoute>
+                <AdminSettings />
               </ProtectedRoute>
             }
           />

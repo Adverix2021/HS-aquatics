@@ -12,6 +12,11 @@ export interface CatalogItem {
   description?: string;
   careGuide?: string;
   shippingPolicy?: string;
+  views?: number;
+  sales?: number;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string;
 }
 
 export interface RawCatalogItem {

@@ -13,6 +13,7 @@ import { useCart } from '../context/CartContext';
 import { Sparkles, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import HeroBackground from '../components/HeroBackground';
+import { trackVisitorSession } from '../lib/analyticsTracker';
 
 export const ShopApp: React.FC = () => {
   const [isPreloaded, setIsPreloaded] = useState(false);
@@ -22,6 +23,15 @@ export const ShopApp: React.FC = () => {
   const [liveProducts, setLiveProducts] = useState<CatalogItem[]>(PROCESSED_CATALOG);
 
   const { cartItems, addToCart, updateQuantity, removeFromCart, clearCart } = useCart();
+
+  // Track visitor session & active heartbeat
+  useEffect(() => {
+    trackVisitorSession();
+    const heartbeatInterval = setInterval(() => {
+      trackVisitorSession();
+    }, 45000); // Send heartbeat every 45s
+    return () => clearInterval(heartbeatInterval);
+  }, []);
 
   // Subscribe to real-time products
   useEffect(() => {

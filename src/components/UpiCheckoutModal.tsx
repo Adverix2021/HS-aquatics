@@ -25,7 +25,9 @@ import {
 } from 'lucide-react';
 import { UpiQrCode } from './UpiQrCode';
 import { db } from '../lib/firebase';
+import { recordOrderSalesBatch } from '../lib/analyticsTracker';
 import { collection, addDoc, doc, setDoc } from 'firebase/firestore';
+import { useCart } from '../context/CartContext';
 
 export interface CartItem {
   item: {
@@ -58,6 +60,7 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
   totalAmount,
   onSuccess
 }) => {
+  const { recordCouponRedemption } = useCart();
   // Wizard Step State: 1 = Payment/Address & QR, 2 = UTR Verification Input, 3 = Submit Confirmation, 4 = Success Receipt
   const [step, setStep] = useState<number>(1);
 
@@ -226,6 +229,22 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
       } catch (fsErr) {
         console.warn('Firestore doc write fallback via auto collection...', fsErr);
         await addDoc(collection(db, 'orders'), orderData);
+      }
+
+      // 3. Increment sales counts for cart items in Firestore
+      recordOrderSalesBatch(
+        cartItems.map((c) => ({
+          id: c.item.id,
+          productId: c.item.id,
+          quantity: c.quantity || 1
+        }))
+      );
+
+      // 4. Record coupon redemption if coupon was applied
+      try {
+        await recordCouponRedemption();
+      } catch (couponErr) {
+        console.warn('Coupon redemption increment warning:', couponErr);
       }
 
       setConfirmedOrderId(tempOrderId);

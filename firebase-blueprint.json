@@ -27,6 +27,11 @@
         "size": { "type": "string", "maxLength": 100 },
         "inStock": { "type": "boolean" },
         "stockQuantity": { "type": "number" },
+        "views": { "type": "number", "description": "Total view count for analytics" },
+        "sales": { "type": "number", "description": "Total sales quantity for analytics" },
+        "seoTitle": { "type": "string", "maxLength": 100, "description": "Custom Meta Title for SEO" },
+        "seoDescription": { "type": "string", "maxLength": 300, "description": "Custom Meta Description for SEO" },
+        "seoKeywords": { "type": "string", "maxLength": 500, "description": "Comma-separated Meta Keywords for SEO" },
         "imageUrl": { "type": "string" },
         "liveArrivalGuarantee": { "type": "boolean" }
       },
@@ -56,6 +61,47 @@
         "createdAt": { "type": "string" }
       },
       "required": ["userId", "totalPrice", "status"]
+    },
+    "Session": {
+      "title": "Session",
+      "description": "Visitor web session for live site analytics",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string" },
+        "visitorId": { "type": "string" },
+        "page": { "type": "string" },
+        "userAgent": { "type": "string" },
+        "lastActive": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["sessionId", "visitorId", "lastActive"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Promotional coupon code",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "discountType": { "type": "string", "enum": ["percentage", "fixed_amount"] },
+        "discountValue": { "type": "number" },
+        "uses": { "type": "number" },
+        "usageLimit": { "type": ["number", "null"] },
+        "expiryDate": { "type": ["string", "null"] },
+        "status": { "type": "string", "enum": ["Active", "Expired", "Disabled"] },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["name", "code", "discountType", "discountValue", "status"]
+    },
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Global store settings and policies configuration",
+      "type": "object",
+      "properties": {
+        "globalShippingPolicy": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      }
     }
   },
   "firestore": {
@@ -74,6 +120,18 @@
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },
       "description": "Customer orders"
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/Session" },
+      "description": "Visitor activity sessions"
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Promotional coupons collection"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Store settings and configurations"
     }
   }
 }
