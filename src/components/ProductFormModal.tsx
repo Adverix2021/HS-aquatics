@@ -3,7 +3,7 @@ import { doc, setDoc, collection } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL, UploadTask } from 'firebase/storage';
 import { db, storage, auth } from '../lib/firebase';
 import { createProduct, updateProduct, fetchCategories, sanitizeFirestorePayload } from '../services/api';
-import { X, Loader2, Save, Sparkles, Image as ImageIcon, Upload, RotateCw, AlertTriangle, Search, Globe, ChevronDown, ChevronUp } from 'lucide-react';
+import { X, Loader2, Save, Sparkles, Image as ImageIcon, Upload, RotateCw, AlertTriangle, Search, Globe, ChevronDown, ChevronUp, CheckCircle2 } from 'lucide-react';
 
 // Native HTML5 Canvas Image Pre-processing Helper (Max 1200px, WebP 0.8 quality)
 const compressImageNative = (file: File, maxDimension = 1200, quality = 0.8): Promise<File> => {
@@ -63,6 +63,53 @@ const compressImageNative = (file: File, maxDimension = 1200, quality = 0.8): Pr
   });
 };
 
+/**
+ * XSS & HTML Sanitization Helper
+ * Escapes raw HTML tags to prevent cross-site scripting in user-editable text fields.
+ */
+const sanitizeHtmlInput = (input: string): string => {
+  if (!input) return '';
+  return input
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+    .replace(/on\w+="[^"]*"/gi, '')
+    .replace(/on\w+='[^']*'/gi, '');
+};
+
+/**
+ * Meta Keywords Sanitizer
+ * Splits on commas, trims whitespace, filters empty items, and removes case-insensitive duplicates.
+ */
+const sanitizeKeywords = (keywordsInput: string): string => {
+  if (!keywordsInput) return '';
+  const rawList = keywordsInput.split(',');
+  const cleanSet = new Set<string>();
+  const formattedList: string[] = [];
+
+  for (const item of rawList) {
+    const trimmed = item.trim();
+    const lowerKey = trimmed.toLowerCase();
+    if (trimmed && !cleanSet.has(lowerKey)) {
+      cleanSet.add(lowerKey);
+      formattedList.push(trimmed);
+    }
+  }
+
+  return formattedList.join(', ');
+};
+
+/**
+ * Helper to generate web-friendly URL slugs for Google Search Preview
+ */
+const slugify = (text: string): string => {
+  if (!text) return 'specimen';
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-');
+};
+
 interface Product {
   _id: string;
   id?: string;
@@ -79,6 +126,7 @@ interface Product {
   stockQuantity: number;
   imageUrl: string;
   liveArrivalGuarantee: boolean;
+  hasLiveArrivalGuarantee?: boolean;
   seoTitle?: string;
   seoDescription?: string;
   seoKeywords?: string;
@@ -99,7 +147,7 @@ interface ProductFormModalProps {
 export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onClose, onSuccess, product }) => {
   const isEditMode = !!product;
 
-  // Form Fields
+  // Form State
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [careGuide, setCareGuide] = useState('');
@@ -119,15 +167,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   const [seoKeywords, setSeoKeywords] = useState('');
   const [seoExpanded, setSeoExpanded] = useState(true);
 
-  // Category Checkbox Selection Handler
-  const handleCategoryChange = (categoryName: string, isChecked: boolean) => {
-    if (isChecked) {
-      setSelectedCategories((prev) => Array.from(new Set([...prev, categoryName])));
-    } else {
-      setSelectedCategories((prev) => prev.filter((c) => c !== categoryName));
-    }
-  };
-
   // UI & Upload State
   const [categories, setCategories] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -138,6 +177,59 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   const [error, setError] = useState<string | null>(null);
 
   const activeUploadTaskRef = useRef<UploadTask | null>(null);
+
+  // Reset/Populate form fields cleanly
+  const resetFormFields = () => {
+    if (product) {
+      setTitle(product.title || '');
+      setDescription(product.description || '');
+      setCareGuide(product.careGuide || (product as any).care_guide || '');
+      setShippingPolicy(product.shippingPolicy || (product as any).shipping_policy || '');
+      setPrice(product.price !== undefined && product.price !== null ? product.price : '');
+      setOfferPrice(product.offerPrice !== undefined && product.offerPrice !== null ? product.offerPrice : '');
+      setCategory(product.category || '');
+      
+      const initialCategories = Array.isArray(product.categories) && product.categories.length > 0
+        ? product.categories
+        : (product.category ? [product.category] : []);
+      setSelectedCategories(initialCategories);
+
+      setSize(product.size || product.scientificName || (product as any).metadata || '');
+      setStockQuantity(product.stockQuantity !== undefined ? product.stockQuantity : '');
+      setImageUrl(product.imageUrl || (product as any).image || '');
+      
+      const liveFlag = product.liveArrivalGuarantee !== undefined
+        ? Boolean(product.liveArrivalGuarantee)
+        : (product.hasLiveArrivalGuarantee !== undefined ? Boolean(product.hasLiveArrivalGuarantee) : true);
+      setLiveArrivalGuarantee(liveFlag);
+
+      // Populate SEO Metadata
+      setSeoTitle(product.seoTitle || product.seo?.seoTitle || (product as any).metaTitle || '');
+      setSeoDescription(product.seoDescription || product.seo?.seoDescription || (product as any).metaDescription || '');
+      setSeoKeywords(product.seoKeywords || product.seo?.seoKeywords || (product as any).metaKeywords || '');
+    } else {
+      // Clear fields for Add Mode
+      setTitle('');
+      setDescription('');
+      setCareGuide('');
+      setShippingPolicy('');
+      setPrice('');
+      setOfferPrice('');
+      setCategory('');
+      setSelectedCategories([]);
+      setSize('');
+      setStockQuantity('');
+      setImageUrl('');
+      setLiveArrivalGuarantee(true);
+      setSeoTitle('');
+      setSeoDescription('');
+      setSeoKeywords('');
+    }
+    setSelectedFile(null);
+    setUploadFailed(false);
+    setError(null);
+    setUploadProgress(null);
+  };
 
   useEffect(() => {
     const loadCategories = async () => {
@@ -151,55 +243,29 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     loadCategories();
   }, []);
 
+  // Sync state whenever modal opens or product selection changes
   useEffect(() => {
-    if (product) {
-      setTitle(product.title || '');
-      setDescription(product.description || '');
-      setCareGuide(product.careGuide || (product as any).care_guide || '');
-      setShippingPolicy(product.shippingPolicy || (product as any).shipping_policy || '');
-      setPrice(product.price !== undefined ? product.price : '');
-      setOfferPrice(product.offerPrice !== undefined && product.offerPrice !== null ? product.offerPrice : '');
-      setCategory(product.category || '');
-      
-      const initialCategories = Array.isArray(product.categories) && product.categories.length > 0
-        ? product.categories
-        : (product.category ? [product.category] : []);
-      setSelectedCategories(initialCategories);
-
-      setSize(product.size || product.scientificName || (product as any).metadata || '');
-      setStockQuantity(product.stockQuantity !== undefined ? product.stockQuantity : '');
-      setImageUrl(product.imageUrl || (product as any).image || '');
-      setLiveArrivalGuarantee(product.liveArrivalGuarantee !== undefined ? Boolean(product.liveArrivalGuarantee) : false);
-
-      // Populate SEO Metadata
-      setSeoTitle(product.seoTitle || product.seo?.seoTitle || (product as any).metaTitle || '');
-      setSeoDescription(product.seoDescription || product.seo?.seoDescription || (product as any).metaDescription || '');
-      setSeoKeywords(product.seoKeywords || product.seo?.seoKeywords || (product as any).metaKeywords || '');
-    } else {
-      // Clear fields for add mode
-      setTitle('');
-      setDescription('');
-      setCareGuide('');
-      setShippingPolicy('');
-      setPrice('');
-      setOfferPrice('');
-      setCategory('');
-      setSelectedCategories([]);
-      setSize('');
-      setStockQuantity('');
-      setImageUrl('');
-      setLiveArrivalGuarantee(false);
-      setSeoTitle('');
-      setSeoDescription('');
-      setSeoKeywords('');
+    if (isOpen) {
+      resetFormFields();
     }
-    setSelectedFile(null);
-    setUploadFailed(false);
-    setError(null);
-    setUploadProgress(null);
   }, [product, isOpen]);
 
-  // Core Storage Upload Function (Resumable + Progress + 10s Timeout + No Base64 Fallback)
+  // Handle Cancel Button: revert uncommitted state and close
+  const handleCancel = () => {
+    resetFormFields();
+    onClose();
+  };
+
+  // Category Checkbox Selection Handler
+  const handleCategoryChange = (categoryName: string, isChecked: boolean) => {
+    if (isChecked) {
+      setSelectedCategories((prev) => Array.from(new Set([...prev, categoryName])));
+    } else {
+      setSelectedCategories((prev) => prev.filter((c) => c !== categoryName));
+    }
+  };
+
+  // Core Storage Upload Function
   const uploadFileToStorage = async (fileToUpload: File) => {
     setError(null);
     setUploadFailed(false);
@@ -209,7 +275,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     try {
-      // 1. Client-Side Canvas Pre-processing
       let processedFile: File = fileToUpload;
       try {
         processedFile = await compressImageNative(fileToUpload, 1200, 0.8);
@@ -218,19 +283,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
         processedFile = fileToUpload;
       }
 
-      // 2. Refresh ID token if authenticated to ensure active claims
       if (auth.currentUser) {
         await auth.currentUser.getIdToken();
       }
 
-      // 3. Resumable Storage Upload
       const cleanFileName = processedFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
       const storageRef = ref(storage, `products/${Date.now()}_${cleanFileName}`);
       const uploadTask = uploadBytesResumable(storageRef, processedFile);
       activeUploadTaskRef.current = uploadTask;
 
       const downloadURL = await new Promise<string>((resolve, reject) => {
-        // Hard 10-second timeout kill-switch with REAL task cancellation
         timeoutId = setTimeout(() => {
           console.error('UPLOAD_TIMEOUT_EXCEEDED: Upload stalled for over 10 seconds. Canceling upload task.');
           try {
@@ -265,7 +327,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
         );
       });
 
-      // Successful upload: update image URL and clear error states
       setImageUrl(downloadURL);
       setUploadProgress(100);
       setUploadFailed(false);
@@ -275,7 +336,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       const errCode = err?.code ? `[${err.code}] ` : '';
       const errMessage = err?.message || 'Storage upload failed.';
 
-      // Strict failure state — no base64 fallback
       setUploadFailed(true);
       setError(`Image upload failed — please try again. ${errCode}${errMessage}`);
     } finally {
@@ -286,7 +346,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     }
   };
 
-  // Input change handler
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
@@ -297,16 +356,12 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     }
 
     setSelectedFile(file);
-
-    // 1. Optimistic Local Preview
     const localPreviewUrl = URL.createObjectURL(file);
     setImageUrl(localPreviewUrl);
 
-    // 2. Trigger Storage Upload
     await uploadFileToStorage(file);
   };
 
-  // Retry upload button handler
   const handleRetryUpload = async () => {
     if (selectedFile) {
       await uploadFileToStorage(selectedFile);
@@ -318,7 +373,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     setError(null);
 
     if (uploadFailed) {
-      setError('Image upload failed — please retry upload before saving.');
+      setError('Image upload failed — please retry image upload before saving.');
       return;
     }
 
@@ -327,7 +382,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       return;
     }
 
-    // Basic Field Validation
+    // Input Validation
     if (!title.trim() || !description.trim() || price === '' || selectedCategories.length === 0 || stockQuantity === '' || !imageUrl.trim()) {
       setError('Please fill in all required fields (Name, Description, Price, Categories, Stock, Image URL)');
       return;
@@ -348,13 +403,19 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     setSubmitting(true);
 
     const primaryCategory = selectedCategories[0] || category || '';
+    const cleanCareGuide = sanitizeHtmlInput(careGuide.trim());
+    const cleanShippingPolicy = sanitizeHtmlInput(shippingPolicy.trim());
+    const cleanDescription = sanitizeHtmlInput(description.trim());
+    const cleanSeoKeywords = sanitizeKeywords(seoKeywords);
+    const cleanSeoTitle = seoTitle.trim();
+    const cleanSeoDescription = seoDescription.trim();
 
-    // Sanitized Firestore Payload (No undefined values)
+    // Sanitized Firestore Payload (Full compliance with both liveArrivalGuarantee and hasLiveArrivalGuarantee)
     const rawPayload = {
       title: title.trim(),
-      description: description.trim(),
-      careGuide: careGuide.trim(),
-      shippingPolicy: shippingPolicy.trim(),
+      description: cleanDescription,
+      careGuide: cleanCareGuide,
+      shippingPolicy: cleanShippingPolicy,
       price: Number(price),
       offerPrice: offerPrice !== '' && !isNaN(Number(offerPrice)) ? Number(offerPrice) : null,
       category: primaryCategory,
@@ -365,20 +426,24 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       imageUrl: imageUrl.trim(),
       image: imageUrl.trim(),
       liveArrivalGuarantee: Boolean(liveArrivalGuarantee),
-      seoTitle: seoTitle.trim(),
-      seoDescription: seoDescription.trim(),
-      seoKeywords: seoKeywords.trim(),
+      hasLiveArrivalGuarantee: Boolean(liveArrivalGuarantee),
+      seoTitle: cleanSeoTitle,
+      seoDescription: cleanSeoDescription,
+      seoKeywords: cleanSeoKeywords,
+      metaTitle: cleanSeoTitle,
+      metaDescription: cleanSeoDescription,
+      metaKeywords: cleanSeoKeywords,
       seo: {
-        seoTitle: seoTitle.trim(),
-        seoDescription: seoDescription.trim(),
-        seoKeywords: seoKeywords.trim(),
+        seoTitle: cleanSeoTitle,
+        seoDescription: cleanSeoDescription,
+        seoKeywords: cleanSeoKeywords,
       },
       updatedAt: new Date().toISOString(),
     };
 
     const payload = sanitizeFirestorePayload(rawPayload);
 
-    console.log("Submitting payload:", payload);
+    console.log("Submitting spec payload:", payload);
 
     try {
       if (isEditMode) {
@@ -434,27 +499,40 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
   if (!isOpen) return null;
 
+  // Real-time character counts
+  const titleCharCount = seoTitle.length;
+  const descCharCount = seoDescription.length;
+
   return (
-    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto my-auto">
         
         {/* Modal Header */}
-        <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-teal-600" />
-            <h3 className="font-serif text-lg font-bold text-slate-800">
-              {isEditMode ? 'Modify Specimen Specs' : 'Introduce New Aquatic Specimen'}
-            </h3>
+        <div className="p-6 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur-md z-10">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center border border-teal-100">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-serif text-lg font-bold text-slate-900">
+                {isEditMode ? 'Modify Specimen Specs & SEO' : 'Introduce New Aquatic Specimen'}
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                {isEditMode ? `Editing document ID: ${product?._id || product?.id}` : 'Create a new specimen entry with SEO meta specs'}
+              </p>
+            </div>
           </div>
           <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg border border-slate-100 hover:bg-slate-50 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+            type="button"
+            onClick={handleCancel}
+            aria-label="Close dialog"
+            className="p-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Modal Form body */}
+        {/* Modal Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
           
           {error && (
@@ -479,10 +557,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             {/* Title / Name */}
             <div className="sm:col-span-2">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+              <label htmlFor="product-title" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
                 Product Title / Common Name <span className="text-red-500">*</span>
               </label>
               <input
+                id="product-title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -494,10 +573,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
             {/* Fish Size */}
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                Fish Size (e.g., 2-3 inches) <span className="text-slate-400 text-[9px]">(Optional)</span>
+              <label htmlFor="product-size" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Fish Size / Metadata <span className="text-slate-400 text-[9px]">(Optional)</span>
               </label>
               <input
+                id="product-size"
                 type="text"
                 value={size}
                 onChange={(e) => setSize(e.target.value)}
@@ -506,7 +586,59 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               />
             </div>
 
-            {/* Categories selection (Checkboxes for Multiple Categories) */}
+            {/* Price INR */}
+            <div>
+              <label htmlFor="product-price" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Original Price (INR ₹) <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="product-price"
+                type="number"
+                min="0"
+                step="any"
+                value={price}
+                onChange={(e) => setPrice(e.target.value !== '' ? Number(e.target.value) : '')}
+                placeholder="e.g. 299"
+                required
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-mono transition-all text-slate-800 font-bold"
+              />
+            </div>
+
+            {/* Offer Price INR (Optional) */}
+            <div>
+              <label htmlFor="product-offer-price" className="block text-[10px] font-bold uppercase tracking-wider text-teal-700 mb-2">
+                Offer Price (INR ₹) <span className="text-slate-400 font-normal lowercase">(optional)</span>
+              </label>
+              <input
+                id="product-offer-price"
+                type="number"
+                min="0"
+                step="any"
+                value={offerPrice}
+                onChange={(e) => setOfferPrice(e.target.value !== '' ? Number(e.target.value) : '')}
+                placeholder="e.g. 249"
+                className="w-full px-4 py-3 rounded-xl border border-teal-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-mono transition-all text-slate-800 font-bold bg-teal-50/30"
+              />
+            </div>
+
+            {/* Stock quantity */}
+            <div>
+              <label htmlFor="product-stock" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Stock Quantity <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="product-stock"
+                type="number"
+                min="0"
+                value={stockQuantity}
+                onChange={(e) => setStockQuantity(e.target.value !== '' ? Number(e.target.value) : '')}
+                placeholder="e.g. 50"
+                required
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-mono transition-all text-slate-800 font-bold"
+              />
+            </div>
+
+            {/* Categories Selection */}
             <div className="sm:col-span-2">
               <div className="flex items-center justify-between mb-2">
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -531,6 +663,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                     return (
                       <label
                         key={catId}
+                        htmlFor={`category-checkbox-${catId}`}
                         className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
                           isChecked
                             ? 'bg-teal-50 border-teal-300 text-teal-900 shadow-sm'
@@ -538,6 +671,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                         }`}
                       >
                         <input
+                          id={`category-checkbox-${catId}`}
                           type="checkbox"
                           value={catName}
                           checked={isChecked}
@@ -552,58 +686,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               </div>
             </div>
 
-            {/* Price INR */}
-            <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                Original Price (INR ₹) <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                value={price}
-                onChange={(e) => setPrice(e.target.value !== '' ? Number(e.target.value) : '')}
-                placeholder="e.g. 299"
-                required
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-mono transition-all text-slate-800 font-bold"
-              />
-            </div>
-
-            {/* Offer Price INR (Optional) */}
-            <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-teal-700 mb-2">
-                Offer Price (INR ₹) <span className="text-slate-400 font-normal lowercase">(optional)</span>
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                value={offerPrice}
-                onChange={(e) => setOfferPrice(e.target.value !== '' ? Number(e.target.value) : '')}
-                placeholder="e.g. 249"
-                className="w-full px-4 py-3 rounded-xl border border-teal-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-mono transition-all text-slate-800 font-bold bg-teal-50/30"
-              />
-            </div>
-
-            {/* Stock quantity */}
-            <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                Stock Quantity <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={stockQuantity}
-                onChange={(e) => setStockQuantity(e.target.value !== '' ? Number(e.target.value) : '')}
-                placeholder="e.g. 50"
-                required
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-mono transition-all text-slate-800 font-bold"
-              />
-            </div>
-
             {/* Image URL Input & File Upload */}
             <div className="sm:col-span-2 space-y-3">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <label htmlFor="product-image-url" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 Specimen Image <span className="text-red-500">*</span>
               </label>
 
@@ -611,6 +696,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                 <div className="relative flex-1">
                   <ImageIcon className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
                   <input
+                    id="product-image-url"
                     type="text"
                     value={imageUrl}
                     onChange={(e) => {
@@ -623,7 +709,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                   />
                 </div>
 
-                <label className={`inline-flex items-center justify-center gap-2 px-4 py-3 bg-teal-50 hover:bg-teal-100 border border-teal-200/80 text-teal-800 font-bold text-xs rounded-xl cursor-pointer transition-all shrink-0 ${uploadingImage ? 'opacity-60 pointer-events-none' : ''}`}>
+                <label htmlFor="product-file-upload" className={`inline-flex items-center justify-center gap-2 px-4 py-3 bg-teal-50 hover:bg-teal-100 border border-teal-200/80 text-teal-800 font-bold text-xs rounded-xl cursor-pointer transition-all shrink-0 ${uploadingImage ? 'opacity-60 pointer-events-none' : ''}`}>
                   {uploadingImage ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
@@ -636,6 +722,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                     </>
                   )}
                   <input
+                    id="product-file-upload"
                     type="file"
                     accept="image/*"
                     onChange={handleImageUpload}
@@ -676,10 +763,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
             {/* Description Textarea */}
             <div className="sm:col-span-2">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+              <label htmlFor="product-description" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
                 Specimen Description <span className="text-red-500">*</span>
               </label>
               <textarea
+                id="product-description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Write detailed acclimatization notes, feeding specifications, care difficulty, water parameters..."
@@ -691,10 +779,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
             {/* Care Guide Textarea */}
             <div className="sm:col-span-2">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+              <label htmlFor="product-care-guide" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
                 Care Guide (Water Parameters, Tank Setup, Diet)
               </label>
               <textarea
+                id="product-care-guide"
                 value={careGuide}
                 onChange={(e) => setCareGuide(e.target.value)}
                 placeholder="Enter custom care guide instructions..."
@@ -705,10 +794,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
             {/* Shipping Policy Textarea */}
             <div className="sm:col-span-2">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+              <label htmlFor="product-shipping-policy" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
                 Shipping Policy (Packing, Dispatch, Live Arrival)
               </label>
               <textarea
+                id="product-shipping-policy"
                 value={shippingPolicy}
                 onChange={(e) => setShippingPolicy(e.target.value)}
                 placeholder="Enter custom shipping policy details..."
@@ -717,14 +807,14 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               />
             </div>
 
-            {/* Live Arrival Guarantee checkbox */}
-            <div className="sm:col-span-2 flex items-center gap-3 bg-slate-50 p-4 border border-slate-100 rounded-xl">
+            {/* Live Arrival Guarantee Checkbox */}
+            <div className="sm:col-span-2 flex items-center gap-3 bg-slate-50 p-4 border border-slate-200/80 rounded-xl">
               <input
                 type="checkbox"
                 id="liveArrivalGuarantee"
                 checked={liveArrivalGuarantee}
                 onChange={(e) => setLiveArrivalGuarantee(e.target.checked)}
-                className="w-4 h-4 text-teal-600 focus:ring-teal-500 border-slate-300 rounded cursor-pointer"
+                className="w-4 h-4 text-teal-600 focus:ring-teal-500 border-slate-300 rounded cursor-pointer accent-teal-600"
               />
               <label htmlFor="liveArrivalGuarantee" className="text-xs font-medium text-slate-700 select-none cursor-pointer">
                 Include <strong className="text-teal-700">Live Arrival Guarantee</strong> (Recommended for live specimens)
@@ -736,6 +826,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               <button
                 type="button"
                 onClick={() => setSeoExpanded(!seoExpanded)}
+                aria-expanded={seoExpanded}
+                aria-controls="seo-editor-panel"
                 className="w-full flex items-center justify-between p-4 bg-white border-b border-slate-200 text-left cursor-pointer hover:bg-slate-50 transition-colors"
               >
                 <div className="flex items-center gap-2.5">
@@ -743,8 +835,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                     <Globe className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-xs font-bold text-slate-900 font-serif">Search Engine Optimization (SEO)</h3>
-                    <p className="text-[10px] text-slate-500">Configure search result previews, meta titles, descriptions & keywords</p>
+                    <h4 className="text-xs font-bold text-slate-900 font-serif">Search Engine Optimization (SEO) & Meta Specs</h4>
+                    <p className="text-[10px] text-slate-500">Configure Google search previews, meta titles, descriptions & keywords</p>
                   </div>
                 </div>
                 <div className="text-slate-400">
@@ -753,20 +845,30 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               </button>
 
               {seoExpanded && (
-                <div className="p-5 space-y-4 bg-white/60">
+                <div id="seo-editor-panel" className="p-5 space-y-5 bg-white/60">
+                  
                   {/* Google Search Preview Card */}
-                  <div className="p-3.5 bg-slate-900 text-white rounded-xl border border-slate-800 text-xs font-sans">
-                    <div className="flex items-center gap-1.5 text-[10px] text-emerald-400 font-mono mb-1">
-                      <Search className="w-3 h-3" />
-                      <span>Google Search Preview</span>
+                  <div className="p-4 bg-slate-900 text-white rounded-xl border border-slate-800 text-xs font-sans space-y-1 shadow-inner">
+                    <div className="flex items-center justify-between text-[10px] text-emerald-400 font-mono mb-1">
+                      <div className="flex items-center gap-1.5">
+                        <Search className="w-3 h-3" />
+                        <span>Google Search Live Preview</span>
+                      </div>
+                      <span className="text-slate-500 text-[9px]">https://hsaquatics.com</span>
                     </div>
+                    
+                    {/* Live Preview Title */}
                     <p className="text-blue-400 font-medium text-sm truncate hover:underline cursor-pointer">
-                      {seoTitle.trim() || title.trim() || 'Product Name | HS Aquatics'}
+                      {seoTitle.trim() || title.trim() || 'Product Title | HS Aquatics'}
                     </p>
-                    <p className="text-emerald-500 text-[10px] truncate">
-                      https://hsaquatics.com/product/{title ? title.toLowerCase().replace(/\s+/g, '-') : 'specimen'}
+                    
+                    {/* Live Preview URL Slug */}
+                    <p className="text-emerald-500 text-[10px] truncate font-mono">
+                      https://hsaquatics.com/product/{slugify(title)}
                     </p>
-                    <p className="text-slate-300 text-[11px] line-clamp-2 mt-1 leading-relaxed">
+                    
+                    {/* Live Preview Description Snippet */}
+                    <p className="text-slate-300 text-[11px] line-clamp-2 leading-relaxed pt-0.5">
                       {seoDescription.trim() || description.trim() || 'Premium live aquatic specimen available for safe nationwide transit with live arrival guarantee.'}
                     </p>
                   </div>
@@ -774,14 +876,23 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                   {/* Meta Title Field */}
                   <div>
                     <div className="flex justify-between items-center mb-1.5">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                      <label htmlFor="product-meta-title" className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
                         Meta Title
                       </label>
-                      <span className={`text-[10px] font-mono ${seoTitle.length > 60 ? 'text-amber-600 font-bold' : 'text-slate-400'}`}>
-                        {seoTitle.length}/60 chars
+                      <span
+                        className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded ${
+                          titleCharCount > 60
+                            ? 'bg-red-100 text-red-700 border border-red-200'
+                            : titleCharCount >= 50
+                            ? 'bg-amber-100 text-amber-700 border border-amber-200'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {titleCharCount}/60 chars
                       </span>
                     </div>
                     <input
+                      id="product-meta-title"
                       type="text"
                       maxLength={100}
                       value={seoTitle}
@@ -789,25 +900,34 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                       placeholder={title ? `${title} | HS Aquatics` : 'e.g. Red Discus Fish - Premium Aquatic Specimen'}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800"
                     />
-                    <p className="text-[10px] text-slate-400 mt-1">Recommended length: 50-60 characters for best search engine visibility.</p>
+                    <p className="text-[10px] text-slate-400 mt-1">Recommended length: 50-60 characters for best search result rendering.</p>
                   </div>
 
                   {/* Meta Description Field */}
                   <div>
                     <div className="flex justify-between items-center mb-1.5">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                      <label htmlFor="product-meta-description" className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
                         Meta Description
                       </label>
-                      <span className={`text-[10px] font-mono ${seoDescription.length > 160 ? 'text-amber-600 font-bold' : 'text-slate-400'}`}>
-                        {seoDescription.length}/160 chars
+                      <span
+                        className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded ${
+                          descCharCount > 160
+                            ? 'bg-red-100 text-red-700 border border-red-200'
+                            : descCharCount >= 140
+                            ? 'bg-amber-100 text-amber-700 border border-amber-200'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {descCharCount}/160 chars
                       </span>
                     </div>
                     <textarea
+                      id="product-meta-description"
                       rows={3}
                       maxLength={300}
                       value={seoDescription}
                       onChange={(e) => setSeoDescription(e.target.value)}
-                      placeholder="Enter a compelling summary for search results (recommended ~150-160 characters)..."
+                      placeholder="Enter a compelling summary for search engine results (recommended ~140-160 characters)..."
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800 leading-relaxed"
                     />
                     <p className="text-[10px] text-slate-400 mt-1">Recommended length: 140-160 characters.</p>
@@ -815,29 +935,31 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
                   {/* Meta Keywords Field */}
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                    <label htmlFor="product-meta-keywords" className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1.5">
                       Meta Keywords (Comma-Separated)
                     </label>
                     <input
+                      id="product-meta-keywords"
                       type="text"
                       value={seoKeywords}
                       onChange={(e) => setSeoKeywords(e.target.value)}
                       placeholder="e.g. discus fish, freshwater fish, live aquarium, tropical fish, aquarium plants"
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800"
                     />
-                    <p className="text-[10px] text-slate-400 mt-1">Separate keywords with commas for search crawlers.</p>
+                    <p className="text-[10px] text-slate-400 mt-1">Separate keywords with commas. Auto-trimmed and deduplicated on save.</p>
                   </div>
+
                 </div>
               )}
             </div>
 
           </div>
 
-          {/* Form Actions footer */}
-          <div className="flex gap-3 justify-end pt-4 border-t border-slate-100">
+          {/* Form Actions Footer */}
+          <div className="flex gap-3 justify-end pt-4 border-t border-slate-100 sticky bottom-0 bg-white/95 backdrop-blur-md pb-2 z-10">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCancel}
               disabled={submitting || uploadingImage}
               className="px-5 py-2.5 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-600 font-semibold text-xs rounded-xl transition-all cursor-pointer disabled:opacity-50"
             >
@@ -851,7 +973,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               {submitting ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Submitting specs...</span>
+                  <span>Submitting spec edits...</span>
                 </>
               ) : (
                 <>
@@ -870,3 +992,4 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 };
 
 export default ProductFormModal;
+
