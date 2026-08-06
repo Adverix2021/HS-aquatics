@@ -165,17 +165,6 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
 
   // --- SHIPPING VIEW ---
   if (section === 'Shipping') {
-    const [selectedRegion, setSelectedRegion] = useState('Delhi / NCR');
-
-    const stateShippingInfo: Record<string, { days: string; cost: number; method: string }> = {
-      'Delhi / NCR': { days: 'Same-day or 1 Day', cost: 250, method: 'Direct Air-Conditioned Courier' },
-      'Mumbai & West': { days: '1 - 2 Days', cost: 250, method: 'Next-Flight Cargo Express' },
-      'Bengaluru & South': { days: '1 - 2 Days', cost: 250, method: 'Next-Flight Cargo Express' },
-      'Chennai & South': { days: '1 - 2 Days', cost: 250, method: 'Next-Flight Cargo Express' },
-      'Kolkata & East': { days: '1 - 2 Days', cost: 250, method: 'Next-Flight Cargo Express' },
-      'Rest of India': { days: '2 Days Max', cost: 250, method: 'Premium Insulated Air Freight' }
-    };
-
     return (
       <div className="w-full max-w-4xl mx-auto px-4 py-4 space-y-12">
         {/* Header */}
@@ -228,46 +217,6 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
                 <li>HS Aquatics reserves the right to cancel any order due to stock availability or unforeseen circumstances. In such cases, a full refund or store credit will be issued.</li>
               </ul>
             </div>
-          </div>
-        </div>
-
-        {/* Pan-India Flat ₹250 Shipping Rates Schedule */}
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-            <div>
-              <div className="flex items-center gap-2">
-                <Truck className="w-5 h-5 text-blue-600" />
-                <h3 className="font-serif text-lg text-slate-900 font-semibold">Flat Pan-India Air Express Shipping</h3>
-              </div>
-              <p className="text-xs text-slate-500 mt-1">
-                Standardized ₹250 insulated air freight rate applied across all states in India.
-              </p>
-            </div>
-            <div className="bg-blue-50 border border-blue-200 px-4 py-2 rounded-xl text-right shrink-0">
-              <span className="text-[10px] text-blue-600 uppercase tracking-widest font-bold block">Standard Flat Rate</span>
-              <span className="font-mono text-xl font-bold text-blue-700">₹250</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            {Object.entries(stateShippingInfo).map(([region, info]) => (
-              <div 
-                key={region}
-                className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 hover:border-blue-300 transition-all space-y-2"
-              >
-                <div className="flex items-center justify-between">
-                  <h4 className="font-display font-bold text-xs text-slate-800">{region}</h4>
-                  <span className="font-mono text-xs font-bold text-blue-600">₹{info.cost}</span>
-                </div>
-                <div className="text-[11px] text-slate-500 space-y-0.5">
-                  <p className="flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                    <span>Est. Transit: <strong>{info.days}</strong></span>
-                  </p>
-                  <p className="text-[10px] text-slate-400 font-mono">{info.method}</p>
-                </div>
-              </div>
-            ))}
           </div>
         </div>
 

@@ -7,10 +7,8 @@ import {
   Minus, 
   ShoppingBag, 
   Droplets, 
-  ShieldCheck, 
   Truck, 
   Tag, 
-  Sparkles,
   Info,
   Layers
 } from 'lucide-react';
@@ -229,12 +227,6 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
               )}
             </motion.div>
 
-            {/* Float badges on main image */}
-            <span className="absolute top-4 left-4 bg-slate-200/95 border border-slate-300 text-[#0A5F73] text-[10px] font-display uppercase tracking-widest px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 shadow-sm">
-              <Sparkles className="w-3.5 h-3.5 text-[#0A5F73] animate-pulse" />
-              Elite Specimen
-            </span>
-
             {/* Custom stock indicators */}
             <span className={`absolute top-4 right-4 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-display uppercase tracking-widest font-semibold border shadow-sm ${
               item.inStock 
@@ -341,18 +333,6 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                   </span>
                 </div>
               )}
-            </div>
-
-            {/* Key Quality Assurances */}
-            <div className="space-y-3 mb-8">
-              <div className="flex items-center gap-2.5 text-xs text-slate-600">
-                <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                <span>Passed strict 14-day anti-pathogen quarantine regimen.</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-xs text-slate-600">
-                <Truck className="w-4 h-4 text-[#0A5F73]" />
-                <span>Insulated climate-packing with continuous gel/heat packs.</span>
-              </div>
             </div>
           </div>
 

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, ShoppingBag, Plus, Minus, Trash2, ShieldAlert, CheckCircle2, Sparkles, Ticket, Check, AlertCircle } from 'lucide-react';
+import { X, ShoppingBag, Plus, Minus, Trash2, CheckCircle2, Sparkles, Ticket, Check, AlertCircle, Truck } from 'lucide-react';
 import { CatalogItem, calculateBulkPrice } from '../lib/catalog';
 import AnimatedButton from './AnimatedButton';
 import { useCart } from '../context/CartContext';
+import ShippingInfoModal from './ShippingInfoModal';
 
 interface CartItem {
   item: CatalogItem;
@@ -33,6 +34,7 @@ export default function Cart({
   const [promoInput, setPromoInput] = useState('');
   const [promoLoading, setPromoLoading] = useState(false);
   const [promoMsg, setPromoMsg] = useState<{ success: boolean; text: string } | null>(null);
+  const [isShippingModalOpen, setIsShippingModalOpen] = useState(false);
 
   // Constant shipping fee
   const SHIPPING_FEE = 250;
@@ -209,14 +211,6 @@ export default function Cart({
             {/* Footer Summary (Sticky at bottom) */}
             {cartItems.length > 0 && (
               <div className="p-6 border-t border-slate-200 bg-slate-50/80 space-y-4">
-                {/* Packing Warning */}
-                <div className="bg-blue-50 border border-blue-100 rounded-xl p-3.5 flex items-start gap-2.5">
-                  <ShieldAlert className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                  <p className="text-[10px] text-slate-600 leading-normal font-light">
-                    This order includes live acclimated fauna. They will be packed in <strong>99% pure medical oxygen cylinders</strong> inside thermal Styrofoam box cooling blocks.
-                  </p>
-                </div>
-
                 {/* Promo Code Input Section */}
                 <div className="pt-1">
                   {appliedCoupon ? (
@@ -278,24 +272,12 @@ export default function Cart({
                     <span className="font-mono">₹{stats.rawTotal}</span>
                   </div>
 
-                  {stats.savings > 0 && (
-                    <div className="flex justify-between text-xs text-emerald-600">
-                      <span>Refined Bulk Savings</span>
-                      <span className="font-mono">-₹{stats.savings}</span>
-                    </div>
-                  )}
-
                   {stats.couponDiscount > 0 && (
                     <div className="flex justify-between text-xs text-emerald-600 font-semibold">
                       <span>Coupon Discount ({appliedCoupon?.code})</span>
                       <span className="font-mono">-₹{stats.couponDiscount.toFixed(2)}</span>
                     </div>
                   )}
-
-                  <div className="flex justify-between text-xs text-slate-500">
-                    <span>Pan-India Insulated Air Shipping</span>
-                    <span className="font-mono text-slate-800 font-semibold">₹{stats.shippingFee}</span>
-                  </div>
 
                   <div className="flex justify-between text-xs text-slate-500">
                     <span>30mm Styrofoam Box & Pure Oxygen</span>
@@ -307,6 +289,21 @@ export default function Cart({
                     <span className="font-mono text-xl font-bold text-blue-600">
                       ₹{stats.grandTotal.toFixed(2)}
                     </span>
+                  </div>
+
+                  {/* Shipping Info Trigger Link */}
+                  <div className="pt-2 flex items-center justify-between text-xs text-slate-500 border-t border-slate-200/60">
+                    <span className="flex items-center gap-1.5">
+                      <Truck className="w-3.5 h-3.5 text-teal-600" />
+                      <span>Shipping calculated at checkout</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsShippingModalOpen(true)}
+                      className="text-teal-600 hover:text-teal-700 font-semibold underline underline-offset-2 transition-colors cursor-pointer"
+                    >
+                      View Shipping Rates & Info
+                    </button>
                   </div>
                 </div>
 
@@ -332,6 +329,12 @@ export default function Cart({
           </motion.div>
         </>
       )}
+
+      {/* Shipping Information Modal */}
+      <ShippingInfoModal
+        isOpen={isShippingModalOpen}
+        onClose={() => setIsShippingModalOpen(false)}
+      />
     </AnimatePresence>
   );
 }

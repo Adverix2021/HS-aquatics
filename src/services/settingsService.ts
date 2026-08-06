@@ -23,7 +23,7 @@ export const DEFAULT_SHIPPING_POLICY = `🚚 HS-Aquatics Pan-India Shipping Poli
 
 1. Climate-Controlled Packing: All live aquatic specimens are professionally packed in double-sealed, oxygenated heavy-duty bags insulated inside custom molded Styrofoam boxes. Heat packs or gel cold packs are added according to seasonal weather forecasts.
 
-2. Transit Time & Air Cargo Dispatch: Live orders are dispatched via express air cargo / priority courier to ensure delivery within 24–48 hours nationwide across India.
+2. Transit Time & Air Cargo Dispatch: Live orders are dispatched via express air cargo / priority courier to ensure delivery within 24–72 hours (48 to 72 hours depending on region) nationwide across India.
 
 3. Live Arrival Guarantee (D.O.A. Claim):
    - In the rare event of Dead On Arrival (D.O.A.), we offer a 100% refund or store credit for the affected specimen.
