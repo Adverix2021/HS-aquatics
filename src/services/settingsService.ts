@@ -146,3 +146,38 @@ export async function applyGlobalShippingPolicyToAllProducts(
 
   return { updatedCount };
 }
+
+/**
+ * Admin Utility: Enable bulk discounts for all existing products in Firestore via writeBatch()
+ */
+export async function enableBulkDiscountForAllProducts(): Promise<{ updatedCount: number }> {
+  const productsRef = collection(db, 'products');
+  const snapshot = await getDocs(productsRef);
+
+  if (snapshot.empty) {
+    return { updatedCount: 0 };
+  }
+
+  const docs = snapshot.docs;
+  const chunkSize = 400; // Batch limit is 500; 400 is safe
+  let updatedCount = 0;
+
+  for (let i = 0; i < docs.length; i += chunkSize) {
+    const chunk = docs.slice(i, i + chunkSize);
+    const batch = writeBatch(db);
+
+    chunk.forEach((docSnap) => {
+      batch.update(docSnap.ref, {
+        hasBulkDiscount: true,
+        bulkQuantity: 12,
+        bulkDiscountPercentage: 10
+      });
+    });
+
+    await batch.commit();
+    updatedCount += chunk.length;
+  }
+
+  return { updatedCount };
+}
+
