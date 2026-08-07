@@ -27,6 +27,7 @@ import { processPayment } from '../../lib/payment';
 import FishIllustration from '../../components/FishIllustrations';
 import AnimatedButton from '../../components/AnimatedButton';
 import UpiCheckoutModal from '../../components/UpiCheckoutModal';
+import { subscribeStoreConfig } from '../../services/settingsService';
 
 export default function CartPage() {
   const {
@@ -61,11 +62,21 @@ export default function CartPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingStatus, setProcessingStatus] = useState('');
   const [receipt, setReceipt] = useState<{ success: boolean; transactionId?: string; error?: string } | null>(null);
+  const [globalBulkDiscountsEnabled, setGlobalBulkDiscountsEnabled] = useState(true);
+
+  React.useEffect(() => {
+    const unsub = subscribeStoreConfig((config) => {
+      if (config.globalBulkDiscountsEnabled !== undefined) {
+        setGlobalBulkDiscountsEnabled(config.globalBulkDiscountsEnabled);
+      }
+    });
+    return () => unsub();
+  }, []);
 
   // Calculate prices using the bulk pricing rules
   const subtotal = React.useMemo(() => {
-    return cartItems.reduce((acc, curr) => acc + calculateBulkPrice(curr.item, curr.quantity), 0);
-  }, [cartItems]);
+    return cartItems.reduce((acc, curr) => acc + calculateBulkPrice(curr.item, curr.quantity, globalBulkDiscountsEnabled), 0);
+  }, [cartItems, globalBulkDiscountsEnabled]);
 
   const shippingFee = 0;
   const couponDiscount = React.useMemo(() => Math.min(subtotal, discountAmount), [subtotal, discountAmount]);
@@ -256,11 +267,12 @@ export default function CartPage() {
                 <div className="space-y-4 divide-y divide-slate-100">
                   {cartItems.map(({ item, quantity }) => {
                     const lineRawTotal = item.price * quantity;
-                    const lineActualTotal = calculateBulkPrice(item, quantity);
+                    const lineActualTotal = calculateBulkPrice(item, quantity, globalBulkDiscountsEnabled);
                     const hasDiscount = lineRawTotal > lineActualTotal;
                     const bQty = item.bulkQuantity && Number(item.bulkQuantity) > 0 ? Number(item.bulkQuantity) : 12;
                     const bPct = item.bulkDiscountPercentage && Number(item.bulkDiscountPercentage) > 0 ? Number(item.bulkDiscountPercentage) : 10;
                     const isBulkDiscountApplied = Boolean(
+                      globalBulkDiscountsEnabled &&
                       item.hasBulkDiscount &&
                       quantity >= bQty
                     );

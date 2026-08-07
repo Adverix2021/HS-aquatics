@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, ShoppingBag, Plus, Minus, Trash2, CheckCircle2, Sparkles, Ticket, Check, AlertCircle, Truck } from 'lucide-react';
 import { CatalogItem, calculateBulkPrice } from '../lib/catalog';
 import AnimatedButton from './AnimatedButton';
 import { useCart } from '../context/CartContext';
 import ShippingInfoModal from './ShippingInfoModal';
+import { subscribeStoreConfig } from '../services/settingsService';
 
 interface CartItem {
   item: CatalogItem;
@@ -35,6 +36,16 @@ export default function Cart({
   const [promoLoading, setPromoLoading] = useState(false);
   const [promoMsg, setPromoMsg] = useState<{ success: boolean; text: string } | null>(null);
   const [isShippingModalOpen, setIsShippingModalOpen] = useState(false);
+  const [globalBulkDiscountsEnabled, setGlobalBulkDiscountsEnabled] = useState(true);
+
+  useEffect(() => {
+    const unsub = subscribeStoreConfig((config) => {
+      if (config.globalBulkDiscountsEnabled !== undefined) {
+        setGlobalBulkDiscountsEnabled(config.globalBulkDiscountsEnabled);
+      }
+    });
+    return () => unsub();
+  }, []);
 
   // Constant shipping fee
   const SHIPPING_FEE = 250;
@@ -46,7 +57,7 @@ export default function Cart({
 
     cartItems.forEach(({ item, quantity }) => {
       rawTotal += item.price * quantity;
-      actualTotal += calculateBulkPrice(item, quantity);
+      actualTotal += calculateBulkPrice(item, quantity, globalBulkDiscountsEnabled);
     });
 
     const savings = rawTotal - actualTotal;
@@ -139,11 +150,12 @@ export default function Cart({
               ) : (
                 cartItems.map(({ item, quantity }) => {
                   const itemRawTotal = item.price * quantity;
-                  const itemActualTotal = calculateBulkPrice(item, quantity);
+                  const itemActualTotal = calculateBulkPrice(item, quantity, globalBulkDiscountsEnabled);
                   const hasDiscount = itemRawTotal > itemActualTotal;
                   const bQty = item.bulkQuantity && Number(item.bulkQuantity) > 0 ? Number(item.bulkQuantity) : 12;
                   const bPct = item.bulkDiscountPercentage && Number(item.bulkDiscountPercentage) > 0 ? Number(item.bulkDiscountPercentage) : 10;
                   const isBulkDiscountApplied = Boolean(
+                    globalBulkDiscountsEnabled &&
                     item.hasBulkDiscount &&
                     quantity >= bQty
                   );
