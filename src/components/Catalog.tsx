@@ -41,6 +41,9 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
             description: p.description,
             careGuide: p.careGuide,
             shippingPolicy: p.shippingPolicy,
+            hasBulkDiscount: Boolean(p.hasBulkDiscount),
+            bulkQuantity: p.bulkQuantity ? Number(p.bulkQuantity) : undefined,
+            bulkDiscountPercentage: p.bulkDiscountPercentage ? Number(p.bulkDiscountPercentage) : undefined,
           }));
           setCatalogItems(mapped);
         }
@@ -171,7 +174,7 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
           Luxury {currentSection} Collection
         </h2>
         <p className="mt-3 text-sm text-slate-600 max-w-xl leading-relaxed">
-          Ethically sourced, carefully acclimated, and shipped via climate-controlled air transport to guarantee peak health and vitality.
+          Ethically sourced and shipped via climate-controlled air transport to guarantee peak health and vitality.
         </p>
       </div>
 

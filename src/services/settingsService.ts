@@ -11,6 +11,7 @@ import {
 
 export interface StoreConfig {
   globalShippingPolicy?: string;
+  globalBulkDiscountsEnabled?: boolean;
   updatedAt?: string;
 }
 
@@ -40,13 +41,18 @@ export async function fetchStoreConfig(): Promise<StoreConfig> {
     const docSnap = await getDoc(docRef);
 
     if (docSnap.exists()) {
-      return docSnap.data() as StoreConfig;
+      const data = docSnap.data();
+      return {
+        ...data,
+        globalShippingPolicy: data.globalShippingPolicy || DEFAULT_SHIPPING_POLICY,
+        globalBulkDiscountsEnabled: data.globalBulkDiscountsEnabled !== undefined ? Boolean(data.globalBulkDiscountsEnabled) : true,
+      } as StoreConfig;
     } else {
-      return { globalShippingPolicy: DEFAULT_SHIPPING_POLICY };
+      return { globalShippingPolicy: DEFAULT_SHIPPING_POLICY, globalBulkDiscountsEnabled: true };
     }
   } catch (err) {
     console.error('Error fetching storeConfig from Firestore:', err);
-    return { globalShippingPolicy: DEFAULT_SHIPPING_POLICY };
+    return { globalShippingPolicy: DEFAULT_SHIPPING_POLICY, globalBulkDiscountsEnabled: true };
   }
 }
 
@@ -62,9 +68,14 @@ export function subscribeStoreConfig(
     docRef,
     (snapshot) => {
       if (snapshot.exists()) {
-        onData(snapshot.data() as StoreConfig);
+        const data = snapshot.data();
+        onData({
+          ...data,
+          globalShippingPolicy: data.globalShippingPolicy || DEFAULT_SHIPPING_POLICY,
+          globalBulkDiscountsEnabled: data.globalBulkDiscountsEnabled !== undefined ? Boolean(data.globalBulkDiscountsEnabled) : true,
+        } as StoreConfig);
       } else {
-        onData({ globalShippingPolicy: DEFAULT_SHIPPING_POLICY });
+        onData({ globalShippingPolicy: DEFAULT_SHIPPING_POLICY, globalBulkDiscountsEnabled: true });
       }
     },
     (err) => {
@@ -83,6 +94,21 @@ export async function saveGlobalShippingPolicy(policyText: string): Promise<void
     docRef,
     {
       globalShippingPolicy: policyText,
+      updatedAt: new Date().toISOString()
+    },
+    { merge: true }
+  );
+}
+
+/**
+ * Save or update global bulk discounts master switch in settings/storeConfig
+ */
+export async function saveGlobalBulkDiscountsEnabled(enabled: boolean): Promise<void> {
+  const docRef = doc(db, 'settings', 'storeConfig');
+  await setDoc(
+    docRef,
+    {
+      globalBulkDiscountsEnabled: Boolean(enabled),
       updatedAt: new Date().toISOString()
     },
     { merge: true }

@@ -196,6 +196,7 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
                 <li>Shipping dates are scheduled based on weather conditions and courier availability.</li>
                 <li>Customers must provide an accurate shipping address and contact number.</li>
                 <li>HS Aquatics is not responsible for delays caused by courier services, natural disasters, or unforeseen circumstances.</li>
+                <li className="font-semibold text-rose-600">We don't provide DOA on shipping by courier services.</li>
               </ul>
             </div>
           </div>
@@ -393,6 +394,7 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
                     <h4 className="font-serif text-sm font-semibold text-red-800">DOA Claims Not Accepted If:</h4>
                   </div>
                   <ul className="space-y-2 text-xs text-slate-600 pl-4 list-disc">
+                    <li className="font-semibold text-red-700">We don't provide DOA on shipping by courier services.</li>
                     <li>No unboxing video is provided.</li>
                     <li>The claim is made after 1 hours of delivery.</li>
                     <li>The fish has been removed from the bag before documentation.</li>
@@ -668,7 +670,7 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
           
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {[
-              { title: 'Healthy Freshwater Ornamental Fish', desc: 'Expertly acclimated and selected specimens for your tank.', icon: Award },
+              { title: 'Healthy Freshwater Ornamental Fish', desc: 'Expertly selected specimens for your tank.', icon: Award },
               { title: 'Premium Shrimps & Rare Species', desc: 'Beautiful dwarf shrimp varieties and delicate high-grade lines.', icon: Compass },
               { title: 'Aquatic Plants', desc: 'Tissue culture, potted, and rare stem plants for any aquascape.', icon: Heart },
               { title: 'L-Series Plecos & Rare Catfish', desc: 'Stunning and sought-after exotic catfish varieties.', icon: Star },

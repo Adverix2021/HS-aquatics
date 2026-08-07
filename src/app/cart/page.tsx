@@ -18,7 +18,8 @@ import {
   QrCode,
   Ticket,
   Check,
-  X
+  X,
+  Tag
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { calculateBulkPrice } from '../../lib/catalog';
@@ -66,11 +67,11 @@ export default function CartPage() {
     return cartItems.reduce((acc, curr) => acc + calculateBulkPrice(curr.item, curr.quantity), 0);
   }, [cartItems]);
 
-  const shippingFee = React.useMemo(() => (cartItems.length > 0 ? 250 : 0), [cartItems]);
+  const shippingFee = 0;
   const couponDiscount = React.useMemo(() => Math.min(subtotal, discountAmount), [subtotal, discountAmount]);
   const subtotalAfterCoupon = React.useMemo(() => Math.max(0, subtotal - couponDiscount), [subtotal, couponDiscount]);
-  const tax = React.useMemo(() => subtotalAfterCoupon * 0.08, [subtotalAfterCoupon]);
-  const grandTotal = React.useMemo(() => subtotalAfterCoupon + shippingFee + tax, [subtotalAfterCoupon, shippingFee, tax]);
+  const tax = 0;
+  const grandTotal = subtotalAfterCoupon;
 
   const handleApplyPromoCode = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -231,7 +232,7 @@ export default function CartPage() {
                 </div>
                 <h3 className="font-serif text-lg text-slate-800">Your cart is empty</h3>
                 <p className="text-xs text-slate-500 mt-1 max-w-xs leading-normal">
-                  You haven't queued any acclimated aquatic life. Browse our catalog and secure specimens first.
+                  You haven't queued any aquatic life. Browse our catalog and secure specimens first.
                 </p>
                 <a
                   href="/fish"
@@ -257,6 +258,12 @@ export default function CartPage() {
                     const lineRawTotal = item.price * quantity;
                     const lineActualTotal = calculateBulkPrice(item, quantity);
                     const hasDiscount = lineRawTotal > lineActualTotal;
+                    const isBulkDiscountApplied = Boolean(
+                      item.hasBulkDiscount &&
+                      item.bulkQuantity &&
+                      item.bulkDiscountPercentage &&
+                      quantity >= item.bulkQuantity
+                    );
 
                     return (
                       <div 
@@ -278,6 +285,14 @@ export default function CartPage() {
                             <div className="text-xs text-slate-500 mt-0.5 font-mono">
                               ₹{item.price} each {item.metadata ? `• Size: ${item.metadata}` : ''}
                             </div>
+
+                            {/* Bulk Savings Badge */}
+                            {isBulkDiscountApplied && (
+                              <div className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200/90 px-2.5 py-0.5 rounded-full text-[10px] font-bold mt-1.5 shadow-2xs">
+                                <Sparkles className="w-3 h-3 text-emerald-600 shrink-0" />
+                                <span>{item.bulkDiscountPercentage}% Bulk Savings Applied!</span>
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -417,8 +432,13 @@ export default function CartPage() {
 
                 <div className="space-y-2.5 text-xs text-slate-500 font-mono">
                   <div className="flex justify-between">
-                    <span>Acclimated Livestock Subtotal</span>
+                    <span>Livestock Subtotal</span>
                     <span className="text-slate-800">₹{subtotal.toFixed(2)}</span>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <span>Packaging Fee</span>
+                    <span className="text-emerald-600 font-semibold">FREE</span>
                   </div>
 
                   {couponDiscount > 0 && (
@@ -428,25 +448,23 @@ export default function CartPage() {
                     </div>
                   )}
 
-                  <div className="flex justify-between">
-                    <span>Pan-India Insulated Air Shipping</span>
-                    <span className="text-slate-800 font-semibold">₹{shippingFee}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Insulated Shipping Styrofoam Box</span>
-                    <span className="text-emerald-600 font-medium">FREE</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Estimated Air Freight GST/Tax (8%)</span>
-                    <span className="text-slate-800">₹{tax.toFixed(2)}</span>
-                  </div>
-                  
                   <div className="pt-3 border-t border-slate-100 flex justify-between items-baseline font-sans">
-                    <span className="text-sm font-semibold text-slate-800">Grand Cargo Total</span>
+                    <span className="text-sm font-semibold text-slate-800">Grand Total</span>
                     <span className="font-mono text-xl font-bold text-blue-600">
                       ₹{grandTotal.toFixed(2)}
                     </span>
                   </div>
+                </div>
+
+                {/* Shipping Charges Notice */}
+                <div className="p-3.5 bg-blue-50/90 border border-blue-200/80 rounded-xl text-blue-950 text-xs space-y-1">
+                  <div className="flex items-center gap-2 font-bold text-blue-900">
+                    <Truck className="w-4 h-4 text-blue-600 shrink-0" />
+                    <span>Shipping Charges Notice</span>
+                  </div>
+                  <p className="text-[11px] text-blue-900/90 leading-relaxed font-sans">
+                    You will be contacted via <strong>WhatsApp or phone call</strong> for your exact shipping charges after placing your order, based on your location and parcel box size.
+                  </p>
                 </div>
 
                 <div className="space-y-2.5 pt-2">

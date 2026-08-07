@@ -3,7 +3,7 @@ import { doc, setDoc, collection } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL, UploadTask } from 'firebase/storage';
 import { db, storage, auth } from '../lib/firebase';
 import { createProduct, updateProduct, fetchCategories, sanitizeFirestorePayload } from '../services/api';
-import { X, Loader2, Save, Sparkles, Image as ImageIcon, Upload, RotateCw, AlertTriangle, Search, Globe, ChevronDown, ChevronUp, CheckCircle2 } from 'lucide-react';
+import { X, Loader2, Save, Sparkles, Image as ImageIcon, Upload, RotateCw, AlertTriangle, Search, Globe, ChevronDown, ChevronUp, CheckCircle2, Tag } from 'lucide-react';
 
 // Native HTML5 Canvas Image Pre-processing Helper (Max 1200px, WebP 0.8 quality)
 const compressImageNative = (file: File, maxDimension = 1200, quality = 0.8): Promise<File> => {
@@ -127,6 +127,9 @@ interface Product {
   imageUrl: string;
   liveArrivalGuarantee: boolean;
   hasLiveArrivalGuarantee?: boolean;
+  hasBulkDiscount?: boolean;
+  bulkQuantity?: number;
+  bulkDiscountPercentage?: number;
   seoTitle?: string;
   seoDescription?: string;
   seoKeywords?: string;
@@ -160,6 +163,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   const [stockQuantity, setStockQuantity] = useState<number | ''>('');
   const [imageUrl, setImageUrl] = useState('');
   const [liveArrivalGuarantee, setLiveArrivalGuarantee] = useState(true);
+
+  // Bulk Discount Fields
+  const [hasBulkDiscount, setHasBulkDiscount] = useState(false);
+  const [bulkQuantity, setBulkQuantity] = useState<number | ''>('');
+  const [bulkDiscountPercentage, setBulkDiscountPercentage] = useState<number | ''>('');
 
   // SEO Fields
   const [seoTitle, setSeoTitle] = useState('');
@@ -203,6 +211,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
         : (product.hasLiveArrivalGuarantee !== undefined ? Boolean(product.hasLiveArrivalGuarantee) : true);
       setLiveArrivalGuarantee(liveFlag);
 
+      // Populate Bulk Discount
+      setHasBulkDiscount(Boolean(product.hasBulkDiscount));
+      setBulkQuantity(product.bulkQuantity !== undefined && product.bulkQuantity !== null ? product.bulkQuantity : '');
+      setBulkDiscountPercentage(product.bulkDiscountPercentage !== undefined && product.bulkDiscountPercentage !== null ? product.bulkDiscountPercentage : '');
+
       // Populate SEO Metadata
       setSeoTitle(product.seoTitle || product.seo?.seoTitle || (product as any).metaTitle || '');
       setSeoDescription(product.seoDescription || product.seo?.seoDescription || (product as any).metaDescription || '');
@@ -221,6 +234,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       setStockQuantity('');
       setImageUrl('');
       setLiveArrivalGuarantee(true);
+      setHasBulkDiscount(false);
+      setBulkQuantity('');
+      setBulkDiscountPercentage('');
       setSeoTitle('');
       setSeoDescription('');
       setSeoKeywords('');
@@ -393,6 +409,17 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       return;
     }
 
+    if (hasBulkDiscount) {
+      if (bulkQuantity === '' || Number(bulkQuantity) <= 0) {
+        setError('Please enter a valid Bulk Quantity Threshold (greater than 0).');
+        return;
+      }
+      if (bulkDiscountPercentage === '' || Number(bulkDiscountPercentage) <= 0 || Number(bulkDiscountPercentage) > 100) {
+        setError('Please enter a valid Discount Percentage between 1 and 100.');
+        return;
+      }
+    }
+
     const specimenId = product?._id || (product as any)?.id;
     if (isEditMode && !specimenId) {
       setError('Document ID Verification Failed: Specimen ID is missing.');
@@ -427,6 +454,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       image: imageUrl.trim(),
       liveArrivalGuarantee: Boolean(liveArrivalGuarantee),
       hasLiveArrivalGuarantee: Boolean(liveArrivalGuarantee),
+      hasBulkDiscount: Boolean(hasBulkDiscount),
+      bulkQuantity: hasBulkDiscount && bulkQuantity !== '' ? Number(bulkQuantity) : null,
+      bulkDiscountPercentage: hasBulkDiscount && bulkDiscountPercentage !== '' ? Number(bulkDiscountPercentage) : null,
       seoTitle: cleanSeoTitle,
       seoDescription: cleanSeoDescription,
       seoKeywords: cleanSeoKeywords,
@@ -636,6 +666,70 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                 required
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-mono transition-all text-slate-800 font-bold"
               />
+            </div>
+
+            {/* Bulk Discount Settings Section */}
+            <div className="sm:col-span-2 border border-amber-200/80 rounded-2xl overflow-hidden bg-amber-50/50 p-4 space-y-3.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center border border-amber-200 shrink-0">
+                    <Tag className="w-4 h-4 text-amber-700" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">Bulk Discount Settings</h4>
+                    <p className="text-[10px] text-slate-500">Offer quantity-based volume discounts to customers</p>
+                  </div>
+                </div>
+                
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={hasBulkDiscount}
+                    onChange={(e) => setHasBulkDiscount(e.target.checked)}
+                    className="w-4 h-4 text-amber-600 focus:ring-amber-500 border-slate-300 rounded cursor-pointer accent-amber-600"
+                  />
+                  <span className="text-xs font-bold text-slate-800">Enable Bulk Discount</span>
+                </label>
+              </div>
+
+              {hasBulkDiscount && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-amber-200/60">
+                  <div>
+                    <label htmlFor="bulk-quantity-threshold" className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                      Bulk Quantity Threshold <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="bulk-quantity-threshold"
+                      type="number"
+                      min="1"
+                      value={bulkQuantity}
+                      onChange={(e) => setBulkQuantity(e.target.value === '' ? '' : Number(e.target.value))}
+                      placeholder="e.g. 6 or 12"
+                      required={hasBulkDiscount}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-xs font-mono font-bold transition-all text-slate-800 bg-white"
+                    />
+                    <p className="text-[10px] text-slate-500 mt-1">Minimum units needed to unlock discount</p>
+                  </div>
+
+                  <div>
+                    <label htmlFor="bulk-discount-percentage" className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                      Discount Percentage (%) <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="bulk-discount-percentage"
+                      type="number"
+                      min="1"
+                      max="100"
+                      value={bulkDiscountPercentage}
+                      onChange={(e) => setBulkDiscountPercentage(e.target.value === '' ? '' : Number(e.target.value))}
+                      placeholder="e.g. 10 or 15"
+                      required={hasBulkDiscount}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-xs font-mono font-bold transition-all text-slate-800 bg-white"
+                    />
+                    <p className="text-[10px] text-slate-500 mt-1">Percentage off subtotal for this item (1-100%)</p>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Categories Selection */}

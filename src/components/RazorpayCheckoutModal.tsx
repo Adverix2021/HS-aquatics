@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import OrderSuccess from './OrderSuccess';
 import {
   X,
   CreditCard,
@@ -13,7 +14,8 @@ import {
   Loader2,
   LogIn,
   Mail,
-  UserCheck
+  UserCheck,
+  Truck
 } from 'lucide-react';
 import { createRazorpayOrder, verifyRazorpayPayment } from '../lib/razorpayFunctions';
 import { auth, googleProvider } from '../lib/firebase';
@@ -310,24 +312,24 @@ export const RazorpayCheckoutModal: React.FC<RazorpayCheckoutModalProps> = ({
           <div className="p-6">
             {/* SUCCESS STATE */}
             {successOrder ? (
-              <div className="text-center py-6 space-y-4">
-                <div className="w-16 h-16 bg-teal-50 text-teal-600 rounded-full flex items-center justify-center mx-auto border border-teal-100">
-                  <CheckCircle className="w-10 h-10" />
-                </div>
-                <h4 className="font-serif text-2xl font-bold text-slate-900">Payment Confirmed!</h4>
-                <p className="text-xs text-slate-600 leading-relaxed max-w-sm mx-auto">
-                  Your order <span className="font-mono font-bold text-teal-700">#{successOrder.slice(0, 8)}</span> has been safely created and verified in Firestore.
-                </p>
-                <p className="text-[11px] text-slate-400">
-                  Our facility team is preparing your triple poly-bag oxygen packing for air transport.
-                </p>
-                <button
-                  onClick={onClose}
-                  className="mt-4 px-6 py-2.5 bg-teal-600 text-white rounded-xl text-xs font-semibold hover:bg-teal-700 transition-colors shadow-sm cursor-pointer"
-                >
-                  Close & View Order
-                </button>
-              </div>
+              <OrderSuccess
+                orderId={successOrder}
+                customerName={shippingAddress.fullName}
+                customerPhone={shippingAddress.phone}
+                customerEmail={shippingAddress.email}
+                shippingAddress={`${shippingAddress.street}, ${shippingAddress.city}, ${shippingAddress.state} - ${shippingAddress.postalCode}`}
+                items={cartItems.map((c) => ({
+                  id: c.item.id,
+                  title: c.item.title || c.item.name,
+                  price: c.item.price,
+                  quantity: c.quantity,
+                  imageUrl: c.item.imageUrl
+                }))}
+                totalAmount={totalAmount}
+                paymentMethod="Razorpay Online"
+                shippingStatus="Pending Quote"
+                onClose={onClose}
+              />
             ) : !currentUser && !isGuest ? (
               /* AUTHENTICATION GATE SCREEN */
               <div className="text-center py-4 space-y-5">
@@ -397,6 +399,17 @@ export const RazorpayCheckoutModal: React.FC<RazorpayCheckoutModalProps> = ({
                     )}
                   </div>
                 )}
+
+                {/* Post-Order Shipping Notice Callout */}
+                <div className="bg-blue-50/90 border border-blue-200/80 rounded-2xl p-3.5 flex items-start gap-3 text-blue-950">
+                  <Truck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <p className="font-bold text-xs text-blue-950">Shipping Charges Notice</p>
+                    <p className="text-[11px] text-blue-900 leading-snug">
+                      You will be contacted via <strong>WhatsApp or phone call</strong> for your exact shipping charges after placing your order, based on your delivery location and parcel box size.
+                    </p>
+                  </div>
+                </div>
 
                 {/* Shipping Details */}
                 <div className="space-y-3">

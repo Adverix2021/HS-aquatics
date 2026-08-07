@@ -7,7 +7,8 @@ import { useAuth } from '../context/AuthContext';
 import { fetchProducts, fetchCategories } from '../services/api';
 import Analytics from './Analytics';
 import KeyStatsCard from '../components/KeyStatsCard';
-import { Package, AlertTriangle, Tags, ShieldCheck, TrendingUp, RefreshCw, ShoppingBag, DollarSign, ArrowRight, Layers } from 'lucide-react';
+import { Package, AlertTriangle, Tags, ShieldCheck, TrendingUp, RefreshCw, ShoppingBag, DollarSign, ArrowRight, Layers, Tag } from 'lucide-react';
+import { subscribeStoreConfig, saveGlobalBulkDiscountsEnabled } from '../services/settingsService';
 
 interface ProductItem {
   id: string;
@@ -37,6 +38,34 @@ export const AdminDashboard: React.FC = () => {
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Global Bulk Discount Master Switch State
+  const [globalBulkDiscountsEnabled, setGlobalBulkDiscountsEnabled] = useState<boolean>(true);
+  const [updatingBulkSwitch, setUpdatingBulkSwitch] = useState(false);
+
+  // Real-time subscription to settings/storeConfig
+  useEffect(() => {
+    const unsubscribe = subscribeStoreConfig((config) => {
+      if (config.globalBulkDiscountsEnabled !== undefined) {
+        setGlobalBulkDiscountsEnabled(config.globalBulkDiscountsEnabled);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const handleToggleGlobalBulkDiscounts = async () => {
+    const nextVal = !globalBulkDiscountsEnabled;
+    try {
+      setUpdatingBulkSwitch(true);
+      setGlobalBulkDiscountsEnabled(nextVal);
+      await saveGlobalBulkDiscountsEnabled(nextVal);
+    } catch (err) {
+      console.error('Failed to update master bulk discount switch:', err);
+      setGlobalBulkDiscountsEnabled(!nextVal);
+    } finally {
+      setUpdatingBulkSwitch(false);
+    }
+  };
 
   // Check Admin Access via AuthContext, localStorage admin tokens, or Firebase Auth
   useEffect(() => {
@@ -226,6 +255,66 @@ export const AdminDashboard: React.FC = () => {
               <div className="px-5 py-3.5 bg-slate-50 rounded-xl border border-slate-100 shrink-0 text-center sm:text-left">
                 <span className="text-[10px] block font-bold text-slate-400 uppercase tracking-wider">Status</span>
                 <span className="text-sm font-semibold text-teal-600">Admin Verified</span>
+              </div>
+            </div>
+
+            {/* Global Master Switch for Store-Wide Bulk Discounts */}
+            <div className="bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-white border border-amber-200/90 rounded-2xl p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6 transition-all">
+              <div className="flex items-start gap-4">
+                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border transition-all ${
+                  globalBulkDiscountsEnabled
+                    ? 'bg-amber-500 text-white border-amber-600 shadow-md shadow-amber-500/20'
+                    : 'bg-slate-100 text-slate-400 border-slate-200'
+                }`}>
+                  <Tag className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-serif text-base sm:text-lg font-bold text-slate-900">
+                      Store-Wide Bulk Discounts Master Switch
+                    </h3>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                      globalBulkDiscountsEnabled
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                    }`}>
+                      {globalBulkDiscountsEnabled ? 'Active / Enabled' : 'Disabled'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 leading-relaxed max-w-2xl">
+                    {globalBulkDiscountsEnabled
+                      ? 'Volume pricing and "Buy in Bulk" badges are active across all products configured with bulk rules in settings/storeConfig.'
+                      : 'Store-wide bulk discounts are currently OVERRIDDEN and DISABLED across all products regardless of individual product settings.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 shrink-0 self-start md:self-center bg-white/80 p-2 sm:p-3 rounded-xl border border-amber-200/60 shadow-2xs">
+                {updatingBulkSwitch && (
+                  <RefreshCw className="w-4 h-4 text-amber-600 animate-spin" />
+                )}
+                <button
+                  type="button"
+                  onClick={handleToggleGlobalBulkDiscounts}
+                  disabled={updatingBulkSwitch}
+                  className={`relative inline-flex items-center h-8 rounded-full w-14 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-500/40 cursor-pointer ${
+                    globalBulkDiscountsEnabled ? 'bg-amber-600' : 'bg-slate-300'
+                  }`}
+                  title="Toggle store-wide bulk discounts"
+                >
+                  <span className="sr-only">Enable Store-Wide Bulk Discounts</span>
+                  <span
+                    className={`inline-block w-6 h-6 transform bg-white rounded-full transition-transform shadow-md ${
+                      globalBulkDiscountsEnabled ? 'translate-x-7' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+                <label
+                  onClick={handleToggleGlobalBulkDiscounts}
+                  className="text-xs font-bold text-slate-900 select-none cursor-pointer"
+                >
+                  Enable Store-Wide Bulk Discounts
+                </label>
               </div>
             </div>
 

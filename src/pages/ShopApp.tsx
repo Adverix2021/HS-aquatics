@@ -53,6 +53,9 @@ export const ShopApp: React.FC = () => {
             description: p.description,
             careGuide: p.careGuide,
             shippingPolicy: p.shippingPolicy,
+            hasBulkDiscount: Boolean(p.hasBulkDiscount),
+            bulkQuantity: p.bulkQuantity ? Number(p.bulkQuantity) : undefined,
+            bulkDiscountPercentage: p.bulkDiscountPercentage ? Number(p.bulkDiscountPercentage) : undefined,
           }));
           setLiveProducts(mapped);
         }
@@ -161,16 +164,13 @@ export const ShopApp: React.FC = () => {
           {(currentSection === 'Fish' || currentSection === 'Home') && !selectedProduct && (
             <HeroBackground>
               <div className="text-center sm:text-left">
-                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-[11px] font-semibold font-display tracking-widest text-cyan-300 uppercase mb-4 shadow-sm backdrop-blur-md">
-                  <Sparkles className="w-3 h-3 text-cyan-400" />
-                  <span>Sub-Tropical & Marine Collections</span>
-                </span>
+
                 <h1 className="font-serif text-4xl sm:text-6xl text-white font-medium leading-tight tracking-tight mb-6 drop-shadow-sm">
                   The Curated <br className="hidden sm:inline" />
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-100 to-sky-300 font-semibold italic">Aquatic Standard</span>
                 </h1>
                 <p className="text-base sm:text-lg text-slate-200/90 max-w-2xl font-light leading-relaxed drop-shadow-xs">
-                  Delivering highly acclimated, genetically immaculate specimens and pro-grade aquascaping gear across India. Every parcel is custom-insulated and oxygenated for prime health.
+                  One Stop Shop For All Your Aquatic Needs
                 </p>
               </div>
             </HeroBackground>
@@ -217,7 +217,7 @@ export const ShopApp: React.FC = () => {
                   </span>
                 </div>
                 <p className="text-xs leading-relaxed text-slate-500 font-light">
-                  India’s foremost luxury source for acclimated ornamental livestock, delicate aquatic botany, and elite scaping materials.
+                  India’s foremost luxury source for ornamental livestock, delicate aquatic botany, and elite scaping materials.
                 </p>
                 <div className="flex gap-4 pt-2">
                   <span className="text-[10px] font-display text-slate-400 uppercase tracking-wider">EST. 2021</span>

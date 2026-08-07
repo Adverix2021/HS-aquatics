@@ -227,7 +227,10 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         size: fsDoc.size || fsDoc.scientificName || item.metadata,
         stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : (((item.name.length * item.price) % 60) + 15),
         imageUrl: fsDoc.imageUrl || fsDoc.image || (Array.isArray(fsDoc.images) && fsDoc.images[0]) || item.image || '',
-        liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : (item.category !== 'Equipment')
+        liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : (item.category !== 'Equipment'),
+        hasBulkDiscount: fsDoc.hasBulkDiscount !== undefined ? Boolean(fsDoc.hasBulkDiscount) : Boolean(item.hasBulkDiscount),
+        bulkQuantity: fsDoc.bulkQuantity !== undefined && fsDoc.bulkQuantity !== null && fsDoc.bulkQuantity !== '' ? Number(fsDoc.bulkQuantity) : item.bulkQuantity,
+        bulkDiscountPercentage: fsDoc.bulkDiscountPercentage !== undefined && fsDoc.bulkDiscountPercentage !== null && fsDoc.bulkDiscountPercentage !== '' ? Number(fsDoc.bulkDiscountPercentage) : item.bulkDiscountPercentage,
       });
     } else {
       mergedProductsMap.set(staticId, {
@@ -243,7 +246,10 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         size: item.metadata,
         stockQuantity: ((item.name.length * item.price) % 60) + 15,
         imageUrl: item.image || '',
-        liveArrivalGuarantee: item.category !== 'Equipment'
+        liveArrivalGuarantee: item.category !== 'Equipment',
+        hasBulkDiscount: Boolean(item.hasBulkDiscount),
+        bulkQuantity: item.bulkQuantity,
+        bulkDiscountPercentage: item.bulkDiscountPercentage,
       });
     }
   });
@@ -268,7 +274,10 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         size: fsDoc.size || fsDoc.scientificName,
         stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : 10,
         imageUrl: fsDoc.imageUrl || fsDoc.image || (Array.isArray(fsDoc.images) && fsDoc.images[0]) || '',
-        liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : false
+        liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : false,
+        hasBulkDiscount: Boolean(fsDoc.hasBulkDiscount),
+        bulkQuantity: fsDoc.bulkQuantity !== undefined && fsDoc.bulkQuantity !== null && fsDoc.bulkQuantity !== '' ? Number(fsDoc.bulkQuantity) : undefined,
+        bulkDiscountPercentage: fsDoc.bulkDiscountPercentage !== undefined && fsDoc.bulkDiscountPercentage !== null && fsDoc.bulkDiscountPercentage !== '' ? Number(fsDoc.bulkDiscountPercentage) : undefined,
       });
     }
   });
@@ -364,6 +373,9 @@ export const fetchProductById = async (id: string) => {
         description: p.description,
         careGuide: p.careGuide,
         shippingPolicy: p.shippingPolicy,
+        hasBulkDiscount: Boolean(p.hasBulkDiscount),
+        bulkQuantity: p.bulkQuantity ? Number(p.bulkQuantity) : undefined,
+        bulkDiscountPercentage: p.bulkDiscountPercentage ? Number(p.bulkDiscountPercentage) : undefined,
       };
     }
   } catch (err) {
@@ -388,6 +400,9 @@ export const fetchProductById = async (id: string) => {
       description: found.description,
       careGuide: found.careGuide,
       shippingPolicy: found.shippingPolicy,
+      hasBulkDiscount: Boolean(found.hasBulkDiscount),
+      bulkQuantity: found.bulkQuantity ? Number(found.bulkQuantity) : undefined,
+      bulkDiscountPercentage: found.bulkDiscountPercentage ? Number(found.bulkDiscountPercentage) : undefined,
     };
   }
   return null;

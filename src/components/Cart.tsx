@@ -141,6 +141,12 @@ export default function Cart({
                   const itemRawTotal = item.price * quantity;
                   const itemActualTotal = calculateBulkPrice(item, quantity);
                   const hasDiscount = itemRawTotal > itemActualTotal;
+                  const isBulkDiscountApplied = Boolean(
+                    item.hasBulkDiscount &&
+                    item.bulkQuantity &&
+                    item.bulkDiscountPercentage &&
+                    quantity >= item.bulkQuantity
+                  );
 
                   return (
                     <div
@@ -157,7 +163,7 @@ export default function Cart({
                         </h4>
                         
                         {/* Cost & Saved Breakdown */}
-                        <div className="mt-1 flex items-baseline gap-2">
+                        <div className="mt-1 flex items-baseline gap-2 flex-wrap">
                           <span className="text-sm font-mono text-slate-800 font-semibold">
                             ₹{itemActualTotal}
                           </span>
@@ -166,8 +172,11 @@ export default function Cart({
                               <span className="text-xs font-mono text-slate-400 line-through">
                                 ₹{itemRawTotal}
                               </span>
-                              <span className="text-[10px] text-emerald-600 font-semibold flex items-center gap-0.5">
-                                <Sparkles className="w-2.5 h-2.5" /> Bulk discount applied
+                              <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                                <Sparkles className="w-2.5 h-2.5" />
+                                {isBulkDiscountApplied
+                                  ? `${item.bulkDiscountPercentage}% Bulk Savings Applied!`
+                                  : 'Bulk discount applied'}
                               </span>
                             </>
                           )}
@@ -272,17 +281,17 @@ export default function Cart({
                     <span className="font-mono">₹{stats.rawTotal}</span>
                   </div>
 
+                  <div className="flex justify-between text-xs text-slate-500">
+                    <span>Packaging Fee</span>
+                    <span className="font-mono text-emerald-600 font-semibold">FREE</span>
+                  </div>
+
                   {stats.couponDiscount > 0 && (
                     <div className="flex justify-between text-xs text-emerald-600 font-semibold">
                       <span>Coupon Discount ({appliedCoupon?.code})</span>
                       <span className="font-mono">-₹{stats.couponDiscount.toFixed(2)}</span>
                     </div>
                   )}
-
-                  <div className="flex justify-between text-xs text-slate-500">
-                    <span>30mm Styrofoam Box & Pure Oxygen</span>
-                    <span className="font-mono text-emerald-600">FREE</span>
-                  </div>
 
                   <div className="pt-2 border-t border-slate-200/80 flex justify-between items-baseline">
                     <span className="font-serif text-base text-slate-900 font-medium">Grand Total</span>
@@ -322,7 +331,7 @@ export default function Cart({
                   className="w-full py-3.5"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  Secure Air Cargo Checkout
+                  Secure Checkout
                 </AnimatedButton>
               </div>
             )}

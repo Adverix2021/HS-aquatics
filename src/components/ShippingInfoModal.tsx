@@ -57,9 +57,13 @@ export const ShippingInfoModal: React.FC<ShippingInfoModalProps> = ({ isOpen, on
           <div className="p-6 overflow-y-auto space-y-6 text-slate-700 text-xs sm:text-sm">
             
             {/* Overview Section */}
-            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4.5 space-y-2">
-              <p className="text-slate-700 leading-relaxed font-normal">
-                Shipping charges start from <strong className="font-semibold text-slate-900">₹250</strong> and include the styrofoam box. The final shipping cost depends on the parcel’s weight, box size, destination, and the most suitable shipping method.
+            <div className="bg-blue-50/80 border border-blue-200/80 rounded-xl p-4.5 space-y-2">
+              <div className="flex items-center gap-2 font-bold text-blue-950">
+                <Truck className="w-4.5 h-4.5 text-blue-600 shrink-0" />
+                <span>Post-Order Shipping Fee Notice</span>
+              </div>
+              <p className="text-blue-900 leading-relaxed font-normal text-xs sm:text-sm">
+                You will be contacted via <strong>WhatsApp or phone call</strong> for exact shipping charges after placing your order. Shipping charges start from <strong className="font-semibold text-slate-900">₹250</strong> (includes insulated styrofoam box packaging). Final shipping rates are calculated based on your delivery pincode, parcel weight, and box dimensions.
               </p>
             </div>
 
@@ -97,6 +101,9 @@ export const ShippingInfoModal: React.FC<ShippingInfoModalProps> = ({ isOpen, on
                     <h5 className="font-bold text-slate-900 text-xs uppercase tracking-wider pt-1">Courier / Air</h5>
                     <p className="text-[11px] text-slate-500 leading-normal">
                       Depending on parcel weight. Takes 48 to 72 hours in some regions.
+                    </p>
+                    <p className="text-[10px] font-semibold text-rose-600 leading-normal pt-1">
+                      * We don't provide DOA on shipping by courier services.
                     </p>
                   </div>
                 </div>

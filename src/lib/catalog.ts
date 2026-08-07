@@ -8,6 +8,9 @@ export interface CatalogItem {
   size?: string;
   metadata?: string;
   bulkPricing?: { quantity: number; price: number };
+  hasBulkDiscount?: boolean;
+  bulkQuantity?: number;
+  bulkDiscountPercentage?: number;
   image?: string;
   description?: string;
   careGuide?: string;
@@ -334,13 +337,35 @@ export function getItemsByCategory(category: string): CatalogItem[] {
   );
 }
 
-export function calculateBulkPrice(item: CatalogItem, quantity: number): number {
+export function calculateBulkPrice(
+  item: CatalogItem,
+  quantity: number,
+  globalBulkDiscountsEnabled: boolean = true
+): number {
+  if (!item) return 0;
+
   const offerPriceNum = typeof item.offerPrice === 'number'
     ? item.offerPrice
     : (typeof item.offerPrice === 'string' && (item.offerPrice as string) !== '' && !isNaN(Number(item.offerPrice)) ? Number(item.offerPrice) : null);
 
   const effectiveUnit = (offerPriceNum !== null && offerPriceNum > 0 && offerPriceNum < item.price) ? offerPriceNum : item.price;
 
+  // 1. Dynamic "Buy in Bulk" discount check (Requires BOTH global master switch AND individual product hasBulkDiscount)
+  if (
+    globalBulkDiscountsEnabled &&
+    item.hasBulkDiscount &&
+    item.bulkQuantity &&
+    item.bulkDiscountPercentage &&
+    item.bulkQuantity > 0 &&
+    item.bulkDiscountPercentage > 0
+  ) {
+    if (quantity >= item.bulkQuantity) {
+      const discountFactor = (100 - item.bulkDiscountPercentage) / 100;
+      return effectiveUnit * quantity * discountFactor;
+    }
+  }
+
+  // 2. Legacy / fixed bulkPricing check
   if (!item.bulkPricing || quantity < item.bulkPricing.quantity) {
     return effectiveUnit * quantity;
   }

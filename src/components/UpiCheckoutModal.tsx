@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import OrderSuccess from './OrderSuccess';
 import {
   X,
   CreditCard,
@@ -21,7 +22,8 @@ import {
   FileText,
   Lock,
   Sparkles,
-  ExternalLink
+  ExternalLink,
+  Truck
 } from 'lucide-react';
 import { UpiQrCode } from './UpiQrCode';
 import { db } from '../lib/firebase';
@@ -183,6 +185,7 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
       const orderData = {
         orderId: tempOrderId,
         status: 'Pending Verification',
+        shippingStatus: 'Pending Quote',
         paymentMethod: 'Direct UPI',
         utrNumber,
         upiId: MERCHANT_UPI_ID,
@@ -427,6 +430,17 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
                       </div>
                     </div>
 
+                  </div>
+                </div>
+
+                {/* Post-Order Shipping Notice Callout */}
+                <div className="bg-blue-50/90 border border-blue-200/80 rounded-2xl p-3.5 flex items-start gap-3 text-blue-950">
+                  <Truck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <p className="font-bold text-xs text-blue-950">Shipping Charges Notice</p>
+                    <p className="text-[11px] text-blue-900 leading-snug">
+                      You will be contacted via <strong>WhatsApp or phone call</strong> for your exact shipping charges after placing your order, based on your delivery location and parcel box size.
+                    </p>
                   </div>
                 </div>
 
@@ -745,64 +759,25 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
 
             {/* STEP 4: ORDER SUCCESS RECEIPT SCREEN */}
             {step === 4 && confirmedOrderId && (
-              <div className="text-center py-6 space-y-6">
-                
-                <div className="w-16 h-16 bg-emerald-50 text-emerald-600 rounded-3xl flex items-center justify-center mx-auto border border-emerald-100 shadow-sm animate-bounce">
-                  <CheckCircle className="w-10 h-10" />
-                </div>
-
-                <div className="space-y-2">
-                  <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full font-bold border border-emerald-100">
-                    Order Received & Pending Verification
-                  </span>
-                  <h3 className="font-serif text-2xl font-bold text-slate-900">
-                    Order Received!
-                  </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed max-w-md mx-auto">
-                    We are verifying your UPI transaction <strong className="text-slate-900 font-mono">(UTR: {utrNumber})</strong> and will dispatch your order shortly.
-                  </p>
-                </div>
-
-                {/* Receipt Breakdown Card */}
-                <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 text-left space-y-3 max-w-md mx-auto font-mono text-xs">
-                  <div className="flex justify-between border-b border-slate-200 pb-2">
-                    <span className="text-slate-400">Order ID:</span>
-                    <span className="font-bold text-slate-900">{confirmedOrderId}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-200 pb-2">
-                    <span className="text-slate-400">UTR / Ref No:</span>
-                    <span className="font-bold text-teal-700">{utrNumber}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-200 pb-2">
-                    <span className="text-slate-400">Payment Method:</span>
-                    <span className="font-bold text-slate-800">Direct UPI</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-200 pb-2">
-                    <span className="text-slate-400">Verification Status:</span>
-                    <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                      Pending Verification
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Dispatch Protocol:</span>
-                    <span className="font-bold text-emerald-700">Triple Oxygen Air Freight</span>
-                  </div>
-                </div>
-
-                <p className="text-[11px] text-slate-400 max-w-sm mx-auto leading-normal">
-                  Our Delhi facility manager will verify the UTR against our bank ledger and send flight airway tracking to <strong className="text-slate-700">{shippingAddress.email}</strong>.
-                </p>
-
-                <div className="pt-2">
-                  <button
-                    onClick={onClose}
-                    className="px-8 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer"
-                  >
-                    Back to Store
-                  </button>
-                </div>
-
-              </div>
+              <OrderSuccess
+                orderId={confirmedOrderId}
+                customerName={shippingAddress.fullName}
+                customerPhone={shippingAddress.phone}
+                customerEmail={shippingAddress.email}
+                shippingAddress={`${shippingAddress.street}, ${shippingAddress.city}, ${shippingAddress.state} - ${shippingAddress.postalCode}`}
+                items={cartItems.map((c) => ({
+                  id: c.item.id,
+                  title: c.item.title || c.item.name,
+                  price: c.item.price,
+                  quantity: c.quantity,
+                  imageUrl: c.item.imageUrl
+                }))}
+                totalAmount={totalAmount}
+                paymentMethod="Direct UPI"
+                utrNumber={utrNumber}
+                shippingStatus="Pending Quote"
+                onClose={onClose}
+              />
             )}
 
           </div>

@@ -30,7 +30,7 @@ const ALL_SEARCH_ITEMS = [
   ...PROCESSED_CATALOG.map(item => ({
     ...item,
     section: item.category === 'Shrimps' ? 'Shrimps' : item.category === 'Snails' ? 'Snails' : 'Fish',
-    info: 'Acclimated premium livestock batch.'
+    info: 'Premium livestock batch.'
   })),
   ...PLANTS,
   ...EQUIPMENT,
@@ -230,7 +230,7 @@ export default function Navbar({ currentSection, onSectionChange, cartCount, onC
             price: p.price,
             image: p.imageUrl,
             section: p.category === 'Shrimps' ? 'Shrimps' : p.category === 'Snails' ? 'Snails' : 'Fish',
-            info: (p.size || p.scientificName) ? `Size: ${p.size || p.scientificName}` : 'Acclimated premium livestock batch.',
+            info: (p.size || p.scientificName) ? `Size: ${p.size || p.scientificName}` : 'Premium livestock batch.',
           }));
 
           setLiveSearchItems([
@@ -329,7 +329,7 @@ const excludedCategories = ['plants', 'snails', 'shrimps', 'equipment', 'merchan
       {/* Top Banner for Alert/Status */}
       <div className="w-full bg-blue-50 border-b border-blue-100/60 text-blue-800 text-[10px] font-display font-medium tracking-[0.2em] text-center py-2.5 uppercase px-4 flex items-center justify-center gap-2 shadow-sm">
         <span className="w-1.5 h-1.5 rounded-full bg-[#0055FF] animate-pulse"></span>
-        <span>One stop shop for all your Aquarium needs . Shipping all over india</span>
+        <span>Shipping all over India, dispatch within 48 hours</span>
       </div>
 
       <div className="max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-8">
@@ -355,11 +355,6 @@ const excludedCategories = ['plants', 'snails', 'shrimps', 'equipment', 'merchan
               className="w-9 h-9 sm:w-11 sm:h-11 md:w-12 md:h-12 object-contain rounded-xl shadow-xs transition-transform group-hover:scale-105 shrink-0"
               referrerPolicy="no-referrer"
             />
-            <div className="flex flex-col justify-center">
-              <span className="font-serif text-base sm:text-lg md:text-xl font-bold tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors leading-none">
-                HS Aquatics
-              </span>
-            </div>
           </div>
 
           {/* Elegant Horizontal Navigation - Centered & Balanced */}

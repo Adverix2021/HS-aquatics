@@ -3,112 +3,26 @@ import Sidebar from '../components/Sidebar';
 import { collection, getDocs, query, orderBy, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { fetchOrders, updateOrderStatus } from '../services/api';
+import AdminOrderDetails, {
+  AdminOrder as Order,
+  getCustomerName,
+  getCustomerPhone,
+  getCustomerEmail,
+  SHIPPING_STATUSES,
+  ORDER_STATUSES
+} from '../components/AdminOrderDetails';
 import {
   ShoppingBag,
   Search,
   Filter,
   RefreshCw,
-  Clock,
   CheckCircle2,
-  Truck,
-  PackageCheck,
-  XCircle,
-  CreditCard,
-  User,
-  MapPin,
-  ChevronDown,
-  AlertCircle
+  AlertCircle,
+  MessageSquare,
+  Truck
 } from 'lucide-react';
 
-export interface OrderItem {
-  id: string;
-  title?: string;
-  name?: string;
-  price: number;
-  quantity: number;
-  imageUrl?: string;
-}
-
-export interface CustomerDetails {
-  name?: string;
-  email?: string;
-  phone?: string;
-  address?: string;
-  city?: string;
-  state?: string;
-  pincode?: string;
-}
-
-export interface Order {
-  id: string;
-  orderId?: string;
-  userId?: string;
-  email?: string;
-  customer?: CustomerDetails;
-  items?: OrderItem[];
-  totalPrice?: number;
-  totalAmount?: number;
-  total?: number;
-  status?: string;
-  paymentId?: string;
-  razorpayPaymentId?: string;
-  paymentMethod?: string;
-  paymentStatus?: string;
-  utrNumber?: string;
-  upiId?: string;
-  createdAt?: string;
-  shippingAddress?: string | Record<string, any>;
-}
-
-const getCustomerName = (order: Order): string => {
-  if (typeof order.customer?.name === 'string' && order.customer.name.trim()) return order.customer.name;
-  if (order.shippingAddress && typeof order.shippingAddress === 'object' && typeof (order.shippingAddress as any).name === 'string') return (order.shippingAddress as any).name;
-  return 'Customer';
-};
-
-const getCustomerEmail = (order: Order): string => {
-  if (typeof order.customer?.email === 'string' && order.customer.email.trim()) return order.customer.email;
-  if (typeof order.email === 'string' && order.email.trim()) return order.email;
-  if (order.shippingAddress && typeof order.shippingAddress === 'object' && typeof (order.shippingAddress as any).email === 'string') return (order.shippingAddress as any).email;
-  return 'N/A';
-};
-
-const getCustomerPhone = (order: Order): string => {
-  if (typeof order.customer?.phone === 'string' && order.customer.phone.trim()) return order.customer.phone;
-  if (order.shippingAddress && typeof order.shippingAddress === 'object' && typeof (order.shippingAddress as any).phone === 'string') return (order.shippingAddress as any).phone;
-  return 'N/A';
-};
-
-const getShippingDest = (order: Order): string => {
-  if (typeof order.shippingAddress === 'string' && order.shippingAddress.trim()) {
-    return order.shippingAddress;
-  }
-  if (order.shippingAddress && typeof order.shippingAddress === 'object') {
-    const sa = order.shippingAddress as any;
-    const line1 = sa.addressLine1 || sa.address || sa.street || sa.line1 || '';
-    const line2 = sa.addressLine2 || sa.line2 || '';
-    const city = sa.city || '';
-    const state = sa.state || sa.stateOrProvince || '';
-    const pin = sa.pincode || sa.postalCode || '';
-    const country = sa.country || '';
-    const formatted = [line1, line2, city, state, pin, country].filter(Boolean).join(', ');
-    if (formatted) return formatted;
-  }
-  if (order.customer?.address) {
-    const c = order.customer;
-    return `${c.address}, ${c.city || ''} ${c.state || ''} ${c.pincode || ''}`.replace(/\s+/g, ' ').trim();
-  }
-  return 'Address provided during checkout';
-};
-
-const ORDER_STATUSES = [
-  'Pending Verification',
-  'Payment Verified / Processing',
-  'Processing',
-  'Shipped',
-  'Delivered',
-  'Cancelled'
-];
+export type { AdminOrder as Order } from '../components/AdminOrderDetails';
 
 export const AdminOrders: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -231,42 +145,6 @@ export const AdminOrders: React.FC = () => {
     return matchesStatus && matchesSearch;
   });
 
-  const getStatusBadgeClass = (status?: string) => {
-    switch (status) {
-      case 'Delivered':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-      case 'Shipped':
-        return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-      case 'Processing':
-      case 'Payment Verified / Processing':
-        return 'bg-amber-50 text-amber-700 border-amber-200';
-      case 'Pending Verification':
-        return 'bg-purple-50 text-purple-700 border-purple-200 animate-pulse';
-      case 'Cancelled':
-        return 'bg-red-50 text-red-700 border-red-200';
-      default:
-        return 'bg-teal-50 text-teal-700 border-teal-200';
-    }
-  };
-
-  const getStatusIcon = (status?: string) => {
-    switch (status) {
-      case 'Delivered':
-        return <PackageCheck className="w-3.5 h-3.5" />;
-      case 'Shipped':
-        return <Truck className="w-3.5 h-3.5" />;
-      case 'Processing':
-      case 'Payment Verified / Processing':
-        return <Clock className="w-3.5 h-3.5 animate-pulse" />;
-      case 'Pending Verification':
-        return <AlertCircle className="w-3.5 h-3.5" />;
-      case 'Cancelled':
-        return <XCircle className="w-3.5 h-3.5" />;
-      default:
-        return <CheckCircle2 className="w-3.5 h-3.5" />;
-    }
-  };
-
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
       {/* Persistent Left Navigation */}
@@ -365,177 +243,15 @@ export const AdminOrders: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-6">
-            {filteredOrders.map((order) => {
-              const isUpdating = updatingId === order.id;
-              const totalAmount = order.totalPrice || order.totalAmount || order.total || 0;
-              const customerName = getCustomerName(order);
-              const customerEmail = getCustomerEmail(order);
-              const customerPhone = getCustomerPhone(order);
-              const shippingDest = getShippingDest(order);
-
-              return (
-                <div
-                  key={order.id}
-                  className="bg-white border border-slate-200/80 rounded-2xl shadow-sm hover:border-slate-300 transition-all overflow-hidden"
-                >
-                  {/* Card Top Banner */}
-                  <div className="bg-slate-50/80 p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-sm text-slate-900">Order #{order.id}</span>
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border uppercase tracking-wide ${getStatusBadgeClass(order.status)}`}>
-                            {getStatusIcon(order.status)}
-                            <span>{order.status || 'Payment Received'}</span>
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-slate-400 font-medium mt-1">
-                          Placed on: {order.createdAt ? new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'Recently'}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Order Total & Status Toggle dropdown */}
-                    <div className="flex items-center gap-6 ml-auto">
-                      <div className="text-right">
-                        <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Total Paid</span>
-                        <span className="font-mono font-bold text-base text-slate-900">
-                          ₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs">
-                        <span className="text-[10px] font-bold text-slate-400 px-2 uppercase tracking-wider">
-                          Update Stage:
-                        </span>
-                        <div className="relative">
-                          <select
-                            value={order.status || 'Payment Received'}
-                            onChange={(e) => handleStatusChange(order.id, e.target.value)}
-                            disabled={isUpdating}
-                            className="pl-3 pr-8 py-1.5 text-xs font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/20 cursor-pointer disabled:opacity-50 appearance-none"
-                          >
-                            {ORDER_STATUSES.map((st) => (
-                              <option key={st} value={st}>
-                                {st}
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card Body Details Grid */}
-                  <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-                    
-                    {/* Customer Info Column */}
-                    <div className="space-y-3 border-r border-slate-100 pr-4">
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                        <User className="w-3.5 h-3.5 text-teal-600" />
-                        <span>Customer Profile</span>
-                      </div>
-                      <div className="text-xs space-y-1 text-slate-600 leading-relaxed font-sans">
-                        <p className="font-bold text-slate-900">{customerName}</p>
-                        <p className="text-slate-500">{customerEmail}</p>
-                        <p className="text-slate-500 font-mono">{customerPhone}</p>
-                      </div>
-                    </div>
-
-                    {/* Shipping Address Column */}
-                    <div className="space-y-3 border-r border-slate-100 pr-4">
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                        <MapPin className="w-3.5 h-3.5 text-teal-600" />
-                        <span>Shipping Destination</span>
-                      </div>
-                      <p className="text-xs text-slate-600 leading-relaxed font-sans">
-                        {shippingDest}
-                      </p>
-                    </div>
-
-                    {/* Payment & Gateway Column */}
-                    <div className="space-y-3">
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                        <CreditCard className="w-3.5 h-3.5 text-teal-600" />
-                        <span>Payment Verification</span>
-                      </div>
-                      <div className="text-xs space-y-1.5 text-slate-600 font-mono">
-                        {order.utrNumber ? (
-                          <div className="bg-teal-50 border border-teal-200 p-2.5 rounded-xl space-y-1">
-                            <span className="text-[10px] uppercase font-bold text-teal-700 tracking-wider block">12-Digit UPI UTR Reference</span>
-                            <span className="font-mono font-bold text-sm text-slate-900 tracking-wider block">{order.utrNumber}</span>
-                            <span className="text-[10px] text-teal-600 block">VPA: {order.upiId || 'sahilsitap28@okaxis'}</span>
-                          </div>
-                        ) : (
-                          <p>
-                            <span className="text-slate-400">Payment Ref:</span>{' '}
-                            <strong className="text-slate-800">{order.paymentId || order.razorpayPaymentId || 'Direct UPI / Online'}</strong>
-                          </p>
-                        )}
-                        <p>
-                          <span className="text-slate-400">Method:</span>{' '}
-                          <span className="text-slate-700 font-semibold">{order.paymentMethod || 'Direct UPI'}</span>
-                        </p>
-                        <p>
-                          <span className="text-slate-400">Status:</span>{' '}
-                          <span className="inline-block px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-bold text-[10px] uppercase">
-                            {order.paymentStatus || order.status || 'Pending Verification'}
-                          </span>
-                        </p>
-                      </div>
-
-                      {/* Quick Verify Button for Pending Verification */}
-                      {order.status === 'Pending Verification' && (
-                        <button
-                          type="button"
-                          onClick={() => handleStatusChange(order.id, 'Payment Verified / Processing')}
-                          disabled={isUpdating}
-                          className="w-full mt-2 py-2 px-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Verify Payment / Mark Processing</span>
-                        </button>
-                      )}
-                    </div>
-
-                  </div>
-
-                  {/* Items Purchased List */}
-                  {order.items && order.items.length > 0 && (
-                    <div className="px-6 py-4 bg-slate-50/50 border-t border-slate-100">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-3">
-                        Ordered Items ({order.items.length})
-                      </span>
-                      <div className="divide-y divide-slate-100">
-                        {order.items.map((item, idx) => (
-                          <div key={idx} className="py-2.5 flex items-center justify-between text-xs">
-                            <div className="flex items-center gap-3">
-                              {item.imageUrl && (
-                                <img
-                                  src={item.imageUrl}
-                                  alt={item.title || item.name}
-                                  className="w-8 h-8 rounded-lg object-cover border border-slate-100 shrink-0"
-                                  referrerPolicy="no-referrer"
-                                />
-                              )}
-                              <div>
-                                <p className="font-semibold text-slate-800">{item.title || item.name || 'Aquatic Specimen'}</p>
-                                <p className="text-[10px] text-slate-400">Qty: {item.quantity}</p>
-                              </div>
-                            </div>
-                            <div className="font-mono font-bold text-slate-800">
-                              ₹{((item.price || 0) * (item.quantity || 1)).toLocaleString('en-IN')}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                </div>
-              );
-            })}
+            {filteredOrders.map((order) => (
+              <AdminOrderDetails
+                key={order.id}
+                order={order}
+                onOrderUpdated={(updated) =>
+                  setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)))
+                }
+              />
+            ))}
           </div>
         )}
 

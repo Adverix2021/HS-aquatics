@@ -10,7 +10,8 @@ import {
   Truck, 
   Tag, 
   Info,
-  Layers
+  Layers,
+  Sparkles
 } from 'lucide-react';
 import { CatalogItem } from '../../lib/catalog';
 import { fetchProductById } from '../../services/api';
@@ -363,6 +364,29 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                     </button>
                   </div>
                 </div>
+
+                {/* Dynamic Buy in Bulk Upsell Trigger Button */}
+                {productData.hasBulkDiscount && productData.bulkQuantity && productData.bulkDiscountPercentage && productData.bulkQuantity > 0 && productData.bulkDiscountPercentage > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setQuantity(Number(productData.bulkQuantity))}
+                    className={`w-full py-3 px-4 rounded-xl border-2 border-dashed font-bold text-xs sm:text-sm transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 shadow-sm ${
+                      quantity >= Number(productData.bulkQuantity)
+                        ? 'bg-emerald-100 border-emerald-500 text-emerald-900 ring-2 ring-emerald-500/20'
+                        : 'bg-amber-50/90 border-amber-400 hover:bg-amber-100 text-amber-950 hover:border-amber-500 active:scale-[0.99]'
+                    }`}
+                  >
+                    <Sparkles className="w-4 h-4 text-amber-600 shrink-0 animate-pulse" />
+                    <span>
+                      🔥 Buy {productData.bulkQuantity} for {productData.bulkDiscountPercentage}% OFF
+                    </span>
+                    {quantity >= Number(productData.bulkQuantity) && (
+                      <span className="text-[10px] bg-emerald-600 text-white font-mono px-2 py-0.5 rounded-full ml-auto font-bold">
+                        Savings Unlocked!
+                      </span>
+                    )}
+                  </button>
+                )}
 
                 {/* CTAs */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
