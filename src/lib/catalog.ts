@@ -353,14 +353,13 @@ export function calculateBulkPrice(
   // 1. Dynamic "Buy in Bulk" discount check (Requires BOTH global master switch AND individual product hasBulkDiscount)
   if (
     globalBulkDiscountsEnabled &&
-    item.hasBulkDiscount &&
-    item.bulkQuantity &&
-    item.bulkDiscountPercentage &&
-    item.bulkQuantity > 0 &&
-    item.bulkDiscountPercentage > 0
+    item.hasBulkDiscount
   ) {
-    if (quantity >= item.bulkQuantity) {
-      const discountFactor = (100 - item.bulkDiscountPercentage) / 100;
+    const bQty = item.bulkQuantity && Number(item.bulkQuantity) > 0 ? Number(item.bulkQuantity) : 12;
+    const bPct = item.bulkDiscountPercentage && Number(item.bulkDiscountPercentage) > 0 ? Number(item.bulkDiscountPercentage) : 10;
+
+    if (quantity >= bQty) {
+      const discountFactor = (100 - bPct) / 100;
       return effectiveUnit * quantity * discountFactor;
     }
   }

@@ -455,8 +455,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       liveArrivalGuarantee: Boolean(liveArrivalGuarantee),
       hasLiveArrivalGuarantee: Boolean(liveArrivalGuarantee),
       hasBulkDiscount: Boolean(hasBulkDiscount),
-      bulkQuantity: hasBulkDiscount && bulkQuantity !== '' ? Number(bulkQuantity) : null,
-      bulkDiscountPercentage: hasBulkDiscount && bulkDiscountPercentage !== '' ? Number(bulkDiscountPercentage) : null,
+      bulkQuantity: hasBulkDiscount ? (bulkQuantity !== '' && !isNaN(Number(bulkQuantity)) ? Number(bulkQuantity) : 12) : null,
+      bulkDiscountPercentage: hasBulkDiscount ? (bulkDiscountPercentage !== '' && !isNaN(Number(bulkDiscountPercentage)) ? Number(bulkDiscountPercentage) : 10) : null,
       seoTitle: cleanSeoTitle,
       seoDescription: cleanSeoDescription,
       seoKeywords: cleanSeoKeywords,
@@ -685,7 +685,18 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                   <input
                     type="checkbox"
                     checked={hasBulkDiscount}
-                    onChange={(e) => setHasBulkDiscount(e.target.checked)}
+                    onChange={(e) => {
+                      const val = e.target.checked;
+                      setHasBulkDiscount(val);
+                      if (val) {
+                        if (bulkQuantity === '' || bulkQuantity === undefined || bulkQuantity === null) {
+                          setBulkQuantity(12);
+                        }
+                        if (bulkDiscountPercentage === '' || bulkDiscountPercentage === undefined || bulkDiscountPercentage === null) {
+                          setBulkDiscountPercentage(10);
+                        }
+                      }
+                    }}
                     className="w-4 h-4 text-amber-600 focus:ring-amber-500 border-slate-300 rounded cursor-pointer accent-amber-600"
                   />
                   <span className="text-xs font-bold text-slate-800">Enable Bulk Discount</span>
