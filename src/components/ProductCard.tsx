@@ -22,7 +22,7 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
 
   const availableSizes: string[] = React.useMemo(() => {
     if (Array.isArray(item.sizes) && item.sizes.length > 0) {
-      return item.sizes.map((s) => String(s).trim()).filter(Boolean);
+      return item.sizes.map((s: any) => typeof s === 'object' && s !== null ? s.size : String(s).trim()).filter(Boolean);
     }
     if (typeof (item as any).sizes === 'string' && (item as any).sizes.trim()) {
       return (item as any).sizes.split(',').map((s: string) => s.trim()).filter(Boolean);
@@ -110,6 +110,16 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
       </span>
     );
   };
+
+    const currentStock = React.useMemo(() => {
+    if (isMerchandise && selectedSize && Array.isArray(item.sizes)) {
+      const sizeObj = item.sizes.find((s: any) => typeof s === 'object' && s !== null && s.size === selectedSize);
+      if (sizeObj && sizeObj.stockQuantity !== undefined) {
+        return Number(sizeObj.stockQuantity);
+      }
+    }
+    return item.stockQuantity !== undefined ? Number(item.stockQuantity) : Infinity;
+  }, [item, selectedSize, isMerchandise]);
 
   const handleJoinWaitingList = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -283,7 +293,7 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
           <div className="flex items-center justify-between xs:justify-start bg-slate-200/60 border border-slate-300 rounded-xl px-2 py-1 xs:py-1 w-full xs:w-auto shadow-sm">
             <button
               onClick={(e) => { e.stopPropagation(); onQtyChange(-1); }}
-              disabled={!item.inStock}
+              disabled={currentStock <= 0 || !item.inStock}
               className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-20 transition-all cursor-pointer min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:bg-slate-300/50"
               aria-label="Decrease quantity"
             >
@@ -295,7 +305,7 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
               {quantity}
             </span>
             <button
-              onClick={(e) => { e.stopPropagation(); onQtyChange(1); }}
+              onClick={(e) => { e.stopPropagation(); if (quantity < currentStock) onQtyChange(1); }}
               disabled={!item.inStock}
               className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-20 transition-all cursor-pointer min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:bg-slate-300/50"
               aria-label="Increase quantity"
@@ -320,7 +330,7 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
             className="w-full xs:flex-1 text-[11px] py-3 px-3 rounded-xl font-bold tracking-wider uppercase h-11 flex items-center justify-center gap-1.5 shadow-sm"
           >
             <Plus className="w-4 h-4 shrink-0" />
-            <span>Add to Cart</span>
+            <span>{currentStock <= 0 ? 'Out of Stock' : 'Add to Cart'}</span>
           </AnimatedButton>
         </div>
       </div>

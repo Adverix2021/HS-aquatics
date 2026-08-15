@@ -148,6 +148,13 @@ export default function Cart({
                   const itemRawTotal = item.price * quantity;
                   const itemActualTotal = calculateBulkPrice(item, quantity, globalBulkDiscountsEnabled);
                   const hasDiscount = itemRawTotal > itemActualTotal;
+                  const displaySize = selectedSize || size || item.selectedSize || item.size;
+                                    let maxStock = item.stockQuantity !== undefined ? Number(item.stockQuantity) : Infinity;
+                  const isMerch = (item.category || '').toLowerCase() === 'merchandise' || (Array.isArray(item.categories) && item.categories.some(c => (c || '').toLowerCase() === 'merchandise'));
+                  if (isMerch && displaySize && Array.isArray(item.sizes)) {
+                    const sizeObj = item.sizes.find((s: any) => typeof s === 'object' && s !== null && s.size === displaySize);
+                    if (sizeObj && sizeObj.stockQuantity !== undefined) maxStock = Number(sizeObj.stockQuantity);
+                  }
                   const bQty = item.bulkQuantity && Number(item.bulkQuantity) > 0 ? Number(item.bulkQuantity) : 12;
                   const bPct = item.bulkDiscountPercentage && Number(item.bulkDiscountPercentage) > 0 ? Number(item.bulkDiscountPercentage) : 10;
                   const isBulkDiscountApplied = Boolean(
@@ -155,8 +162,7 @@ export default function Cart({
                     item.hasBulkDiscount &&
                     quantity >= bQty
                   );
-                  const displaySize = selectedSize || size || item.selectedSize || item.size;
-
+                  
                   return (
                     <div
                       key={item.id}
@@ -209,7 +215,7 @@ export default function Cart({
 
                         <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg p-1 scale-90 shadow-sm">
                           <button
-                            onClick={() => onUpdateQuantity(item.id, -1)}
+                            onClick={() => onUpdateQuantity(item.id, -1, displaySize)}
                             className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
                           >
                             <Minus className="w-3 h-3" />
@@ -218,8 +224,9 @@ export default function Cart({
                             {quantity}
                           </span>
                           <button
-                            onClick={() => onUpdateQuantity(item.id, 1)}
-                            className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
+                            onClick={() => onUpdateQuantity(item.id, 1, displaySize)}
+                            disabled={quantity >= maxStock}
+                            className={`p-1 ${quantity >= maxStock ? 'text-slate-200 cursor-not-allowed' : 'text-slate-500 hover:text-slate-800 cursor-pointer'}`}
                           >
                             <Plus className="w-3 h-3" />
                           </button>

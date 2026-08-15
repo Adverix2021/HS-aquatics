@@ -270,6 +270,14 @@ export default function CartPage() {
                     const lineRawTotal = item.price * quantity;
                     const lineActualTotal = calculateBulkPrice(item, quantity, globalBulkDiscountsEnabled);
                     const hasDiscount = lineRawTotal > lineActualTotal;
+                    const displaySize = selectedSize || size || item.selectedSize || item.size;
+                                        let maxStock = item.stockQuantity !== undefined ? Number(item.stockQuantity) : Infinity;
+                    const isMerch = (item.category || '').toLowerCase() === 'merchandise' || (Array.isArray(item.categories) && item.categories.some(c => (c || '').toLowerCase() === 'merchandise'));
+                    
+                    if (isMerch && displaySize && Array.isArray(item.sizes)) {
+                      const sizeObj = item.sizes.find((s: any) => typeof s === 'object' && s !== null && s.size === displaySize);
+                      if (sizeObj && sizeObj.stockQuantity !== undefined) maxStock = Number(sizeObj.stockQuantity);
+                    }
                     const bQty = item.bulkQuantity && Number(item.bulkQuantity) > 0 ? Number(item.bulkQuantity) : 12;
                     const flatDiscount = Number(item.discountAmount ?? item.bulkDiscountAmount ?? 0);
                     const isBulkDiscountApplied = Boolean(
@@ -277,8 +285,7 @@ export default function CartPage() {
                       item.hasBulkDiscount &&
                       quantity >= bQty
                     );
-                    const displaySize = selectedSize || size || item.selectedSize || item.size;
-
+                    
                     return (
                       <div 
                         key={item.id} 
@@ -315,7 +322,7 @@ export default function CartPage() {
                           {/* Controls */}
                           <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg p-1 shadow-sm">
                             <button
-                              onClick={() => updateQuantity(item.id, -1)}
+                              onClick={() => updateQuantity(item.id, -1, displaySize)}
                               className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
                               aria-label="Decrease quantity"
                             >

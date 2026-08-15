@@ -1,12 +1,14 @@
 export interface CatalogItem {
   id: string;
   category: string;
+  categories?: string[];
   name: string;
   price: number;
   offerPrice?: number;
   inStock: boolean;
+  stockQuantity?: number;
   size?: string;
-  sizes?: string[];
+  sizes?: any[];
   selectedSize?: string;
   metadata?: string;
   bulkPricing?: { quantity: number; price: number };

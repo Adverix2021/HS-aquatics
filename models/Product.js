@@ -89,7 +89,7 @@ const productSchema = new mongoose.Schema(
       default: false
     },
     sizes: {
-      type: [String],
+      type: [mongoose.Schema.Types.Mixed],
       default: []
     },
     hasBulkDiscount: {
