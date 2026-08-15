@@ -180,7 +180,8 @@ export const RazorpayCheckoutModal: React.FC<RazorpayCheckoutModalProps> = ({
       const orderPayload = {
         items: cartItems.map((c) => ({
           productId: c.item.id,
-          quantity: c.quantity
+          quantity: c.quantity,
+          size: c.selectedSize || c.size || c.item.selectedSize || c.item.size || undefined
         })),
         shippingAddress,
         totalAmount

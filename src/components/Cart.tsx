@@ -144,7 +144,7 @@ export default function Cart({
                   </AnimatedButton>
                 </div>
               ) : (
-                cartItems.map(({ item, quantity }) => {
+                cartItems.map(({ item, quantity, selectedSize, size }) => {
                   const itemRawTotal = item.price * quantity;
                   const itemActualTotal = calculateBulkPrice(item, quantity, globalBulkDiscountsEnabled);
                   const hasDiscount = itemRawTotal > itemActualTotal;
@@ -155,6 +155,7 @@ export default function Cart({
                     item.hasBulkDiscount &&
                     quantity >= bQty
                   );
+                  const displaySize = selectedSize || size || item.selectedSize || item.size;
 
                   return (
                     <div
@@ -169,6 +170,11 @@ export default function Cart({
                         <h4 className="font-serif text-sm text-slate-800 font-medium truncate mt-0.5">
                           {item.name}
                         </h4>
+                        {displaySize && (
+                          <span className="text-[11px] text-slate-500 font-mono block mt-0.5">
+                            Size: {displaySize}
+                          </span>
+                        )}
                         
                         {/* Cost & Saved Breakdown */}
                         <div className="mt-1 flex items-baseline gap-2 flex-wrap">

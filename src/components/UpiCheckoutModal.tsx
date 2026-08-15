@@ -204,7 +204,8 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
           title: c.item.title || c.item.name || 'Aquatic Specimen',
           price: c.item.price,
           quantity: c.quantity,
-          imageUrl: c.item.imageUrl || ''
+          imageUrl: c.item.imageUrl || '',
+          size: c.selectedSize || c.size || c.item.selectedSize || c.item.size || undefined
         })),
         totalPrice: totalAmount,
         total: totalAmount,

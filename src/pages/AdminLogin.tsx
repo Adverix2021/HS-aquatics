@@ -151,7 +151,7 @@ export const AdminLogin: React.FC = () => {
 
           <div className="pt-2 text-center">
             <p className="text-[11px] text-slate-400">
-              Default Admin: <span className="font-mono text-slate-600 font-semibold">admin@hs.com</span> / <span className="font-mono text-slate-600 font-semibold">1234</span>
+              Default Admin: <span className="font-mono text-slate-600 font-semibold">admin@hs.com</span> / <span className="font-mono text-slate-600 font-semibold">hsahil</span>
             </p>
           </div>
         </form>

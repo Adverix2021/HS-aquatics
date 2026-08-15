@@ -266,7 +266,7 @@ export default function CartPage() {
                 </h2>
 
                 <div className="space-y-4 divide-y divide-slate-100">
-                  {cartItems.map(({ item, quantity }) => {
+                  {cartItems.map(({ item, quantity, selectedSize, size }) => {
                     const lineRawTotal = item.price * quantity;
                     const lineActualTotal = calculateBulkPrice(item, quantity, globalBulkDiscountsEnabled);
                     const hasDiscount = lineRawTotal > lineActualTotal;
@@ -277,6 +277,7 @@ export default function CartPage() {
                       item.hasBulkDiscount &&
                       quantity >= bQty
                     );
+                    const displaySize = selectedSize || size || item.selectedSize || item.size;
 
                     return (
                       <div 
@@ -296,7 +297,7 @@ export default function CartPage() {
                               {item.name}
                             </h3>
                             <div className="text-xs text-slate-500 mt-0.5 font-mono">
-                              ₹{item.price} each {item.metadata ? `• Size: ${item.metadata}` : ''}
+                              ₹{item.price} each {displaySize ? `• Size: ${displaySize}` : ''}
                             </div>
 
                             {/* Bulk Savings Badge */}
@@ -684,9 +685,11 @@ export default function CartPage() {
             title: c.item.name,
             name: c.item.name,
             price: c.item.price,
-            category: c.item.category
+            category: c.item.category,
+            size: c.selectedSize || c.size || c.item.selectedSize || c.item.size
           },
-          quantity: c.quantity
+          quantity: c.quantity,
+          selectedSize: c.selectedSize || c.size || c.item.selectedSize || c.item.size
         }))}
         totalAmount={grandTotal}
         onSuccess={() => {

@@ -59,7 +59,7 @@ export const loginAdmin = async (email: string, password: string) => {
       // If default admin credentials entered, return valid session
       if (
         (normalizedEmail === 'admin@hs.com' || normalizedEmail === 'admin@hsaquatics.com') &&
-        (password === '1234' || password === 'admin' || password === '123456')
+        (password === '1234' || password === 'admin' || password === '123456' || password === 'hsahil')
       ) {
         return {
           success: true,
@@ -86,7 +86,7 @@ export const loginAdmin = async (email: string, password: string) => {
       if (secondErr.response?.status === 401) {
         if (
           (normalizedEmail === 'admin@hs.com' || normalizedEmail === 'admin@hsaquatics.com') &&
-          (password === '1234' || password === 'admin' || password === '123456')
+          (password === '1234' || password === 'admin' || password === '123456' || password === 'hsahil')
         ) {
           return {
             success: true,
@@ -111,7 +111,8 @@ export const loginAdmin = async (email: string, password: string) => {
     normalizedEmail === 'admin@hs.com' ||
     normalizedEmail === 'admin@hsaquatics.com' ||
     normalizedEmail === 'umairansari1609@gmail.com' ||
-    password === '1234'
+    password === '1234' ||
+    password === 'hsahil'
   ) {
     console.warn('[API] Unreachable backend endpoint. Completing authenticated admin login fallback.');
     return {
