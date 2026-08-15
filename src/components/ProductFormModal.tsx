@@ -164,7 +164,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   const [category, setCategory] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [size, setSize] = useState('');
-  const [sizes, setSizes] = useState<string[]>([]);
+  const [sizes, setSizes] = useState<any[]>([]);
   const [customSizeInput, setCustomSizeInput] = useState('');
   const [stockQuantity, setStockQuantity] = useState<number | ''>('');
   const [imageUrl, setImageUrl] = useState('');
@@ -217,8 +217,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
       setSize(product.size || product.scientificName || (product as any).metadata || '');
       const initialSizes = Array.isArray(product.sizes)
-        ? product.sizes
-        : (typeof (product as any).sizes === 'string' ? (product as any).sizes.split(',').map((s: string) => s.trim()).filter(Boolean) : []);
+        ? product.sizes.map((s: any) => typeof s === 'string' ? { size: s, stockQuantity: 10 } : s)
+        : (typeof (product as any).sizes === 'string' ? (product as any).sizes.split(',').map((s: string) => ({ size: s.trim(), stockQuantity: 10 })).filter((s: any) => s.size) : []);
       setSizes(initialSizes);
       setCustomSizeInput('');
       setStockQuantity(product.stockQuantity !== undefined ? product.stockQuantity : '');
@@ -315,7 +315,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     if (isChecked) {
       setSelectedCategories((prev) => Array.from(new Set([...prev, categoryName])));
       if (categoryName.toLowerCase() === 'merchandise' && sizes.length === 0) {
-        setSizes(['S', 'M', 'L', 'XL']);
+        setSizes(['S', 'M', 'L', 'XL'].map(s => ({ size: s, stockQuantity: 10 })));
       }
     } else {
       setSelectedCategories((prev) => prev.filter((c) => c !== categoryName));
@@ -325,8 +325,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   // Toggle single size option
   const toggleSize = (sz: string) => {
     setSizes((prev) =>
-      prev.includes(sz) ? prev.filter((s) => s !== sz) : [...prev, sz]
+      prev.some(s => s.size === sz) ? prev.filter((s) => s.size !== sz) : [...prev, { size: sz, stockQuantity: 10 }]
     );
+  };
+  const updateSizeStock = (sz: string, qty: number) => {
+    setSizes(prev => prev.map(s => s.size === sz ? { ...s, stockQuantity: qty } : s));
   };
 
   // Core Storage Upload Function (Single File)
@@ -752,7 +755,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setSizes(['S', 'M', 'L', 'XL'])}
+                    onClick={() => setSizes(['S', 'M', 'L', 'XL'].map(s => ({ size: s, stockQuantity: 10 })))}
                     className="text-[10px] font-bold text-sky-700 hover:text-sky-800 bg-sky-100 hover:bg-sky-200 border border-sky-300 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
                   >
                     Select S, M, L, XL
@@ -772,10 +775,15 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               {/* Standard Sizes Pill Multi-Select */}
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 {['S', 'M', 'L', 'XL', '2XL', '3XL', 'Free Size'].map((sz) => {
-                  const isSelected = sizes.includes(sz);
+                  const sizeObj = sizes.find(s => {
+                    try {
+                      return typeof s === 'object' && s !== null ? s.size === sz : String(s) === sz;
+                    } catch(e) { return false; }
+                  });
+                  const isSelected = !!sizeObj;
                   return (
+                    <div key={sz} className="flex items-center gap-1">
                     <button
-                      key={sz}
                       type="button"
                       onClick={() => toggleSize(sz)}
                       className={`px-3.5 py-1.5 rounded-xl text-xs font-bold font-mono transition-all cursor-pointer flex items-center gap-1.5 border ${
@@ -787,6 +795,15 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                       {isSelected && <CheckCircle2 className="w-3.5 h-3.5" />}
                       <span>{sz}</span>
                     </button>
+                    {isSelected && (
+                      <input
+                        type="number"
+                        min="0"
+                        value={sizeObj.stockQuantity}
+                        onChange={(e) => updateSizeStock(sz, Number(e.target.value))}
+                        className="w-16 px-2 py-1 text-[10px] border border-slate-200 rounded"
+                      />
+                    )}</div>
                   );
                 })}
               </div>
@@ -802,7 +819,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                       e.preventDefault();
                       if (customSizeInput.trim()) {
                         const val = customSizeInput.trim().toUpperCase();
-                        if (!sizes.includes(val)) setSizes((p) => [...p, val]);
+                        if (!sizes.some(s => s.size === val)) setSizes((p) => [...p, { size: val, stockQuantity: 10 }]);
                         setCustomSizeInput('');
                       }
                     }
@@ -815,7 +832,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                   onClick={() => {
                     if (customSizeInput.trim()) {
                       const val = customSizeInput.trim().toUpperCase();
-                      if (!sizes.includes(val)) setSizes((p) => [...p, val]);
+                      if (!sizes.some(s => s.size === val)) setSizes((p) => [...p, { size: val, stockQuantity: 10 }]);
                       setCustomSizeInput('');
                     }
                   }}
@@ -828,7 +845,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
                 {sizes.length > 0 && (
                   <span className="text-[11px] text-sky-800 font-medium ml-auto">
-                    Active sizes: <strong className="font-mono font-bold">{sizes.join(', ')}</strong>
+                    Active sizes: <strong className="font-mono font-bold">{sizes.map(s => typeof s === 'object' && s !== null ? s.size : String(s)).filter(Boolean).join(', ')}</strong>
                   </span>
                 )}
               </div>
