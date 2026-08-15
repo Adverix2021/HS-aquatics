@@ -6,12 +6,18 @@ export interface CatalogItem {
   offerPrice?: number;
   inStock: boolean;
   size?: string;
+  sizes?: string[];
+  selectedSize?: string;
   metadata?: string;
   bulkPricing?: { quantity: number; price: number };
   hasBulkDiscount?: boolean;
   bulkQuantity?: number;
+  discountAmount?: number;
+  bulkDiscountAmount?: number;
   bulkDiscountPercentage?: number;
   image?: string;
+  imageUrl?: string;
+  images?: string[];
   description?: string;
   careGuide?: string;
   shippingPolicy?: string;
@@ -31,6 +37,9 @@ export interface RawCatalogItem {
   metadata?: string;
   bulkPricing?: string;
   image?: string;
+  images?: string[];
+  sizes?: string[];
+  description?: string;
 }
 
 export const RAW_CATALOG: RawCatalogItem[] = [
@@ -255,8 +264,10 @@ export const RAW_CATALOG: RawCatalogItem[] = [
   {"category":"Equipment","name":"Professional Dual-Gauge CO2 Regulator","price":5200,"metadata":"Solenoid 12v","inStock":true},
 
   /* Brand Merchandise */
-  {"category":"Merchandise","name":"Scaper Tool Set (Black Carbon)","price":1499,"metadata":"Pro Scaping Kit","inStock":true},
-  {"category":"Merchandise","name":"Origin Premium Heavyweight Tee","price":899,"metadata":"240GSM Cotton Apparel","inStock":true}
+  {"category":"Merchandise","name":"Scaper Tool Set (Black Carbon)","price":1499,"metadata":"Pro Scaping Kit","inStock":true,"description":"Aesthetic matte black carbon steel curved tweezers, sand flattener, and spring scissors in a protective leather roll pouch.","images":["https://images.unsplash.com/photo-1516541196182-6bdb0516ed27?auto=format&fit=crop&w=800&q=80"]},
+  {"category":"Merchandise","name":"Origin Premium Heavyweight Tee","price":899,"metadata":"240GSM Cotton Apparel","inStock":true,"sizes":["S","M","L","XL"],"description":"Ultra-soft 240GSM combed cotton tee screen-printed with the iconic geometric HS Aquatics emblem. Pre-shrunk luxury fit.","images":["https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80"]},
+  {"category":"Merchandise","name":"Aquascaper Pro Hoodie (Deep Navy)","price":1799,"metadata":"Heavy Fleece Winterwear","inStock":true,"sizes":["S","M","L","XL"],"description":"Heavyweight 380GSM fleece hooded sweatshirt featuring embroidered HS Aquatics botanical crest and kangaroo pocket.","images":["https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80"]},
+  {"category":"Merchandise","name":"Aquatic Precision Curved Tweezers","price":599,"metadata":"30cm Surgical Steel","inStock":true,"description":"Ultra-fine precision tip curved planting tweezers made of surgical grade anti-corrosion stainless steel.","images":["https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=800&q=80"]}
 ];
 
 export function parseBulkPricing(itemPrice: number, str?: string): { quantity: number; price: number } | undefined {
@@ -313,15 +324,23 @@ export function generateId(category: string, name: string): string {
 }
 
 export const PROCESSED_CATALOG: CatalogItem[] = RAW_CATALOG.map((item) => {
+  const images = (item as any).images || (item.image ? [item.image] : []);
+  const sizes = (item as any).sizes || (item.category === 'Merchandise' && (item.name.toLowerCase().includes('tee') || item.name.toLowerCase().includes('hoodie') || item.name.toLowerCase().includes('shirt')) ? ['S', 'M', 'L', 'XL'] : undefined);
+
   return {
     id: generateId(item.category, item.name),
     category: item.category,
     name: item.name,
     price: item.price,
+    offerPrice: item.offerPrice,
     inStock: item.inStock !== false,
     metadata: item.metadata,
+    size: item.metadata,
+    sizes: sizes,
+    description: (item as any).description,
     bulkPricing: parseBulkPricing(item.price, item.bulkPricing),
-    image: item.image
+    image: images[0] || item.image || '',
+    images: images
   };
 });
 
@@ -350,17 +369,27 @@ export function calculateBulkPrice(
 
   const effectiveUnit = (offerPriceNum !== null && offerPriceNum > 0 && offerPriceNum < item.price) ? offerPriceNum : item.price;
 
-  // 1. Dynamic "Buy in Bulk" discount check (Requires BOTH global master switch AND individual product hasBulkDiscount)
+  // 1. Dynamic Flat-Amount "Buy in Bulk" discount check (Requires BOTH global master switch AND individual product hasBulkDiscount)
   if (
     globalBulkDiscountsEnabled &&
     item.hasBulkDiscount
   ) {
     const bQty = item.bulkQuantity && Number(item.bulkQuantity) > 0 ? Number(item.bulkQuantity) : 12;
-    const bPct = item.bulkDiscountPercentage && Number(item.bulkDiscountPercentage) > 0 ? Number(item.bulkDiscountPercentage) : 10;
+    
+    // Resolve flat discount amount (fallback to bulkDiscountAmount or ₹500 default or legacy percentage conversion)
+    let flatDiscount = 0;
+    if (item.discountAmount !== undefined && item.discountAmount !== null && Number(item.discountAmount) > 0) {
+      flatDiscount = Number(item.discountAmount);
+    } else if (item.bulkDiscountAmount !== undefined && item.bulkDiscountAmount !== null && Number(item.bulkDiscountAmount) > 0) {
+      flatDiscount = Number(item.bulkDiscountAmount);
+    } else if (item.bulkDiscountPercentage && Number(item.bulkDiscountPercentage) > 0) {
+      flatDiscount = Math.round((effectiveUnit * Number(item.bulkDiscountPercentage)) / 100);
+    }
 
-    if (quantity >= bQty) {
-      const discountFactor = (100 - bPct) / 100;
-      return effectiveUnit * quantity * discountFactor;
+    if (quantity >= bQty && flatDiscount > 0) {
+      // Crucial Guardrail: Math.max(0, price - discountAmount) ensures unit price never drops below 0
+      const discountedUnit = Math.max(0, effectiveUnit - flatDiscount);
+      return discountedUnit * quantity;
     }
   }
 

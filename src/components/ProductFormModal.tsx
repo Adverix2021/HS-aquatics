@@ -3,7 +3,7 @@ import { doc, setDoc, collection } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL, UploadTask } from 'firebase/storage';
 import { db, storage, auth } from '../lib/firebase';
 import { createProduct, updateProduct, fetchCategories, sanitizeFirestorePayload } from '../services/api';
-import { X, Loader2, Save, Sparkles, Image as ImageIcon, Upload, RotateCw, AlertTriangle, Search, Globe, ChevronDown, ChevronUp, CheckCircle2, Tag } from 'lucide-react';
+import { X, Loader2, Save, Sparkles, Image as ImageIcon, Upload, RotateCw, AlertTriangle, Search, Globe, ChevronDown, ChevronUp, CheckCircle2, Tag, Trash2, Star, Plus, Shirt } from 'lucide-react';
 
 // Native HTML5 Canvas Image Pre-processing Helper (Max 1200px, WebP 0.8 quality)
 const compressImageNative = (file: File, maxDimension = 1200, quality = 0.8): Promise<File> => {
@@ -125,10 +125,14 @@ interface Product {
   scientificName?: string;
   stockQuantity: number;
   imageUrl: string;
+  images?: string[];
   liveArrivalGuarantee: boolean;
   hasLiveArrivalGuarantee?: boolean;
+  sizes?: string[];
   hasBulkDiscount?: boolean;
   bulkQuantity?: number;
+  discountAmount?: number;
+  bulkDiscountAmount?: number;
   bulkDiscountPercentage?: number;
   seoTitle?: string;
   seoDescription?: string;
@@ -160,13 +164,18 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   const [category, setCategory] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [size, setSize] = useState('');
+  const [sizes, setSizes] = useState<string[]>([]);
+  const [customSizeInput, setCustomSizeInput] = useState('');
   const [stockQuantity, setStockQuantity] = useState<number | ''>('');
   const [imageUrl, setImageUrl] = useState('');
+  const [images, setImages] = useState<string[]>([]);
+  const [customUrlInput, setCustomUrlInput] = useState('');
   const [liveArrivalGuarantee, setLiveArrivalGuarantee] = useState(true);
 
   // Bulk Discount Fields
   const [hasBulkDiscount, setHasBulkDiscount] = useState(false);
   const [bulkQuantity, setBulkQuantity] = useState<number | ''>('');
+  const [discountAmount, setDiscountAmount] = useState<number | ''>('');
   const [bulkDiscountPercentage, setBulkDiscountPercentage] = useState<number | ''>('');
 
   // SEO Fields
@@ -186,6 +195,10 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
   const activeUploadTaskRef = useRef<UploadTask | null>(null);
 
+  // Derive merchandise category flag
+  const isMerchandise = selectedCategories.some((c) => c && c.toLowerCase() === 'merchandise') ||
+    (category && category.toLowerCase() === 'merchandise');
+
   // Reset/Populate form fields cleanly
   const resetFormFields = () => {
     if (product) {
@@ -203,8 +216,23 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       setSelectedCategories(initialCategories);
 
       setSize(product.size || product.scientificName || (product as any).metadata || '');
+      const initialSizes = Array.isArray(product.sizes)
+        ? product.sizes
+        : (typeof (product as any).sizes === 'string' ? (product as any).sizes.split(',').map((s: string) => s.trim()).filter(Boolean) : []);
+      setSizes(initialSizes);
+      setCustomSizeInput('');
       setStockQuantity(product.stockQuantity !== undefined ? product.stockQuantity : '');
-      setImageUrl(product.imageUrl || (product as any).image || '');
+      
+      // Extract images list
+      let initialImages: string[] = [];
+      if (Array.isArray(product.images) && product.images.length > 0) {
+        initialImages = product.images.filter((img) => typeof img === 'string' && img.trim().length > 0);
+      } else if (product.imageUrl || (product as any).image) {
+        const single = (product.imageUrl || (product as any).image).trim();
+        if (single) initialImages = [single];
+      }
+      setImages(initialImages);
+      setImageUrl(initialImages[0] || product.imageUrl || (product as any).image || '');
       
       const liveFlag = product.liveArrivalGuarantee !== undefined
         ? Boolean(product.liveArrivalGuarantee)
@@ -214,6 +242,10 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       // Populate Bulk Discount
       setHasBulkDiscount(Boolean(product.hasBulkDiscount));
       setBulkQuantity(product.bulkQuantity !== undefined && product.bulkQuantity !== null ? product.bulkQuantity : '');
+      const initialDisc = product.discountAmount !== undefined && product.discountAmount !== null && product.discountAmount !== ''
+        ? product.discountAmount
+        : (product.bulkDiscountAmount !== undefined && product.bulkDiscountAmount !== null && product.bulkDiscountAmount !== '' ? product.bulkDiscountAmount : '');
+      setDiscountAmount(initialDisc);
       setBulkDiscountPercentage(product.bulkDiscountPercentage !== undefined && product.bulkDiscountPercentage !== null ? product.bulkDiscountPercentage : '');
 
       // Populate SEO Metadata
@@ -231,11 +263,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       setCategory('');
       setSelectedCategories([]);
       setSize('');
+      setSizes([]);
+      setCustomSizeInput('');
       setStockQuantity('');
       setImageUrl('');
+      setImages([]);
+      setCustomUrlInput('');
       setLiveArrivalGuarantee(true);
       setHasBulkDiscount(false);
       setBulkQuantity('');
+      setDiscountAmount('');
       setBulkDiscountPercentage('');
       setSeoTitle('');
       setSeoDescription('');
@@ -245,6 +282,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     setUploadFailed(false);
     setError(null);
     setUploadProgress(null);
+    setCustomUrlInput('');
   };
 
   useEffect(() => {
@@ -276,131 +314,204 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   const handleCategoryChange = (categoryName: string, isChecked: boolean) => {
     if (isChecked) {
       setSelectedCategories((prev) => Array.from(new Set([...prev, categoryName])));
+      if (categoryName.toLowerCase() === 'merchandise' && sizes.length === 0) {
+        setSizes(['S', 'M', 'L', 'XL']);
+      }
     } else {
       setSelectedCategories((prev) => prev.filter((c) => c !== categoryName));
     }
   };
 
-  // Core Storage Upload Function
-  const uploadFileToStorage = async (fileToUpload: File) => {
+  // Toggle single size option
+  const toggleSize = (sz: string) => {
+    setSizes((prev) =>
+      prev.includes(sz) ? prev.filter((s) => s !== sz) : [...prev, sz]
+    );
+  };
+
+  // Core Storage Upload Function (Single File)
+  const uploadSingleFile = async (fileToUpload: File): Promise<string> => {
+    let processedFile: File = fileToUpload;
+    try {
+      processedFile = await compressImageNative(fileToUpload, 1200, 0.8);
+    } catch (compressErr) {
+      console.warn('Canvas compression notice: proceeding with raw file.', compressErr);
+      processedFile = fileToUpload;
+    }
+
+    if (auth.currentUser) {
+      await auth.currentUser.getIdToken();
+    }
+
+    const cleanFileName = processedFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+    const storageRef = ref(storage, `products/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${cleanFileName}`);
+    const uploadTask = uploadBytesResumable(storageRef, processedFile);
+    activeUploadTaskRef.current = uploadTask;
+
+    return new Promise<string>((resolve, reject) => {
+      const timeoutId = setTimeout(() => {
+        try {
+          uploadTask.cancel();
+        } catch (cancelErr) {}
+        reject(new Error('Storage upload timed out after 15s.'));
+      }, 15000);
+
+      uploadTask.on(
+        'state_changed',
+        (snapshot) => {
+          if (snapshot.totalBytes > 0) {
+            const progress = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+            setUploadProgress(progress);
+          }
+        },
+        (err) => {
+          clearTimeout(timeoutId);
+          reject(err);
+        },
+        async () => {
+          clearTimeout(timeoutId);
+          try {
+            const url = await getDownloadURL(uploadTask.snapshot.ref);
+            resolve(url);
+          } catch (urlErr) {
+            reject(urlErr);
+          }
+        }
+      );
+    });
+  };
+
+  // Multi-File Upload Handler
+  const handleMultiImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const fileList: File[] = Array.from(files);
+    if (e.target) {
+      e.target.value = '';
+    }
+
     setError(null);
     setUploadFailed(false);
     setUploadingImage(true);
     setUploadProgress(0);
 
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    const uploadedUrls: string[] = [];
+    let failureCount = 0;
 
-    try {
-      let processedFile: File = fileToUpload;
+    for (let i = 0; i < fileList.length; i++) {
+      const file = fileList[i];
       try {
-        processedFile = await compressImageNative(fileToUpload, 1200, 0.8);
-      } catch (compressErr) {
-        console.warn('Canvas compression notice: proceeding with raw file.', compressErr);
-        processedFile = fileToUpload;
+        const url = await uploadSingleFile(file);
+        uploadedUrls.push(url);
+        setUploadProgress(Math.round(((i + 1) / fileList.length) * 100));
+      } catch (err: any) {
+        console.error(`Error uploading file ${file.name}:`, err);
+        failureCount++;
       }
+    }
 
-      if (auth.currentUser) {
-        await auth.currentUser.getIdToken();
+    setUploadingImage(false);
+    setUploadProgress(null);
+    activeUploadTaskRef.current = null;
+
+    if (uploadedUrls.length > 0) {
+      setImages((prev) => [...prev, ...uploadedUrls]);
+      if (!imageUrl) {
+        setImageUrl(uploadedUrls[0]);
       }
-
-      const cleanFileName = processedFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-      const storageRef = ref(storage, `products/${Date.now()}_${cleanFileName}`);
-      const uploadTask = uploadBytesResumable(storageRef, processedFile);
-      activeUploadTaskRef.current = uploadTask;
-
-      const downloadURL = await new Promise<string>((resolve, reject) => {
-        timeoutId = setTimeout(() => {
-          console.error('UPLOAD_TIMEOUT_EXCEEDED: Upload stalled for over 10 seconds. Canceling upload task.');
-          try {
-            uploadTask.cancel();
-          } catch (cancelErr) {
-            console.error('Error canceling upload task:', cancelErr);
-          }
-          reject(new Error('UPLOAD_TIMEOUT_EXCEEDED: Storage upload timed out after 10s. Transfer canceled.'));
-        }, 10000);
-
-        uploadTask.on(
-          'state_changed',
-          (snapshot) => {
-            if (snapshot.totalBytes > 0) {
-              const progress = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
-              setUploadProgress(progress);
-            }
-          },
-          (err) => {
-            if (timeoutId) clearTimeout(timeoutId);
-            reject(err);
-          },
-          async () => {
-            if (timeoutId) clearTimeout(timeoutId);
-            try {
-              const url = await getDownloadURL(uploadTask.snapshot.ref);
-              resolve(url);
-            } catch (urlErr) {
-              reject(urlErr);
-            }
-          }
-        );
-      });
-
-      setImageUrl(downloadURL);
-      setUploadProgress(100);
       setUploadFailed(false);
-      setError(null);
-    } catch (err: any) {
-      console.error('Firebase Upload Error:', err);
-      const errCode = err?.code ? `[${err.code}] ` : '';
-      const errMessage = err?.message || 'Storage upload failed.';
+    }
 
+    if (failureCount > 0) {
       setUploadFailed(true);
-      setError(`Image upload failed — please try again. ${errCode}${errMessage}`);
+      setError(`Uploaded ${uploadedUrls.length} image(s). ${failureCount} file(s) failed to upload.`);
+    }
+  };
+
+  const handleRetryUpload = async () => {
+    if (!selectedFile) return;
+    setError(null);
+    setUploadFailed(false);
+    setUploadingImage(true);
+    setUploadProgress(0);
+    try {
+      const url = await uploadSingleFile(selectedFile);
+      setImages((prev) => [...prev, url]);
+      if (!imageUrl) setImageUrl(url);
+      setSelectedFile(null);
+      setUploadFailed(false);
+    } catch (err: any) {
+      setUploadFailed(true);
+      setError(`Upload retry failed: ${err.message || 'Unknown error'}`);
     } finally {
-      if (timeoutId) clearTimeout(timeoutId);
-      activeUploadTaskRef.current = null;
       setUploadingImage(false);
       setUploadProgress(null);
     }
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+  // Add Image via Direct URL Input
+  const handleAddCustomUrl = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const cleanUrl = customUrlInput.trim();
+    if (!cleanUrl) return;
 
-    const file = files[0];
-    if (e.target) {
-      e.target.value = '';
+    if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://') && !cleanUrl.startsWith('data:')) {
+      setError('Please enter a valid image URL (e.g., https://example.com/photo.jpg)');
+      return;
     }
 
-    setSelectedFile(file);
-    const localPreviewUrl = URL.createObjectURL(file);
-    setImageUrl(localPreviewUrl);
-
-    await uploadFileToStorage(file);
+    setImages((prev) => (prev.includes(cleanUrl) ? prev : [...prev, cleanUrl]));
+    if (!imageUrl) {
+      setImageUrl(cleanUrl);
+    }
+    setCustomUrlInput('');
+    setError(null);
   };
 
-  const handleRetryUpload = async () => {
-    if (selectedFile) {
-      await uploadFileToStorage(selectedFile);
-    }
+  // Remove an image from the array
+  const handleRemoveImage = (indexToRemove: number) => {
+    setImages((prev) => {
+      const updated = prev.filter((_, idx) => idx !== indexToRemove);
+      if (updated.length > 0) {
+        setImageUrl(updated[0]);
+      } else {
+        setImageUrl('');
+      }
+      return updated;
+    });
+  };
+
+  // Set an image as the primary cover photo (move to index 0)
+  const handleSetCoverImage = (indexToCover: number) => {
+    setImages((prev) => {
+      const target = prev[indexToCover];
+      if (!target) return prev;
+      const rest = prev.filter((_, idx) => idx !== indexToCover);
+      const updated = [target, ...rest];
+      setImageUrl(target);
+      return updated;
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    if (uploadFailed) {
-      setError('Image upload failed — please retry image upload before saving.');
+    if (uploadingImage) {
+      setError('Please wait for image uploads to complete before saving.');
       return;
     }
 
-    if (uploadingImage) {
-      setError('Please wait for the image upload to finish before submitting.');
-      return;
+    // Assemble final images array
+    let allImages = images.filter((img) => typeof img === 'string' && img.trim().length > 0);
+    if (imageUrl.trim() && !allImages.includes(imageUrl.trim())) {
+      allImages = [imageUrl.trim(), ...allImages];
     }
 
     // Input Validation
-    if (!title.trim() || !description.trim() || price === '' || selectedCategories.length === 0 || stockQuantity === '' || !imageUrl.trim()) {
-      setError('Please fill in all required fields (Name, Description, Price, Categories, Stock, Image URL)');
+    if (!title.trim() || !description.trim() || price === '' || selectedCategories.length === 0 || stockQuantity === '' || allImages.length === 0) {
+      setError('Please fill in all required fields (Name, Description, Price, Categories, Stock, and at least 1 Product Image)');
       return;
     }
 
@@ -411,11 +522,15 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
     if (hasBulkDiscount) {
       if (bulkQuantity === '' || Number(bulkQuantity) <= 0) {
-        setError('Please enter a valid Bulk Quantity Threshold (greater than 0).');
+        setError('Please enter a valid Bulk Quantity Threshold (minimum 1 unit).');
         return;
       }
-      if (bulkDiscountPercentage === '' || Number(bulkDiscountPercentage) <= 0 || Number(bulkDiscountPercentage) > 100) {
-        setError('Please enter a valid Discount Percentage between 1 and 100.');
+      if (discountAmount === '' || Number(discountAmount) <= 0) {
+        setError('Please enter a valid Discount Amount greater than ₹0.');
+        return;
+      }
+      if (Number(discountAmount) > Number(price)) {
+        setError(`Discount amount (₹${discountAmount}) cannot exceed the product base price (₹${price}).`);
         return;
       }
     }
@@ -430,14 +545,15 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
     setSubmitting(true);
 
     const primaryCategory = selectedCategories[0] || category || '';
-    const cleanCareGuide = sanitizeHtmlInput(careGuide.trim());
+    const cleanCareGuide = isMerchandise ? '' : sanitizeHtmlInput(careGuide.trim());
     const cleanShippingPolicy = sanitizeHtmlInput(shippingPolicy.trim());
     const cleanDescription = sanitizeHtmlInput(description.trim());
     const cleanSeoKeywords = sanitizeKeywords(seoKeywords);
     const cleanSeoTitle = seoTitle.trim();
     const cleanSeoDescription = seoDescription.trim();
+    const primaryCoverImage = allImages[0] || '';
 
-    // Sanitized Firestore Payload (Full compliance with both liveArrivalGuarantee and hasLiveArrivalGuarantee)
+    // Sanitized Firestore Payload
     const rawPayload = {
       title: title.trim(),
       description: cleanDescription,
@@ -448,15 +564,19 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
       category: primaryCategory,
       categories: selectedCategories,
       size: size.trim() || '',
+      sizes: sizes,
       metadata: size.trim() || '',
       stockQuantity: Number(stockQuantity),
-      imageUrl: imageUrl.trim(),
-      image: imageUrl.trim(),
-      liveArrivalGuarantee: Boolean(liveArrivalGuarantee),
-      hasLiveArrivalGuarantee: Boolean(liveArrivalGuarantee),
+      imageUrl: primaryCoverImage,
+      image: primaryCoverImage,
+      images: allImages,
+      liveArrivalGuarantee: isMerchandise ? false : Boolean(liveArrivalGuarantee),
+      hasLiveArrivalGuarantee: isMerchandise ? false : Boolean(liveArrivalGuarantee),
       hasBulkDiscount: Boolean(hasBulkDiscount),
       bulkQuantity: hasBulkDiscount ? (bulkQuantity !== '' && !isNaN(Number(bulkQuantity)) ? Number(bulkQuantity) : 12) : null,
-      bulkDiscountPercentage: hasBulkDiscount ? (bulkDiscountPercentage !== '' && !isNaN(Number(bulkDiscountPercentage)) ? Number(bulkDiscountPercentage) : 10) : null,
+      discountAmount: hasBulkDiscount ? (discountAmount !== '' && !isNaN(Number(discountAmount)) ? Number(discountAmount) : 500) : null,
+      bulkDiscountAmount: hasBulkDiscount ? (discountAmount !== '' && !isNaN(Number(discountAmount)) ? Number(discountAmount) : 500) : null,
+      bulkDiscountPercentage: null,
       seoTitle: cleanSeoTitle,
       seoDescription: cleanSeoDescription,
       seoKeywords: cleanSeoKeywords,
@@ -473,7 +593,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
     const payload = sanitizeFirestorePayload(rawPayload);
 
-    console.log("Submitting spec payload:", payload);
+    console.log("Submitting product payload:", payload);
 
     try {
       if (isEditMode) {
@@ -601,19 +721,117 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               />
             </div>
 
-            {/* Fish Size */}
+            {/* Specimen Size or Specification */}
             <div>
               <label htmlFor="product-size" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                Fish Size / Metadata <span className="text-slate-400 text-[9px]">(Optional)</span>
+                {isMerchandise ? 'Specification / Fit' : 'Fish Size / Metadata'} <span className="text-slate-400 text-[9px]">(Optional)</span>
               </label>
               <input
                 id="product-size"
                 type="text"
                 value={size}
                 onChange={(e) => setSize(e.target.value)}
-                placeholder="e.g. 2-3 inches"
+                placeholder={isMerchandise ? 'e.g. 100% Bio-Washed Cotton, Regular Fit' : 'e.g. 2-3 inches'}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800"
               />
+            </div>
+
+            {/* Merchandise Available Sizes Multi-Select Section */}
+            <div className="sm:col-span-2 border border-sky-200 rounded-2xl overflow-hidden bg-sky-50/50 p-4 space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-800 flex items-center justify-center border border-sky-200 shrink-0">
+                    <Shirt className="w-4 h-4 text-sky-700" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">Merchandise Available Sizes</h4>
+                    <p className="text-[10px] text-slate-500">Enable size options (S, M, L, XL) for customer selection on product and cart pages</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSizes(['S', 'M', 'L', 'XL'])}
+                    className="text-[10px] font-bold text-sky-700 hover:text-sky-800 bg-sky-100 hover:bg-sky-200 border border-sky-300 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                  >
+                    Select S, M, L, XL
+                  </button>
+                  {sizes.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSizes([])}
+                      className="text-[10px] font-bold text-slate-500 hover:text-red-600 bg-white border border-slate-200 px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                    >
+                      Clear All
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Standard Sizes Pill Multi-Select */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {['S', 'M', 'L', 'XL', '2XL', '3XL', 'Free Size'].map((sz) => {
+                  const isSelected = sizes.includes(sz);
+                  return (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => toggleSize(sz)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold font-mono transition-all cursor-pointer flex items-center gap-1.5 border ${
+                        isSelected
+                          ? 'bg-sky-600 border-sky-600 text-white shadow-sm shadow-sky-500/20 ring-2 ring-sky-400/30'
+                          : 'bg-white border-slate-200 text-slate-700 hover:border-sky-300 hover:text-sky-700'
+                      }`}
+                    >
+                      {isSelected && <CheckCircle2 className="w-3.5 h-3.5" />}
+                      <span>{sz}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Custom Size Addition */}
+              <div className="flex items-center gap-2 pt-1 flex-wrap">
+                <input
+                  type="text"
+                  value={customSizeInput}
+                  onChange={(e) => setCustomSizeInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (customSizeInput.trim()) {
+                        const val = customSizeInput.trim().toUpperCase();
+                        if (!sizes.includes(val)) setSizes((p) => [...p, val]);
+                        setCustomSizeInput('');
+                      }
+                    }
+                  }}
+                  placeholder="Custom size (e.g. XS, 38, 42)"
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 w-48"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (customSizeInput.trim()) {
+                      const val = customSizeInput.trim().toUpperCase();
+                      if (!sizes.includes(val)) setSizes((p) => [...p, val]);
+                      setCustomSizeInput('');
+                    }
+                  }}
+                  disabled={!customSizeInput.trim()}
+                  className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 disabled:opacity-40 text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Add</span>
+                </button>
+
+                {sizes.length > 0 && (
+                  <span className="text-[11px] text-sky-800 font-medium ml-auto">
+                    Active sizes: <strong className="font-mono font-bold">{sizes.join(', ')}</strong>
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Price INR */}
@@ -676,8 +894,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                     <Tag className="w-4 h-4 text-amber-700" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900">Bulk Discount Settings</h4>
-                    <p className="text-[10px] text-slate-500">Offer quantity-based volume discounts to customers</p>
+                    <h4 className="text-xs font-bold text-slate-900">Bulk & Mass Discount</h4>
+                    <p className="text-[10px] text-slate-500">Offer flat currency deduction when customers buy in volume</p>
                   </div>
                 </div>
                 
@@ -692,8 +910,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                         if (bulkQuantity === '' || bulkQuantity === undefined || bulkQuantity === null) {
                           setBulkQuantity(12);
                         }
-                        if (bulkDiscountPercentage === '' || bulkDiscountPercentage === undefined || bulkDiscountPercentage === null) {
-                          setBulkDiscountPercentage(10);
+                        if (discountAmount === '' || discountAmount === undefined || discountAmount === null) {
+                          setDiscountAmount(500);
                         }
                       }
                     }}
@@ -719,25 +937,25 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                       required={hasBulkDiscount}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-xs font-mono font-bold transition-all text-slate-800 bg-white"
                     />
-                    <p className="text-[10px] text-slate-500 mt-1">Minimum units needed to unlock discount</p>
+                    <p className="text-[10px] text-slate-500 mt-1">Minimum units needed to unlock discount (e.g. 12)</p>
                   </div>
 
                   <div>
-                    <label htmlFor="bulk-discount-percentage" className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                      Discount Percentage (%) <span className="text-red-500">*</span>
+                    <label htmlFor="bulk-discount-amount" className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                      Discount Amount (₹) <span className="text-red-500">*</span>
                     </label>
                     <input
-                      id="bulk-discount-percentage"
+                      id="bulk-discount-amount"
                       type="number"
                       min="1"
-                      max="100"
-                      value={bulkDiscountPercentage}
-                      onChange={(e) => setBulkDiscountPercentage(e.target.value === '' ? '' : Number(e.target.value))}
-                      placeholder="e.g. 10 or 15"
+                      step="any"
+                      value={discountAmount}
+                      onChange={(e) => setDiscountAmount(e.target.value === '' ? '' : Number(e.target.value))}
+                      placeholder="e.g. 500"
                       required={hasBulkDiscount}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-xs font-mono font-bold transition-all text-slate-800 bg-white"
                     />
-                    <p className="text-[10px] text-slate-500 mt-1">Percentage off subtotal for this item (1-100%)</p>
+                    <p className="text-[10px] text-slate-500 mt-1">Fixed deduction in INR per unit (e.g. ₹500 OFF)</p>
                   </div>
                 </div>
               )}
@@ -791,55 +1009,84 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               </div>
             </div>
 
-            {/* Image URL Input & File Upload */}
-            <div className="sm:col-span-2 space-y-3">
-              <label htmlFor="product-image-url" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Specimen Image <span className="text-red-500">*</span>
-              </label>
+            {/* Image Gallery Uploader (Multiple Photos Support) */}
+            <div className="sm:col-span-2 space-y-3 bg-slate-50/60 p-4 border border-slate-200/80 rounded-2xl">
+              <div className="flex items-center justify-between">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                    Product Images & Gallery <span className="text-red-500">*</span>
+                  </label>
+                  <p className="text-[11px] text-slate-500">Upload multiple photos or paste image URLs. The first image will be the primary cover.</p>
+                </div>
+                {images.length > 0 && (
+                  <span className="text-[10px] font-mono text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full font-bold">
+                    {images.length} {images.length === 1 ? 'Photo' : 'Photos'}
+                  </span>
+                )}
+              </div>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <div className="relative flex-1">
-                  <ImageIcon className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
-                  <input
-                    id="product-image-url"
-                    type="text"
-                    value={imageUrl}
-                    onChange={(e) => {
-                      setImageUrl(e.target.value);
-                      setUploadFailed(false);
-                    }}
-                    placeholder="Paste image URL (https://...) or upload file below"
-                    required
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800"
-                  />
+              {/* Upload Controls */}
+              <div className="flex flex-col sm:flex-row items-stretch gap-3">
+                <div className="relative flex-1 flex gap-2">
+                  <div className="relative flex-1">
+                    <ImageIcon className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
+                    <input
+                      id="product-image-url-input"
+                      type="text"
+                      value={customUrlInput}
+                      onChange={(e) => setCustomUrlInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddCustomUrl();
+                        }
+                      }}
+                      placeholder="Paste image URL (https://...) and click Add"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800 bg-white"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleAddCustomUrl()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl transition-all shrink-0 cursor-pointer shadow-sm"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Add URL</span>
+                  </button>
                 </div>
 
-                <label htmlFor="product-file-upload" className={`inline-flex items-center justify-center gap-2 px-4 py-3 bg-teal-50 hover:bg-teal-100 border border-teal-200/80 text-teal-800 font-bold text-xs rounded-xl cursor-pointer transition-all shrink-0 ${uploadingImage ? 'opacity-60 pointer-events-none' : ''}`}>
+                <label
+                  htmlFor="product-multi-file-upload"
+                  className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl cursor-pointer transition-all shrink-0 shadow-sm ${
+                    uploadingImage ? 'opacity-60 pointer-events-none' : ''
+                  }`}
+                >
                   {uploadingImage ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
-                      <span>{uploadProgress !== null ? `Uploading ${uploadProgress}%...` : 'Processing...'}</span>
+                      <Loader2 className="w-4 h-4 animate-spin text-white" />
+                      <span>{uploadProgress !== null ? `Uploading ${uploadProgress}%...` : 'Uploading...'}</span>
                     </>
                   ) : (
                     <>
-                      <Upload className="w-4 h-4 text-teal-600" />
-                      <span>Upload File from PC</span>
+                      <Upload className="w-4 h-4 text-white" />
+                      <span>Upload Photos from PC</span>
                     </>
                   )}
                   <input
-                    id="product-file-upload"
+                    id="product-multi-file-upload"
                     type="file"
                     accept="image/*"
-                    onChange={handleImageUpload}
+                    multiple
+                    onChange={handleMultiImageUpload}
                     disabled={uploadingImage || submitting}
                     className="hidden"
                   />
                 </label>
               </div>
 
-              {/* Progress Bar for Upload */}
+              {/* Progress Bar */}
               {uploadingImage && uploadProgress !== null && (
-                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-200">
+                <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                   <div
                     className="bg-teal-600 h-full transition-all duration-200 ease-out"
                     style={{ width: `${uploadProgress}%` }}
@@ -847,60 +1094,110 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                 </div>
               )}
 
-              {/* Live Preview Thumbnail */}
-              {imageUrl ? (
-                <div className="flex items-center gap-3 p-2 bg-slate-50 border border-slate-200 rounded-xl">
-                  <img
-                    src={imageUrl}
-                    alt="Specimen preview"
-                    className="w-14 h-14 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).style.display = 'none';
-                    }}
-                  />
-                  <div className="text-[11px] text-slate-600 truncate flex-1">
-                    <p className="font-semibold text-slate-800">Selected Image Preview</p>
-                    <p className="text-[10px] text-slate-400 truncate max-w-xs">{imageUrl}</p>
-                  </div>
+              {/* Images Grid / Gallery Preview */}
+              {images.length > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 pt-2">
+                  {images.map((imgSrc, idx) => {
+                    const isCover = idx === 0;
+                    return (
+                      <div
+                        key={`${imgSrc}-${idx}`}
+                        className={`group relative rounded-xl overflow-hidden border transition-all bg-white shadow-sm flex flex-col ${
+                          isCover ? 'ring-2 ring-teal-600 border-teal-500' : 'border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="relative aspect-square w-full bg-slate-100 flex items-center justify-center overflow-hidden">
+                          <img
+                            src={imgSrc}
+                            alt={`Product photo ${idx + 1}`}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1544943910-4c1dc44a0349?w=600&auto=format&fit=crop&q=80';
+                            }}
+                          />
+                          {isCover && (
+                            <div className="absolute top-2 left-2 bg-teal-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-md">
+                              <Star className="w-3 h-3 fill-amber-300 text-amber-300" />
+                              <span>Cover</span>
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImage(idx)}
+                            className="absolute top-2 right-2 p-1.5 bg-red-600/90 hover:bg-red-700 text-white rounded-lg opacity-90 hover:opacity-100 transition-opacity shadow-md cursor-pointer"
+                            title="Remove photo"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <div className="p-2 bg-slate-50 flex items-center justify-between border-t border-slate-100">
+                          <span className="text-[10px] font-mono text-slate-500 truncate max-w-[80px]">
+                            Photo {idx + 1}
+                          </span>
+                          {!isCover && (
+                            <button
+                              type="button"
+                              onClick={() => handleSetCoverImage(idx)}
+                              className="text-[10px] font-bold text-teal-700 hover:text-teal-900 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-2 py-0.5 rounded cursor-pointer transition-colors"
+                            >
+                              Set as Cover
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              ) : null}
+              ) : (
+                <div className="p-6 border-2 border-dashed border-slate-200 rounded-xl text-center bg-white/60">
+                  <ImageIcon className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                  <p className="text-xs font-semibold text-slate-600">No images added yet</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Upload photos from your computer or paste image links above</p>
+                </div>
+              )}
             </div>
 
             {/* Description Textarea */}
             <div className="sm:col-span-2">
               <label htmlFor="product-description" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                Specimen Description <span className="text-red-500">*</span>
+                {isMerchandise ? 'Product Description' : 'Specimen Description'} <span className="text-red-500">*</span>
               </label>
               <textarea
                 id="product-description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Write detailed acclimatization notes, feeding specifications, care difficulty, water parameters..."
+                placeholder={
+                  isMerchandise
+                    ? 'Write detailed product specifications, materials, sizing guide, features, care instructions...'
+                    : 'Write detailed acclimatization notes, feeding specifications, care difficulty, water parameters...'
+                }
                 required
                 rows={3}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800 leading-relaxed"
               />
             </div>
 
-            {/* Care Guide Textarea */}
-            <div className="sm:col-span-2">
-              <label htmlFor="product-care-guide" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                Care Guide (Water Parameters, Tank Setup, Diet)
-              </label>
-              <textarea
-                id="product-care-guide"
-                value={careGuide}
-                onChange={(e) => setCareGuide(e.target.value)}
-                placeholder="Enter custom care guide instructions..."
-                rows={3}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800 leading-relaxed"
-              />
-            </div>
+            {/* Care Guide Textarea (Hidden completely for Merchandise) */}
+            {!isMerchandise && (
+              <div className="sm:col-span-2">
+                <label htmlFor="product-care-guide" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                  Care Guide (Water Parameters, Tank Setup, Diet)
+                </label>
+                <textarea
+                  id="product-care-guide"
+                  value={careGuide}
+                  onChange={(e) => setCareGuide(e.target.value)}
+                  placeholder="Enter custom care guide instructions..."
+                  rows={3}
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800 leading-relaxed"
+                />
+              </div>
+            )}
 
             {/* Shipping Policy Textarea */}
             <div className="sm:col-span-2">
               <label htmlFor="product-shipping-policy" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                Shipping Policy (Packing, Dispatch, Live Arrival)
+                Shipping Policy (Packing, Dispatch, Guarantee)
               </label>
               <textarea
                 id="product-shipping-policy"
@@ -912,19 +1209,21 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               />
             </div>
 
-            {/* Live Arrival Guarantee Checkbox */}
-            <div className="sm:col-span-2 flex items-center gap-3 bg-slate-50 p-4 border border-slate-200/80 rounded-xl">
-              <input
-                type="checkbox"
-                id="liveArrivalGuarantee"
-                checked={liveArrivalGuarantee}
-                onChange={(e) => setLiveArrivalGuarantee(e.target.checked)}
-                className="w-4 h-4 text-teal-600 focus:ring-teal-500 border-slate-300 rounded cursor-pointer accent-teal-600"
-              />
-              <label htmlFor="liveArrivalGuarantee" className="text-xs font-medium text-slate-700 select-none cursor-pointer">
-                Include <strong className="text-teal-700">Live Arrival Guarantee</strong> (Recommended for live specimens)
-              </label>
-            </div>
+            {/* Live Arrival Guarantee Checkbox (Only for live livestock specimens, hidden for merchandise) */}
+            {!isMerchandise && (
+              <div className="sm:col-span-2 flex items-center gap-3 bg-slate-50 p-4 border border-slate-200/80 rounded-xl">
+                <input
+                  type="checkbox"
+                  id="liveArrivalGuarantee"
+                  checked={liveArrivalGuarantee}
+                  onChange={(e) => setLiveArrivalGuarantee(e.target.checked)}
+                  className="w-4 h-4 text-teal-600 focus:ring-teal-500 border-slate-300 rounded cursor-pointer accent-teal-600"
+                />
+                <label htmlFor="liveArrivalGuarantee" className="text-xs font-medium text-slate-700 select-none cursor-pointer">
+                  Include <strong className="text-teal-700">Live Arrival Guarantee</strong> (Recommended for live specimens)
+                </label>
+              </div>
+            )}
 
             {/* Collapsible Search Engine Optimization (SEO) Section */}
             <div className="sm:col-span-2 border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/50 mt-2">

@@ -80,9 +80,36 @@ const productSchema = new mongoose.Schema(
       type: String,
       default: ''
     },
+    images: {
+      type: [String],
+      default: []
+    },
     liveArrivalGuarantee: {
       type: Boolean,
       default: false
+    },
+    sizes: {
+      type: [String],
+      default: []
+    },
+    hasBulkDiscount: {
+      type: Boolean,
+      default: false
+    },
+    discountAmount: {
+      type: Number,
+      min: [0, 'Discount amount cannot be less than 0'],
+      default: null
+    },
+    bulkDiscountAmount: {
+      type: Number,
+      min: [0, 'Bulk discount amount cannot be less than 0'],
+      default: null
+    },
+    bulkQuantity: {
+      type: Number,
+      min: [1, 'Bulk quantity must be at least 1'],
+      default: 12
     },
     // Wix-style additions
     sku: {
@@ -139,6 +166,21 @@ productSchema.pre('save', function () {
     }
   } else if (this.category) {
     this.categories = [this.category];
+  }
+
+  if (Array.isArray(this.images) && this.images.length > 0) {
+    if (!this.imageUrl) {
+      this.imageUrl = this.images[0];
+    }
+  } else if (this.imageUrl) {
+    this.images = [this.imageUrl];
+  }
+
+  // Remove careGuide for Merchandise products
+  const isMerchandise = (this.category && this.category.toLowerCase() === 'merchandise') ||
+    (Array.isArray(this.categories) && this.categories.some(c => c && c.toLowerCase() === 'merchandise'));
+  if (isMerchandise) {
+    this.careGuide = '';
   }
 
   if (!this.sku && (this.title || this.name)) {

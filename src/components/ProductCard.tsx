@@ -16,6 +16,31 @@ interface ProductCardProps {
 export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }: ProductCardProps) {
   const [imageError, setImageError] = useState(false);
 
+  // Available sizes calculation
+  const isMerchandise = (item.category || '').toLowerCase() === 'merchandise' || 
+    (Array.isArray((item as any).categories) && (item as any).categories.some((c: string) => (c || '').toLowerCase() === 'merchandise'));
+
+  const availableSizes: string[] = React.useMemo(() => {
+    if (Array.isArray(item.sizes) && item.sizes.length > 0) {
+      return item.sizes.map((s) => String(s).trim()).filter(Boolean);
+    }
+    if (typeof (item as any).sizes === 'string' && (item as any).sizes.trim()) {
+      return (item as any).sizes.split(',').map((s: string) => s.trim()).filter(Boolean);
+    }
+    if (isMerchandise && (item.name.toLowerCase().includes('tee') || item.name.toLowerCase().includes('hoodie') || item.name.toLowerCase().includes('shirt') || item.name.toLowerCase().includes('apparel'))) {
+      return ['S', 'M', 'L', 'XL'];
+    }
+    return [];
+  }, [item.sizes, item.name, isMerchandise]);
+
+  const [selectedSize, setSelectedSize] = useState<string>(availableSizes[0] || '');
+
+  React.useEffect(() => {
+    if (availableSizes.length > 0 && (!selectedSize || !availableSizes.includes(selectedSize))) {
+      setSelectedSize(availableSizes[0]);
+    }
+  }, [availableSizes]);
+
   // Safely extract and normalize image URL matching ProductDetails logic
   const getProductImage = (): string | null => {
     const rawImages = (item as any).images || (item as any).specimenImages || (item as any).gallery;
@@ -49,6 +74,21 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
 
   const imageUrl = !imageError ? productImage : null;
   const renderBulkOfferBadge = () => {
+    if (item.hasBulkDiscount) {
+      const bQty = item.bulkQuantity && Number(item.bulkQuantity) > 0 ? Number(item.bulkQuantity) : 12;
+      const flatDiscount = Number(item.discountAmount ?? item.bulkDiscountAmount ?? 0);
+
+      if (flatDiscount > 0) {
+        const totalSavings = flatDiscount * bQty;
+        return (
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-600 bg-blue-50 border border-blue-100/80 px-2 py-0.5 rounded shadow-sm">
+            <Sparkles className="w-3 h-3 text-blue-600" />
+            Save ₹{totalSavings} on {bQty} pcs (₹{flatDiscount} OFF/unit)
+          </span>
+        );
+      }
+    }
+
     if (!item.bulkPricing) return null;
     const { quantity: bulkQty, price: bulkPrice } = item.bulkPricing;
     const originalPrice = item.price * bulkQty;
@@ -181,13 +221,13 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
               const hasDiscount = offerPriceNum !== null && offerPriceNum > 0 && offerPriceNum < item.price;
 
               if (hasDiscount) {
-                const discountPercent = Math.round(((item.price - offerPriceNum) / item.price) * 100);
+                const discountAmountOff = item.price - offerPriceNum;
                 return (
                   <div className="flex items-center flex-wrap gap-1.5" id={`product-card-pricing-${item.id}`}>
                     <span className="text-xs xs:text-sm text-slate-400 line-through font-medium">₹{item.price}</span>
                     <span className="text-sm xs:text-base sm:text-xl font-bold text-blue-600">₹{offerPriceNum}</span>
                     <span className="text-[9px] xs:text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md font-mono">
-                      {discountPercent}% OFF
+                      ₹{discountAmountOff} OFF
                     </span>
                   </div>
                 );
@@ -206,6 +246,35 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
               {renderBulkOfferBadge()}
             </div>
           </div>
+          {/* Size Pill Selector for Apparel / Products with Sizes */}
+          {availableSizes.length > 0 && (
+            <div className="mt-2 flex items-center gap-1.5 flex-wrap" onClick={(e) => e.stopPropagation()}>
+              <span className="text-[9px] font-mono text-slate-400 font-medium">Size:</span>
+              <div className="flex items-center gap-1">
+                {availableSizes.map((sz) => {
+                  const isSelected = selectedSize === sz;
+                  return (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setSelectedSize(sz);
+                      }}
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold font-mono transition-all cursor-pointer border ${
+                        isSelected
+                          ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
+                          : 'bg-white border-slate-200 text-slate-600 hover:border-blue-400 hover:text-blue-700'
+                      }`}
+                    >
+                      {sz}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </a>
 
         {/* Action Controls */}
@@ -239,7 +308,13 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
 
           {/* Purchase button */}
           <AnimatedButton
-            onClick={() => onAddToCart(item, quantity)}
+            onClick={() => {
+              const payloadItem: CatalogItem = {
+                ...item,
+                selectedSize: selectedSize || (availableSizes.length > 0 ? availableSizes[0] : undefined),
+              };
+              onAddToCart(payloadItem, quantity);
+            }}
             disabled={!item.inStock}
             variant="primary"
             className="w-full xs:flex-1 text-[11px] py-3 px-3 rounded-xl font-bold tracking-wider uppercase h-11 flex items-center justify-center gap-1.5 shadow-sm"

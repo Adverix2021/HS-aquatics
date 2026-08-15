@@ -43,6 +43,8 @@ export const AdminDashboard: React.FC = () => {
   const [globalBulkDiscountsEnabled, setGlobalBulkDiscountsEnabled] = useState<boolean>(true);
   const [updatingBulkSwitch, setUpdatingBulkSwitch] = useState(false);
   const [massUpdatingBulk, setMassUpdatingBulk] = useState(false);
+  const [massDiscountAmount, setMassDiscountAmount] = useState<number>(500);
+  const [massBulkQuantity, setMassBulkQuantity] = useState<number>(12);
   const [massUpdateSuccessCount, setMassUpdateSuccessCount] = useState<number | null>(null);
 
   // Real-time subscription to settings/storeConfig
@@ -70,16 +72,19 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const handleMassEnableBulk = async () => {
-    if (!window.confirm('Are you sure you want to enable bulk discounts (Buy 12 for 10% OFF) for ALL products in your Firestore database?')) {
+    const amount = Number(massDiscountAmount) || 500;
+    const qty = Number(massBulkQuantity) || 12;
+
+    if (!window.confirm(`Are you sure you want to apply a flat discount of ₹${amount} OFF (for ${qty}+ units) to ALL products in Firestore?`)) {
       return;
     }
     try {
       setMassUpdatingBulk(true);
       setMassUpdateSuccessCount(null);
-      const res = await enableBulkDiscountForAllProducts();
+      const res = await enableBulkDiscountForAllProducts(amount, qty);
       setMassUpdateSuccessCount(res.updatedCount);
     } catch (err) {
-      console.error('Failed to mass update products with bulk discount:', err);
+      console.error('Failed to mass update products with flat discount:', err);
       alert('Failed to update products. Please check console.');
     } finally {
       setMassUpdatingBulk(false);
@@ -337,39 +342,72 @@ export const AdminDashboard: React.FC = () => {
               </div>
             </div>
 
-            {/* Mass Update Action for Bulk Discounts */}
-            <div className="bg-white border border-amber-200/80 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center border border-amber-200 shrink-0">
-                  <Tags className="w-5 h-5 text-amber-700" />
+            {/* Mass Update Action for Flat Bulk Discounts */}
+            <div className="bg-white border border-amber-200/80 rounded-2xl p-5 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center border border-amber-200 shrink-0">
+                    <Tags className="w-5 h-5 text-amber-700" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">Mass Apply Flat Discount (₹{massDiscountAmount} OFF)</h4>
+                    <p className="text-[11px] text-slate-500">Apply a fixed flat-amount discount across all catalog products in Firestore.</p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-900">Mass Enable Bulk Discounts (Buy 12 for 10% OFF)</h4>
-                  <p className="text-[11px] text-slate-500">Apply standard bulk discount rules to all existing products in Firestore.</p>
-                </div>
-              </div>
 
-              <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
                 {massUpdateSuccessCount !== null && (
-                  <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
-                    Successfully updated {massUpdateSuccessCount} products!
+                  <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl self-start sm:self-center">
+                    ✓ Updated {massUpdateSuccessCount} products with ₹{massDiscountAmount} OFF!
                   </span>
                 )}
+              </div>
+
+              <div className="pt-3 border-t border-amber-100 flex flex-wrap items-end gap-3 justify-between">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Discount Deduction (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={massDiscountAmount}
+                      onChange={(e) => setMassDiscountAmount(Number(e.target.value) || 0)}
+                      placeholder="500"
+                      className="w-32 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 bg-slate-50"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Minimum Units (Qty)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={massBulkQuantity}
+                      onChange={(e) => setMassBulkQuantity(Number(e.target.value) || 1)}
+                      placeholder="12"
+                      className="w-28 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 bg-slate-50"
+                    />
+                  </div>
+                </div>
+
                 <button
                   type="button"
                   onClick={handleMassEnableBulk}
                   disabled={massUpdatingBulk}
-                  className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {massUpdatingBulk ? (
                     <>
                       <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>Updating Products...</span>
+                      <span>Applying Discount...</span>
                     </>
                   ) : (
                     <>
                       <Tag className="w-4 h-4" />
-                      <span>Enable Bulk Discount for All Products</span>
+                      <span>Apply Flat ₹{massDiscountAmount} OFF to All Products</span>
                     </>
                   )}
                 </button>

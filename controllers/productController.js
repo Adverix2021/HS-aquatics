@@ -121,7 +121,13 @@ export const createProduct = asyncHandler(async (req, res) => {
     scientificName,
     stockQuantity,
     imageUrl,
-    liveArrivalGuarantee
+    images,
+    liveArrivalGuarantee,
+    sizes,
+    hasBulkDiscount,
+    discountAmount,
+    bulkDiscountAmount,
+    bulkQuantity
   } = req.body;
 
   // Derive categories list and primary category
@@ -136,21 +142,40 @@ export const createProduct = asyncHandler(async (req, res) => {
     throw new Error('Please fill in all required fields (title, description, price, categories, stockQuantity)');
   }
 
+  // Derive images array
+  let normalizedImages = [];
+  if (Array.isArray(images) && images.length > 0) {
+    normalizedImages = images.filter((img) => typeof img === 'string' && img.trim().length > 0);
+  } else if (imageUrl && typeof imageUrl === 'string' && imageUrl.trim()) {
+    normalizedImages = [imageUrl.trim()];
+  }
+
+  const primaryImage = normalizedImages.length > 0 ? normalizedImages[0] : (imageUrl || '');
   const productSize = size !== undefined ? size : (fishSize !== undefined ? fishSize : scientificName);
+
+  // Check if merchandise category
+  const isMerchandise = primaryCategory.toLowerCase() === 'merchandise' ||
+    categoriesList.some((c) => c && c.toLowerCase() === 'merchandise');
 
   const product = new Product({
     title,
     description,
-    careGuide: careGuide !== undefined ? careGuide : '',
+    careGuide: isMerchandise ? '' : (careGuide !== undefined ? careGuide : ''),
     shippingPolicy: shippingPolicy !== undefined ? shippingPolicy : '',
     price,
     offerPrice: typeof offerPrice === 'number' && offerPrice > 0 ? offerPrice : (offerPrice === null || offerPrice === undefined || offerPrice === '' ? null : Number(offerPrice) || null),
     category: primaryCategory,
     categories: categoriesList,
     size: productSize,
+    sizes: Array.isArray(sizes) ? sizes : (typeof sizes === 'string' ? sizes.split(',').map(s => s.trim()).filter(Boolean) : []),
     stockQuantity,
-    imageUrl: imageUrl || '',
-    liveArrivalGuarantee: liveArrivalGuarantee !== undefined ? Boolean(liveArrivalGuarantee) : false
+    imageUrl: primaryImage,
+    images: normalizedImages,
+    liveArrivalGuarantee: liveArrivalGuarantee !== undefined ? Boolean(liveArrivalGuarantee) : false,
+    hasBulkDiscount: Boolean(hasBulkDiscount),
+    discountAmount: discountAmount !== undefined ? Number(discountAmount) : null,
+    bulkDiscountAmount: bulkDiscountAmount !== undefined ? Number(bulkDiscountAmount) : null,
+    bulkQuantity: bulkQuantity !== undefined ? Number(bulkQuantity) : 12
   });
 
   const createdProduct = await product.save();
@@ -181,7 +206,13 @@ export const updateProduct = asyncHandler(async (req, res) => {
     scientificName,
     stockQuantity,
     imageUrl,
-    liveArrivalGuarantee
+    images,
+    liveArrivalGuarantee,
+    sizes,
+    hasBulkDiscount,
+    discountAmount,
+    bulkDiscountAmount,
+    bulkQuantity
   } = req.body;
 
   const product = await Product.findById(req.params.id);
@@ -189,7 +220,12 @@ export const updateProduct = asyncHandler(async (req, res) => {
   if (product) {
     product.title = title || product.title;
     product.description = description || product.description;
-    product.careGuide = careGuide !== undefined ? careGuide : product.careGuide;
+    
+    // Check if merchandise category
+    const catCheck = (category || product.category || '').toLowerCase();
+    const isMerch = catCheck === 'merchandise' || (Array.isArray(categories) && categories.some(c => c && c.toLowerCase() === 'merchandise'));
+    
+    product.careGuide = isMerch ? '' : (careGuide !== undefined ? careGuide : product.careGuide);
     product.shippingPolicy = shippingPolicy !== undefined ? shippingPolicy : product.shippingPolicy;
     product.price = price !== undefined ? price : product.price;
 
@@ -214,9 +250,37 @@ export const updateProduct = asyncHandler(async (req, res) => {
     if (newSize !== undefined) {
       product.size = newSize;
     }
+
+    if (sizes !== undefined) {
+      product.sizes = Array.isArray(sizes) ? sizes : (typeof sizes === 'string' ? sizes.split(',').map(s => s.trim()).filter(Boolean) : []);
+    }
+
+    if (hasBulkDiscount !== undefined) {
+      product.hasBulkDiscount = Boolean(hasBulkDiscount);
+    }
+    if (discountAmount !== undefined) {
+      product.discountAmount = discountAmount !== null && discountAmount !== '' ? Number(discountAmount) : null;
+    }
+    if (bulkDiscountAmount !== undefined) {
+      product.bulkDiscountAmount = bulkDiscountAmount !== null && bulkDiscountAmount !== '' ? Number(bulkDiscountAmount) : null;
+    }
+    if (bulkQuantity !== undefined) {
+      product.bulkQuantity = bulkQuantity !== null && bulkQuantity !== '' ? Number(bulkQuantity) : 12;
+    }
     
     product.stockQuantity = stockQuantity !== undefined ? stockQuantity : product.stockQuantity;
-    product.imageUrl = imageUrl || product.imageUrl;
+
+    if (Array.isArray(images)) {
+      const cleanImgs = images.filter((img) => typeof img === 'string' && img.trim().length > 0);
+      product.images = cleanImgs;
+      product.imageUrl = cleanImgs.length > 0 ? cleanImgs[0] : (imageUrl || product.imageUrl);
+    } else if (imageUrl !== undefined) {
+      product.imageUrl = imageUrl;
+      if (imageUrl && (!product.images || product.images.length === 0)) {
+        product.images = [imageUrl];
+      }
+    }
+    
     product.liveArrivalGuarantee = liveArrivalGuarantee !== undefined ? Boolean(liveArrivalGuarantee) : product.liveArrivalGuarantee;
 
     const updatedProduct = await product.save();

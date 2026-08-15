@@ -48,6 +48,7 @@ export const ShopApp: React.FC = () => {
             image: p.imageUrl || p.image || (Array.isArray(p.images) && p.images[0]) || '',
             images: Array.isArray(p.images) ? p.images : (p.imageUrl ? [p.imageUrl] : []),
             size: p.size || p.scientificName,
+            sizes: p.sizes || (p.category === 'Merchandise' ? ['S', 'M', 'L', 'XL'] : undefined),
             metadata: p.size || p.scientificName,
             inStock: p.stockQuantity !== undefined ? p.stockQuantity > 0 : true,
             description: p.description,
@@ -55,6 +56,8 @@ export const ShopApp: React.FC = () => {
             shippingPolicy: p.shippingPolicy,
             hasBulkDiscount: Boolean(p.hasBulkDiscount),
             bulkQuantity: p.bulkQuantity ? Number(p.bulkQuantity) : undefined,
+            discountAmount: p.discountAmount !== undefined ? Number(p.discountAmount) : (p.bulkDiscountAmount !== undefined ? Number(p.bulkDiscountAmount) : undefined),
+            bulkDiscountAmount: p.bulkDiscountAmount !== undefined ? Number(p.bulkDiscountAmount) : (p.discountAmount !== undefined ? Number(p.discountAmount) : undefined),
             bulkDiscountPercentage: p.bulkDiscountPercentage ? Number(p.bulkDiscountPercentage) : undefined,
           }));
           setLiveProducts(mapped);
@@ -115,7 +118,7 @@ export const ShopApp: React.FC = () => {
   }, [liveProducts]);
 
   const handleAddToCart = (item: CatalogItem, quantity: number) => {
-    addToCart(item, quantity);
+    addToCart(item, quantity, item.selectedSize);
     // Auto-open cart on add for exquisite UX feel
     setIsCartOpen(true);
   };

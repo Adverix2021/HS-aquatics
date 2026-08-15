@@ -5,13 +5,15 @@ import { Coupon, validateAndApplyCoupon, incrementCouponUsage } from '../service
 export interface CartItem {
   item: CatalogItem;
   quantity: number;
+  selectedSize?: string;
+  size?: string;
 }
 
 interface CartContextType {
   cartItems: CartItem[];
-  addToCart: (item: CatalogItem, quantity: number) => void;
-  removeFromCart: (itemId: string) => void;
-  updateQuantity: (itemId: string, delta: number) => void;
+  addToCart: (item: CatalogItem, quantity: number, selectedSize?: string) => void;
+  removeFromCart: (itemId: string, selectedSize?: string) => void;
+  updateQuantity: (itemId: string, delta: number, selectedSize?: string) => void;
   clearCart: () => void;
 
   // Coupon state & methods
@@ -58,27 +60,45 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     window.dispatchEvent(new Event('storage'));
   };
 
-  const addToCart = (item: CatalogItem, quantity: number) => {
-    const existingIndex = cartItems.findIndex(cartItem => cartItem.item.id === item.id);
+  const addToCart = (item: CatalogItem, quantity: number, selectedSize?: string) => {
+    const sizeVal = selectedSize ? selectedSize.trim() : (item.selectedSize ? item.selectedSize.trim() : undefined);
+    const existingIndex = cartItems.findIndex(
+      cartItem => cartItem.item.id === item.id && (cartItem.selectedSize || cartItem.size || undefined) === sizeVal
+    );
     const updated = [...cartItems];
 
     if (existingIndex > -1) {
       updated[existingIndex].quantity += quantity;
     } else {
-      updated.push({ item, quantity });
+      updated.push({
+        item: { ...item, selectedSize: sizeVal },
+        quantity,
+        selectedSize: sizeVal,
+        size: sizeVal
+      });
     }
 
     saveCart(updated);
   };
 
-  const removeFromCart = (itemId: string) => {
-    const filtered = cartItems.filter(cartItem => cartItem.item.id !== itemId);
+  const removeFromCart = (itemId: string, selectedSize?: string) => {
+    const sizeVal = selectedSize ? selectedSize.trim() : undefined;
+    const filtered = cartItems.filter(cartItem => {
+      if (cartItem.item.id !== itemId) return true;
+      if (sizeVal !== undefined) {
+        return (cartItem.selectedSize || cartItem.size || undefined) !== sizeVal;
+      }
+      return false;
+    });
     saveCart(filtered);
   };
 
-  const updateQuantity = (itemId: string, delta: number) => {
+  const updateQuantity = (itemId: string, delta: number, selectedSize?: string) => {
+    const sizeVal = selectedSize ? selectedSize.trim() : undefined;
     const updated = cartItems.map(cartItem => {
-      if (cartItem.item.id === itemId) {
+      const isMatch = cartItem.item.id === itemId &&
+        (sizeVal === undefined || (cartItem.selectedSize || cartItem.size || undefined) === sizeVal);
+      if (isMatch) {
         const nextQty = cartItem.quantity + delta;
         return { ...cartItem, quantity: Math.max(1, nextQty) };
       }

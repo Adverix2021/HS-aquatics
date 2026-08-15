@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Plane, Calendar, ShieldCheck, HelpCircle, Package, Truck, Compass, Heart, Award, Sparkles, Star, Check, Phone, AlertTriangle, RefreshCw, FileText, XCircle, Info, Droplet, Clock, AlertCircle, Plus } from 'lucide-react';
+import { Plane, Calendar, ShieldCheck, HelpCircle, Package, Truck, Compass, Heart, Award, Sparkles, Star, Check, Phone, AlertTriangle, RefreshCw, FileText, XCircle, Info, Droplet, Clock, AlertCircle, Plus, Shirt } from 'lucide-react';
+import { CatalogItem, PROCESSED_CATALOG } from '../lib/catalog';
+import { subscribeProducts } from '../services/api';
+import ProductCard from './ProductCard';
 
 interface SectionsProps {
   section: string;
@@ -8,16 +11,69 @@ interface SectionsProps {
 }
 
 export default function Sections({ section, onAddToCart }: SectionsProps) {
+  const [liveProducts, setLiveProducts] = useState<CatalogItem[]>(PROCESSED_CATALOG);
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const unsubscribe = subscribeProducts(
+      { limit: 0 },
+      (data) => {
+        if (data.products && data.products.length > 0) {
+          const mapped: CatalogItem[] = data.products.map((p) => ({
+            id: p._id || p.id,
+            name: p.title,
+            category: p.category,
+            categories: p.categories,
+            price: p.price,
+            offerPrice: p.offerPrice !== undefined && p.offerPrice !== null && p.offerPrice !== '' ? Number(p.offerPrice) : undefined,
+            image: p.imageUrl || p.image || (Array.isArray(p.images) && p.images[0]) || '',
+            images: Array.isArray(p.images) && p.images.length > 0 ? p.images : (p.imageUrl ? [p.imageUrl] : []),
+            size: p.size || p.scientificName,
+            sizes: p.sizes || (p.category === 'Merchandise' ? ['S', 'M', 'L', 'XL'] : undefined),
+            metadata: p.size || p.scientificName,
+            inStock: p.stockQuantity !== undefined ? p.stockQuantity > 0 : true,
+            description: p.description,
+            careGuide: p.careGuide,
+            shippingPolicy: p.shippingPolicy,
+            hasBulkDiscount: Boolean(p.hasBulkDiscount),
+            bulkQuantity: p.bulkQuantity ? Number(p.bulkQuantity) : undefined,
+            discountAmount: p.discountAmount !== undefined ? Number(p.discountAmount) : (p.bulkDiscountAmount !== undefined ? Number(p.bulkDiscountAmount) : undefined),
+            bulkDiscountAmount: p.bulkDiscountAmount !== undefined ? Number(p.bulkDiscountAmount) : (p.discountAmount !== undefined ? Number(p.discountAmount) : undefined),
+            bulkDiscountPercentage: p.bulkDiscountPercentage ? Number(p.bulkDiscountPercentage) : undefined,
+          }));
+          setLiveProducts(mapped);
+        }
+      },
+      (err) => {
+        console.warn('Sections live product subscription:', err);
+      }
+    );
+
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+
+  const getQty = (id: string) => quantities[id] || 1;
+  const updateQty = (id: string, delta: number) => {
+    setQuantities((prev) => ({
+      ...prev,
+      [id]: Math.max(1, (prev[id] || 1) + delta),
+    }));
+  };
+
+  const handleAddToCart = (item: CatalogItem, qty: number) => {
+    if (onAddToCart) {
+      onAddToCart(item, qty);
+    }
+  };
+
   // --- PLANTS VIEW ---
   if (section === 'Plants') {
-    const plants = [
-      { id: 'plant-bucephalandra', name: 'Bucephalandra "Kedagang"', price: 450, category: 'Rare', metadata: 'Clump', inStock: true, info: 'Stunning premium metallic blue-purple leaves.' },
-      { id: 'plant-anubias-nana', name: 'Anubias Nana Petite', price: 180, category: 'Anubias', metadata: 'Potted', inStock: true, info: 'Perfect miniature foreground plant.' },
-      { id: 'plant-monte-carlo', name: 'Micranthemum "Monte Carlo"', price: 150, category: 'Carpeting', metadata: 'Tissue Culture', inStock: true, info: 'Bright green carpet, high success rate.' },
-      { id: 'plant-java-fern', name: 'Java Fern "Windelov"', price: 200, category: 'Ferns', metadata: 'Rhizome', inStock: true, info: 'Unique lace-like split leaf tips.' },
-      { id: 'plant-ludwigia-pantanal', name: 'Ludwigia Pantanal', price: 350, category: 'Rare Stem', metadata: '3 Stems', inStock: true, info: 'Intense crimson red with feather-like leaves.' },
-      { id: 'plant-flame', name: 'Fissidens Fontanus (Phoenix Moss)', price: 250, category: 'Moss', metadata: 'Mesh Pad', inStock: true, info: 'Elegantly arching deep green moss branches.' }
-    ];
+    const plants = liveProducts.filter(
+      (p) => p.category.toLowerCase() === 'plants' || (Array.isArray((p as any).categories) && (p as any).categories.some((c: string) => c.toLowerCase() === 'plants'))
+    );
+    const displayPlants = plants.length > 0 ? plants : PROCESSED_CATALOG.filter(p => p.category === 'Plants');
 
     return (
       <div className="w-full">
@@ -33,30 +89,14 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 xs:gap-4 sm:gap-6">
-          {plants.map((plant) => (
-            <div key={plant.id} id={plant.id} className="bg-slate-100 rounded-2xl p-3 sm:p-6 border border-slate-300 hover:border-blue-500 hover:shadow-[0_8px_30px_rgba(0,85,255,0.08)] transition-all duration-300 flex flex-col justify-between">
-              <div>
-                <span className="text-[8px] sm:text-[10px] font-display uppercase tracking-widest bg-blue-100 text-blue-800 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md border border-blue-200">
-                  {plant.category}
-                </span>
-                <h3 className="font-serif text-sm sm:text-lg text-slate-800 font-semibold mt-2 sm:mt-4 line-clamp-1">{plant.name}</h3>
-                <p className="text-[10px] sm:text-xs text-slate-500 mt-1">Form: {plant.metadata}</p>
-                <p className="text-xs sm:text-sm text-slate-600 mt-2 sm:mt-3 italic line-clamp-2">"{plant.info}"</p>
-              </div>
-              <div className="mt-4 sm:mt-6 pt-3 sm:pt-4 border-t border-slate-300 flex flex-col xs:flex-row xs:items-center justify-between gap-2.5">
-                <div className="flex items-baseline gap-1">
-                  <span className="text-lg sm:text-xl font-serif text-slate-900 font-bold">₹{plant.price}</span>
-                  <span className="text-[9px] text-slate-400 font-mono uppercase tracking-widest">INR</span>
-                </div>
-                <button
-                  onClick={() => onAddToCart && onAddToCart({ ...plant, inStock: true }, 1)}
-                  className="w-full xs:w-auto px-4 py-3 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white text-[11px] sm:text-xs font-display tracking-widest font-semibold uppercase rounded-xl hover:shadow-[0_4px_12px_rgba(0,85,255,0.25)] transition-all duration-300 cursor-pointer h-11 xs:h-auto flex items-center justify-center gap-1 shadow-sm"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add to Cart</span>
-                </button>
-              </div>
-            </div>
+          {displayPlants.map((plant) => (
+            <ProductCard
+              key={plant.id}
+              item={plant}
+              quantity={getQty(plant.id)}
+              onQtyChange={(delta) => updateQty(plant.id, delta)}
+              onAddToCart={handleAddToCart}
+            />
           ))}
         </div>
       </div>
@@ -65,12 +105,10 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
 
   // --- EQUIPMENT VIEW ---
   if (section === 'Equipment') {
-    const gear = [
-      { id: 'eq-tank', name: 'Premium Ultra-Clear Rimless Tank (ADA Style)', price: 4200, category: 'Enclosures', metadata: '45x30x30cm (40L)', info: 'High-transparency low-iron glass with polished mitered edges.' },
-      { id: 'eq-light', name: 'Spectra RGB+W Smart LED Controller', price: 6800, category: 'Lighting', metadata: '60cm / APP Control', info: 'Full spectrum lighting with programmed sunrise/sunset cycles.' },
-      { id: 'eq-filter', name: 'Crystal Canister Filter Pro', price: 3900, category: 'Filtration', metadata: '800 L/H', info: 'Ultra-quiet multi-stage external filtration for crystal waters.' },
-      { id: 'eq-co2', name: 'Professional Dual-Gauge CO2 Regulator', price: 5200, category: 'Co2', metadata: 'Solenoid 12v', info: 'Precision bubble adjustment with integrated quiet electronic valve.' }
-    ];
+    const gear = liveProducts.filter(
+      (p) => p.category.toLowerCase() === 'equipment' || (Array.isArray((p as any).categories) && (p as any).categories.some((c: string) => c.toLowerCase() === 'equipment'))
+    );
+    const displayGear = gear.length > 0 ? gear : PROCESSED_CATALOG.filter(p => p.category === 'Equipment');
 
     return (
       <div className="w-full">
@@ -85,31 +123,15 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 xs:gap-4 sm:gap-6">
-          {gear.map((item) => (
-            <div key={item.id} id={item.id} className="bg-slate-100 rounded-2xl p-3 sm:p-6 border border-slate-300 hover:border-blue-500 hover:shadow-[0_8px_30px_rgba(0,85,255,0.08)] transition-all duration-300 flex flex-col justify-between">
-              <div>
-                <span className="text-[8px] sm:text-[10px] font-display uppercase tracking-widest bg-slate-200 border border-slate-300 text-slate-700 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md">
-                  {item.category}
-                </span>
-                <h3 className="font-serif text-sm sm:text-lg text-slate-800 font-semibold mt-2 sm:mt-4 line-clamp-1">{item.name}</h3>
-                <p className="text-[10px] sm:text-xs text-slate-500 mt-1">Specs: {item.metadata}</p>
-                <p className="text-xs sm:text-sm text-slate-600 mt-2 sm:mt-3 line-clamp-2">{item.info}</p>
-              </div>
-              <div className="mt-4 sm:mt-6 pt-3 sm:pt-4 border-t border-slate-300 flex flex-col xs:flex-row xs:items-center justify-between gap-2.5">
-                <div className="flex items-baseline gap-1">
-                  <span className="text-lg sm:text-xl font-serif text-slate-900 font-bold">₹{item.price}</span>
-                  <span className="text-[9px] text-slate-400 font-mono uppercase tracking-widest">INR</span>
-                </div>
-                <button
-                  onClick={() => onAddToCart && onAddToCart({ ...item, inStock: true }, 1)}
-                  className="w-full xs:w-auto px-4 py-3 sm:py-2.5 bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-600 text-[11px] sm:text-xs font-display tracking-widest font-semibold uppercase rounded-xl transition-all duration-300 shadow-sm cursor-pointer h-11 xs:h-auto flex items-center justify-center gap-1"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Order Now</span>
-                </button>
-              </div>
-            </div>
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 xs:gap-4 sm:gap-6">
+          {displayGear.map((item) => (
+            <ProductCard
+              key={item.id}
+              item={item}
+              quantity={getQty(item.id)}
+              onQtyChange={(delta) => updateQty(item.id, delta)}
+              onAddToCart={handleAddToCart}
+            />
           ))}
         </div>
       </div>
@@ -118,10 +140,10 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
 
   // --- MERCHANDISE VIEW ---
   if (section === 'Merchandise') {
-    const merch = [
-      { id: 'merch-tools', name: 'Scaper Tool Set (Black Carbon)', price: 1499, info: 'Aesthetic matte black carbon steel curved tweezers, sand flattener, and spring scissors in a leather roll pouch.' },
-      { id: 'merch-origin', name: 'Origin Premium Heavyweight Tee', price: 899, info: 'Ultra-soft 240GSM cotton screen-printed with the iconic geometric angelfish emblem.' }
-    ];
+    const merch = liveProducts.filter(
+      (p) => p.category.toLowerCase() === 'merchandise' || (Array.isArray((p as any).categories) && (p as any).categories.some((c: string) => c.toLowerCase() === 'merchandise'))
+    );
+    const displayMerch = merch.length > 0 ? merch : PROCESSED_CATALOG.filter(p => p.category === 'Merchandise');
 
     return (
       <div className="w-full">
@@ -132,31 +154,19 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
           </div>
           <h2 className="font-serif text-3xl sm:text-4xl text-slate-900 font-semibold">Exquisite Merchandise</h2>
           <p className="mt-2 text-sm text-slate-600 max-w-xl">
-            Sleek tools and heavy-knit apparel customized for the refined aquarium scaping culture.
+            Sleek tools and heavy-knit apparel customized for the refined aquarium scaping culture with full size options (S, M, L, XL).
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 xs:gap-4 sm:gap-6">
-          {merch.map((item) => (
-            <div key={item.id} id={item.id} className="bg-slate-100 rounded-2xl p-3 sm:p-6 border border-slate-300 hover:border-blue-500 hover:shadow-[0_8px_30px_rgba(0,85,255,0.08)] transition-all duration-300 flex flex-col justify-between">
-              <div>
-                <h3 className="font-serif text-sm sm:text-lg text-slate-800 font-semibold line-clamp-1">{item.name}</h3>
-                <p className="text-xs sm:text-sm text-slate-600 mt-2 sm:mt-3 line-clamp-3">{item.info}</p>
-              </div>
-              <div className="mt-4 sm:mt-6 pt-3 sm:pt-4 border-t border-slate-300 flex flex-col xs:flex-row xs:items-center justify-between gap-2.5">
-                <div className="flex items-baseline gap-1">
-                  <span className="text-lg sm:text-xl font-serif text-slate-900 font-bold">₹{item.price}</span>
-                  <span className="text-[9px] text-slate-400 font-mono uppercase tracking-widest">INR</span>
-                </div>
-                <button
-                  onClick={() => onAddToCart && onAddToCart({ ...item, inStock: true }, 1)}
-                  className="w-full xs:w-auto px-4 py-3 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white text-[11px] sm:text-xs font-display tracking-widest font-semibold uppercase rounded-xl hover:shadow-[0_4px_12px_rgba(0,85,255,0.25)] transition-all duration-300 shadow-sm cursor-pointer h-11 xs:h-auto flex items-center justify-center gap-1"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add to Cart</span>
-                </button>
-              </div>
-            </div>
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 xs:gap-4 sm:gap-6">
+          {displayMerch.map((item) => (
+            <ProductCard
+              key={item.id}
+              item={item}
+              quantity={getQty(item.id)}
+              onQtyChange={(delta) => updateQty(item.id, delta)}
+              onAddToCart={handleAddToCart}
+            />
           ))}
         </div>
       </div>

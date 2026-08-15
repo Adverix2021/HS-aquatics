@@ -33,7 +33,13 @@
         "seoDescription": { "type": "string", "maxLength": 300, "description": "Custom Meta Description for SEO" },
         "seoKeywords": { "type": "string", "maxLength": 500, "description": "Comma-separated Meta Keywords for SEO" },
         "imageUrl": { "type": "string" },
-        "liveArrivalGuarantee": { "type": "boolean" }
+        "images": { "type": "array", "items": { "type": "string" }, "description": "List of product image URLs" },
+        "liveArrivalGuarantee": { "type": "boolean" },
+        "sizes": { "type": "array", "items": { "type": "string" }, "description": "Available size options for merchandise/apparel (e.g. S, M, L, XL)" },
+        "hasBulkDiscount": { "type": "boolean", "description": "Whether mass/bulk discount is enabled" },
+        "discountAmount": { "type": "number", "description": "Flat currency discount deduction in INR (e.g., 500 for ₹500 OFF)" },
+        "bulkDiscountAmount": { "type": "number", "description": "Flat currency bulk discount deduction in INR" },
+        "bulkQuantity": { "type": "number", "description": "Minimum quantity threshold to unlock flat discount" }
       },
       "required": ["title", "price", "category"]
     },

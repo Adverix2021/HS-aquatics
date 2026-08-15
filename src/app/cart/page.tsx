@@ -19,7 +19,8 @@ import {
   Ticket,
   Check,
   X,
-  Tag
+  Tag,
+  Shirt
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { calculateBulkPrice } from '../../lib/catalog';
@@ -270,7 +271,7 @@ export default function CartPage() {
                     const lineActualTotal = calculateBulkPrice(item, quantity, globalBulkDiscountsEnabled);
                     const hasDiscount = lineRawTotal > lineActualTotal;
                     const bQty = item.bulkQuantity && Number(item.bulkQuantity) > 0 ? Number(item.bulkQuantity) : 12;
-                    const bPct = item.bulkDiscountPercentage && Number(item.bulkDiscountPercentage) > 0 ? Number(item.bulkDiscountPercentage) : 10;
+                    const flatDiscount = Number(item.discountAmount ?? item.bulkDiscountAmount ?? 0);
                     const isBulkDiscountApplied = Boolean(
                       globalBulkDiscountsEnabled &&
                       item.hasBulkDiscount &&
@@ -302,7 +303,7 @@ export default function CartPage() {
                             {isBulkDiscountApplied && (
                               <div className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200/90 px-2.5 py-0.5 rounded-full text-[10px] font-bold mt-1.5 shadow-2xs">
                                 <Sparkles className="w-3 h-3 text-emerald-600 shrink-0" />
-                                <span>{bPct}% Bulk Savings Applied!</span>
+                                <span>₹{flatDiscount > 0 ? `${flatDiscount * quantity} (₹${flatDiscount}/unit)` : lineRawTotal - lineActualTotal} Bulk Savings Applied!</span>
                               </div>
                             )}
                           </div>

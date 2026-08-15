@@ -3,21 +3,17 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, ShoppingBag, Plus, Minus, Trash2, CheckCircle2, Sparkles, Ticket, Check, AlertCircle, Truck } from 'lucide-react';
 import { CatalogItem, calculateBulkPrice } from '../lib/catalog';
 import AnimatedButton from './AnimatedButton';
-import { useCart } from '../context/CartContext';
+import { useCart, CartItem } from '../context/CartContext';
 import ShippingInfoModal from './ShippingInfoModal';
 import { subscribeStoreConfig } from '../services/settingsService';
-
-interface CartItem {
-  item: CatalogItem;
-  quantity: number;
-}
+import { Shirt } from 'lucide-react';
 
 interface CartProps {
   isOpen: boolean;
   onClose: () => void;
   cartItems: CartItem[];
-  onUpdateQuantity: (itemId: string, delta: number) => void;
-  onRemoveItem: (itemId: string) => void;
+  onUpdateQuantity: (itemId: string, delta: number, selectedSize?: string) => void;
+  onRemoveItem: (itemId: string, selectedSize?: string) => void;
   onClearCart: () => void;
   onCheckoutClick?: () => void;
 }

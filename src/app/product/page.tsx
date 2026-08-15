@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ChevronRight, 
+  ChevronLeft,
   ArrowLeft, 
   Plus, 
   Minus, 
@@ -11,7 +12,11 @@ import {
   Tag, 
   Info,
   Layers,
-  Sparkles
+  Sparkles,
+  PackageCheck,
+  Shirt,
+  AlertCircle,
+  CheckCircle2
 } from 'lucide-react';
 import { CatalogItem } from '../../lib/catalog';
 import { fetchProductById } from '../../services/api';
@@ -34,6 +39,19 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
   const [activeTab, setActiveTab] = useState<'description' | 'care' | 'shipping'>('description');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [imageError, setImageError] = useState(false);
+  const [selectedSize, setSelectedSize] = useState<string>('');
+  const [sizeWarning, setSizeWarning] = useState(false);
+
+  // Merchandise check
+  const isMerchandise = (productData.category || '').toLowerCase() === 'merchandise' || 
+    (Array.isArray((productData as any).categories) && (productData as any).categories.some((c: string) => (c || '').toLowerCase() === 'merchandise'));
+
+  // Ensure active tab is valid if merchandise is selected
+  useEffect(() => {
+    if (isMerchandise && activeTab === 'care') {
+      setActiveTab('description');
+    }
+  }, [isMerchandise, activeTab]);
 
   // Subscribe to master storeConfig (globalShippingPolicy) from Firestore
   useEffect(() => {
@@ -129,28 +147,55 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
 
   const hasOfferPrice = offerPriceNum !== null && offerPriceNum > 0 && offerPriceNum < productData.price;
 
-  const handleAddToCartClick = () => {
-    if (productData.inStock) {
-      const payloadItem = {
-        ...productData,
-        offerPrice: hasOfferPrice ? offerPriceNum : productData.offerPrice
-      };
-      onAddToCart(payloadItem, quantity);
+  const availableSizes: string[] = React.useMemo(() => {
+    if (Array.isArray(productData.sizes) && productData.sizes.length > 0) {
+      return productData.sizes.map((s) => String(s).trim()).filter(Boolean);
     }
+    if (typeof (productData as any).sizes === 'string' && (productData as any).sizes.trim()) {
+      return (productData as any).sizes.split(',').map((s: string) => s.trim()).filter(Boolean);
+    }
+    if (isMerchandise) {
+      return ['S', 'M', 'L', 'XL'];
+    }
+    return [];
+  }, [productData.sizes, isMerchandise]);
+
+  const handleAddToCartClick = () => {
+    if (!productData.inStock) return;
+
+    if (availableSizes.length > 0 && !selectedSize) {
+      setSizeWarning(true);
+      return;
+    }
+    setSizeWarning(false);
+
+    const payloadItem: CatalogItem = {
+      ...productData,
+      selectedSize: selectedSize || undefined,
+      offerPrice: hasOfferPrice ? offerPriceNum : productData.offerPrice
+    };
+    onAddToCart(payloadItem, quantity);
   };
 
   const handleBuyNowClick = () => {
-    if (productData.inStock) {
-      const payloadItem = {
-        ...productData,
-        offerPrice: hasOfferPrice ? offerPriceNum : productData.offerPrice
-      };
-      onAddToCart(payloadItem, quantity);
-      setTimeout(() => {
-        const event = new CustomEvent('hs-navigation', { detail: 'Cart' });
-        window.dispatchEvent(event);
-      }, 300);
+    if (!productData.inStock) return;
+
+    if (availableSizes.length > 0 && !selectedSize) {
+      setSizeWarning(true);
+      return;
     }
+    setSizeWarning(false);
+
+    const payloadItem: CatalogItem = {
+      ...productData,
+      selectedSize: selectedSize || undefined,
+      offerPrice: hasOfferPrice ? offerPriceNum : productData.offerPrice
+    };
+    onAddToCart(payloadItem, quantity);
+    setTimeout(() => {
+      const event = new CustomEvent('hs-navigation', { detail: 'Cart' });
+      window.dispatchEvent(event);
+    }, 300);
   };
 
   // SEO Fallback Calculations
@@ -203,11 +248,11 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
         
         {/* Left Column: Product Gallery */}
         <div className="lg:col-span-7 flex flex-col gap-4">
-          <div className="relative aspect-[4/3] w-full rounded-2xl bg-slate-100 border border-slate-300 flex items-center justify-center overflow-hidden shadow-sm min-h-[250px] sm:min-h-[350px]">
+          <div className="relative aspect-[4/3] w-full rounded-2xl bg-slate-100 border border-slate-300 flex items-center justify-center overflow-hidden shadow-sm min-h-[250px] sm:min-h-[350px] group">
             {/* Subtle light streak */}
             <div className="absolute inset-0 bg-gradient-to-tr from-[#0A5F73]/5 via-transparent to-transparent pointer-events-none" />
             
-            {/* Main Specimen Artwork */}
+            {/* Main Product Artwork */}
             <motion.div
               key={activeImageUrl || 'fallback'}
               initial={{ scale: 0.95, opacity: 0 }}
@@ -228,6 +273,41 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
               )}
             </motion.div>
 
+            {/* Previous / Next Arrow Controls for Multi-Image Carousel */}
+            {imageList.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedIndex((prev) => (prev > 0 ? prev - 1 : imageList.length - 1));
+                    setImageError(false);
+                  }}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/80 hover:bg-white text-slate-700 shadow-md backdrop-blur-sm opacity-80 sm:opacity-0 group-hover:opacity-100 transition-all cursor-pointer hover:scale-110"
+                  aria-label="Previous image"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedIndex((prev) => (prev < imageList.length - 1 ? prev + 1 : 0));
+                    setImageError(false);
+                  }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/80 hover:bg-white text-slate-700 shadow-md backdrop-blur-sm opacity-80 sm:opacity-0 group-hover:opacity-100 transition-all cursor-pointer hover:scale-110"
+                  aria-label="Next image"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+
+                {/* Photo Index Counter */}
+                <span className="absolute bottom-3 right-3 bg-slate-900/70 backdrop-blur-sm text-white text-[10px] font-mono px-2.5 py-1 rounded-full font-bold shadow-sm">
+                  {selectedIndex + 1} / {imageList.length}
+                </span>
+              </>
+            )}
+
             {/* Custom stock indicators */}
             <span className={`absolute top-4 right-4 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-display uppercase tracking-widest font-semibold border shadow-sm ${
               item.inStock 
@@ -235,13 +315,15 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                 : 'bg-[#991B1B]/5 border-[#991B1B]/15 text-[#991B1B]'
             }`}>
               <span className={`w-1.5 h-1.5 rounded-full ${item.inStock ? 'bg-emerald-500' : 'bg-[#991B1B]'} animate-pulse`} />
-              {item.inStock ? 'Quarantine Cleared' : 'Out of stock'}
+              {isMerchandise
+                ? (item.inStock ? 'In Stock • Ready to Ship' : 'Out of stock')
+                : (item.inStock ? 'Quarantine Cleared' : 'Out of stock')}
             </span>
           </div>
 
           {/* Interactive Thumbnails List (rendered if multiple images exist) */}
           {imageList?.length > 1 && (
-            <div className="grid grid-cols-4 sm:grid-cols-5 gap-3">
+            <div className="grid grid-cols-4 sm:grid-cols-6 gap-2.5">
               {imageList.map((imgUrl, idx) => {
                 const isSelected = selectedIndex === idx;
                 return (
@@ -251,16 +333,16 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                       setSelectedIndex(idx);
                       setImageError(false);
                     }}
-                    className={`relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-slate-100 border transition-all duration-300 cursor-pointer ${
+                    className={`relative aspect-square w-full rounded-xl overflow-hidden bg-slate-100 border transition-all duration-200 cursor-pointer ${
                       isSelected 
-                        ? 'border-[#0A5F73] shadow-md ring-2 ring-[#0A5F73]/20 bg-white' 
+                        ? 'border-[#0A5F73] shadow-md ring-2 ring-[#0A5F73]/30 bg-white scale-[1.02]' 
                         : 'border-slate-300 hover:border-slate-400 opacity-70 hover:opacity-100'
                     }`}
-                    aria-label={`View specimen photo version ${idx + 1}`}
+                    aria-label={`View photo ${idx + 1}`}
                   >
                     <img
                       src={imgUrl}
-                      alt={`${item.name} preview ${idx + 1}`}
+                      alt={`${item.name} thumbnail ${idx + 1}`}
                       className="w-full h-full object-cover"
                       referrerPolicy="no-referrer"
                     />
@@ -279,7 +361,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
           <div>
             {/* Category / Collection Tag */}
             <span className="text-[10px] font-display uppercase tracking-[0.2em] text-[#0A5F73] font-semibold bg-[#0A5F73]/10 border border-[#0A5F73]/20 px-3 py-1 rounded-md self-start inline-block mb-4">
-              {productData.category} Curated Selection
+              {isMerchandise ? 'Official Merchandise' : `${productData.category} Curated Selection`}
             </span>
 
             {/* Title */}
@@ -303,7 +385,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
             <div className="border-t border-b border-slate-100 py-5 mb-6 flex flex-col gap-2 bg-slate-50/30 p-4 rounded-xl">
               {hasOfferPrice ? (
                 (() => {
-                  const discountPercent = Math.round(((productData.price - (offerPriceNum as number)) / productData.price) * 100);
+                  const discountAmountOff = productData.price - (offerPriceNum as number);
                   return (
                     <div className="flex flex-col gap-1" id={`pdp-price-${productData.id}`}>
                       <div className="flex items-center gap-3 flex-wrap">
@@ -311,7 +393,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                         <span className="text-3xl font-serif font-bold text-blue-600">₹{offerPriceNum}</span>
                         <span className="text-lg text-slate-400 line-through font-medium">₹{productData.price}</span>
                         <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md font-mono">
-                          {discountPercent}% OFF
+                          ₹{discountAmountOff} OFF
                         </span>
                       </div>
                     </div>
@@ -341,6 +423,70 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
           <div>
             {productData.inStock ? (
               <div className="space-y-5">
+                {/* Size Selection Section for Products with Sizes / Merchandise */}
+                {availableSizes.length > 0 && (
+                  <div className="bg-slate-200/60 border border-slate-300 rounded-xl p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Shirt className="w-4 h-4 text-[#0A5F73]" />
+                        <span className="text-xs font-display uppercase tracking-wider text-slate-700 font-bold">
+                          Select Size <span className="text-red-500">*</span>
+                        </span>
+                      </div>
+                      {selectedSize ? (
+                        <span className="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Selected: {selectedSize}
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-slate-500 font-mono">
+                          Required
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Size Pill Buttons */}
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      {availableSizes.map((sz) => {
+                        const isSelected = selectedSize === sz;
+                        return (
+                          <button
+                            key={sz}
+                            type="button"
+                            onClick={() => {
+                              setSelectedSize(sz);
+                              setSizeWarning(false);
+                            }}
+                            className={`min-w-[48px] h-11 px-4 rounded-xl text-xs font-bold font-mono transition-all duration-200 cursor-pointer flex items-center justify-center gap-1 border shadow-xs ${
+                              isSelected
+                                ? 'bg-sky-700 border-sky-700 text-white shadow-md shadow-sky-600/20 scale-[1.03] ring-2 ring-sky-400/30'
+                                : 'bg-white border-slate-300 text-slate-700 hover:border-sky-400 hover:text-sky-800 hover:bg-sky-50/50'
+                            }`}
+                          >
+                            {isSelected && <CheckCircle2 className="w-3.5 h-3.5" />}
+                            <span>{sz}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Subtle Size Warning Banner */}
+                    <AnimatePresence>
+                      {sizeWarning && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -4, height: 0 }}
+                          animate={{ opacity: 1, y: 0, height: 'auto' }}
+                          exit={{ opacity: 0, y: -4, height: 0 }}
+                          className="flex items-center gap-2 text-xs font-medium text-amber-900 bg-amber-50 border border-amber-300 rounded-lg p-2.5 shadow-xs"
+                        >
+                          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 animate-bounce" />
+                          <span>Please select a size option before adding to cart.</span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                )}
+
                 {/* Quantity Controls */}
                 <div className="flex items-center justify-between bg-slate-200/60 border border-slate-300 rounded-xl p-4">
                   <span className="text-xs font-display uppercase tracking-wider text-slate-500">Select Quantity</span>
@@ -369,24 +515,32 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                 {productData.hasBulkDiscount && (
                   (() => {
                     const bQty = productData.bulkQuantity && Number(productData.bulkQuantity) > 0 ? Number(productData.bulkQuantity) : 12;
-                    const bPct = productData.bulkDiscountPercentage && Number(productData.bulkDiscountPercentage) > 0 ? Number(productData.bulkDiscountPercentage) : 10;
+                    const flatDiscount = Number(productData.discountAmount ?? productData.bulkDiscountAmount ?? 0);
+                    const totalSavings = flatDiscount * (quantity >= bQty ? quantity : bQty);
+
                     return (
                       <button
                         type="button"
                         onClick={() => setQuantity(bQty)}
-                        className={`w-full py-3 px-4 rounded-xl border-2 border-dashed font-bold text-xs sm:text-sm transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 shadow-sm ${
+                        className={`w-full py-3 px-4 rounded-xl border-2 border-dashed font-bold text-xs sm:text-sm transition-all duration-200 cursor-pointer flex items-center justify-between gap-2 shadow-sm ${
                           quantity >= bQty
                             ? 'bg-emerald-100 border-emerald-500 text-emerald-900 ring-2 ring-emerald-500/20'
                             : 'bg-amber-50/90 border-amber-400 hover:bg-amber-100 text-amber-950 hover:border-amber-500 active:scale-[0.99]'
                         }`}
                       >
-                        <Sparkles className="w-4 h-4 text-amber-600 shrink-0 animate-pulse" />
-                        <span>
-                          🔥 Buy {bQty} for {bPct}% OFF
-                        </span>
-                        {quantity >= bQty && (
-                          <span className="text-[10px] bg-emerald-600 text-white font-mono px-2 py-0.5 rounded-full ml-auto font-bold">
-                            Savings Unlocked!
+                        <div className="flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-amber-600 shrink-0 animate-pulse" />
+                          <span>
+                            🔥 Buy {bQty}+ units & get ₹{flatDiscount} OFF per piece
+                          </span>
+                        </div>
+                        {quantity >= bQty ? (
+                          <span className="text-[10px] bg-emerald-600 text-white font-mono px-2.5 py-1 rounded-full font-bold">
+                            ✓ Saved ₹{totalSavings}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] bg-amber-200 text-amber-900 font-mono px-2 py-0.5 rounded-md font-bold">
+                            Save ₹{flatDiscount * bQty}
                           </span>
                         )}
                       </button>
@@ -436,15 +590,21 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
         </div>
       </div>
 
-      {/* 3. Aquatic Info Tabs (Bottom Section) */}
+      {/* 3. Product / Aquatic Info Tabs (Bottom Section) */}
       <div className="border-t border-slate-200 pt-10 mt-12">
         {/* Toggle tabs head */}
         <div className="flex border-b border-slate-200 mb-8 overflow-x-auto scrollbar-none">
-          {[
-            { id: 'description', label: 'Description' },
-            { id: 'care', label: 'Care Guide' },
-            { id: 'shipping', label: 'Shipping Policy' }
-          ].map((tab) => {
+          {(isMerchandise
+            ? [
+                { id: 'description' as const, label: 'Product Details' },
+                { id: 'shipping' as const, label: 'Shipping & Delivery' }
+              ]
+            : [
+                { id: 'description' as const, label: 'Description' },
+                { id: 'care' as const, label: 'Care Guide' },
+                { id: 'shipping' as const, label: 'Shipping Policy' }
+              ]
+          ).map((tab) => {
             const isSelected = activeTab === tab.id;
             return (
               <button
@@ -475,15 +635,16 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                 className="space-y-4"
               >
                 <h3 className="font-serif text-lg text-[#0F172A] font-medium mb-2 flex items-center gap-2">
-                  <Info className="w-5 h-5 text-[#0A5F73]" /> Specimen Overview
+                  <Info className="w-5 h-5 text-[#0A5F73]" />
+                  {isMerchandise ? 'Product Details & Specifications' : 'Specimen Overview'}
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed max-w-4xl whitespace-pre-wrap">
-                  {productData.description && productData.description.trim() ? productData.description : 'No description provided for this specimen.'}
+                  {productData.description && productData.description.trim() ? productData.description : (isMerchandise ? 'No product description available.' : 'No description provided for this specimen.')}
                 </p>
               </motion.div>
             )}
 
-            {activeTab === 'care' && (
+            {!isMerchandise && activeTab === 'care' && (
               <motion.div
                 key="care-tab"
                 initial={{ opacity: 0, y: 5 }}
@@ -512,7 +673,8 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-serif text-lg text-[#0F172A] font-medium flex items-center gap-2">
-                    <Truck className="w-5 h-5 text-[#0A5F73]" /> Safe Packing & Doorstep Delivery Policy
+                    <Truck className="w-5 h-5 text-[#0A5F73]" />
+                    {isMerchandise ? 'Delivery & Return Guidelines' : 'Safe Packing & Doorstep Delivery Policy'}
                   </h3>
                   {!(productData.shippingPolicy && productData.shippingPolicy.trim()) && (
                     <span className="text-[10px] font-mono uppercase tracking-wider text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md">

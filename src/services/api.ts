@@ -225,11 +225,19 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         category: fsDoc.category || docCategories[0] || item.category,
         categories: docCategories,
         size: fsDoc.size || fsDoc.scientificName || item.metadata,
+        sizes: Array.isArray(fsDoc.sizes) ? fsDoc.sizes : (typeof fsDoc.sizes === 'string' ? fsDoc.sizes.split(',').map((s: string) => s.trim()).filter(Boolean) : (item.sizes || [])),
         stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : (((item.name.length * item.price) % 60) + 15),
         imageUrl: fsDoc.imageUrl || fsDoc.image || (Array.isArray(fsDoc.images) && fsDoc.images[0]) || item.image || '',
+        images: Array.isArray(fsDoc.images) && fsDoc.images.length > 0 ? fsDoc.images : (fsDoc.imageUrl ? [fsDoc.imageUrl] : (item.image ? [item.image] : [])),
         liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : (item.category !== 'Equipment'),
         hasBulkDiscount: fsDoc.hasBulkDiscount !== undefined ? Boolean(fsDoc.hasBulkDiscount) : Boolean(item.hasBulkDiscount),
         bulkQuantity: fsDoc.bulkQuantity !== undefined && fsDoc.bulkQuantity !== null && fsDoc.bulkQuantity !== '' ? Number(fsDoc.bulkQuantity) : item.bulkQuantity,
+        discountAmount: fsDoc.discountAmount !== undefined && fsDoc.discountAmount !== null && fsDoc.discountAmount !== '' 
+          ? Number(fsDoc.discountAmount) 
+          : (fsDoc.bulkDiscountAmount !== undefined && fsDoc.bulkDiscountAmount !== null && fsDoc.bulkDiscountAmount !== '' ? Number(fsDoc.bulkDiscountAmount) : item.discountAmount),
+        bulkDiscountAmount: fsDoc.bulkDiscountAmount !== undefined && fsDoc.bulkDiscountAmount !== null && fsDoc.bulkDiscountAmount !== '' 
+          ? Number(fsDoc.bulkDiscountAmount) 
+          : (fsDoc.discountAmount !== undefined && fsDoc.discountAmount !== null && fsDoc.discountAmount !== '' ? Number(fsDoc.discountAmount) : item.bulkDiscountAmount),
         bulkDiscountPercentage: fsDoc.bulkDiscountPercentage !== undefined && fsDoc.bulkDiscountPercentage !== null && fsDoc.bulkDiscountPercentage !== '' ? Number(fsDoc.bulkDiscountPercentage) : item.bulkDiscountPercentage,
       });
     } else {
@@ -244,11 +252,15 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         category: item.category,
         categories: [item.category],
         size: item.metadata,
+        sizes: item.sizes || (item.category === 'Merchandise' ? ['S', 'M', 'L', 'XL'] : []),
         stockQuantity: ((item.name.length * item.price) % 60) + 15,
         imageUrl: item.image || '',
+        images: (item as any).images && (item as any).images.length > 0 ? (item as any).images : (item.image ? [item.image] : []),
         liveArrivalGuarantee: item.category !== 'Equipment',
         hasBulkDiscount: Boolean(item.hasBulkDiscount),
         bulkQuantity: item.bulkQuantity,
+        discountAmount: item.discountAmount,
+        bulkDiscountAmount: item.bulkDiscountAmount,
         bulkDiscountPercentage: item.bulkDiscountPercentage,
       });
     }
@@ -261,6 +273,10 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         ? fsDoc.categories
         : (fsDoc.category ? [fsDoc.category] : ['Fish']);
 
+      const resolvedDiscount = fsDoc.discountAmount !== undefined && fsDoc.discountAmount !== null && fsDoc.discountAmount !== ''
+        ? Number(fsDoc.discountAmount)
+        : (fsDoc.bulkDiscountAmount !== undefined && fsDoc.bulkDiscountAmount !== null && fsDoc.bulkDiscountAmount !== '' ? Number(fsDoc.bulkDiscountAmount) : undefined);
+
       mergedProductsMap.set(fsDoc._id, {
         _id: fsDoc._id,
         title: fsDoc.title || 'Aquatic Specimen',
@@ -272,11 +288,15 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         category: fsDoc.category || docCategories[0] || 'Fish',
         categories: docCategories,
         size: fsDoc.size || fsDoc.scientificName,
+        sizes: Array.isArray(fsDoc.sizes) ? fsDoc.sizes : (typeof fsDoc.sizes === 'string' ? fsDoc.sizes.split(',').map((s: string) => s.trim()).filter(Boolean) : (fsDoc.category === 'Merchandise' ? ['S', 'M', 'L', 'XL'] : [])),
         stockQuantity: fsDoc.stockQuantity !== undefined ? fsDoc.stockQuantity : 10,
         imageUrl: fsDoc.imageUrl || fsDoc.image || (Array.isArray(fsDoc.images) && fsDoc.images[0]) || '',
+        images: Array.isArray(fsDoc.images) && fsDoc.images.length > 0 ? fsDoc.images : (fsDoc.imageUrl ? [fsDoc.imageUrl] : []),
         liveArrivalGuarantee: fsDoc.liveArrivalGuarantee !== undefined ? fsDoc.liveArrivalGuarantee : false,
         hasBulkDiscount: Boolean(fsDoc.hasBulkDiscount),
         bulkQuantity: fsDoc.bulkQuantity !== undefined && fsDoc.bulkQuantity !== null && fsDoc.bulkQuantity !== '' ? Number(fsDoc.bulkQuantity) : undefined,
+        discountAmount: resolvedDiscount,
+        bulkDiscountAmount: resolvedDiscount,
         bulkDiscountPercentage: fsDoc.bulkDiscountPercentage !== undefined && fsDoc.bulkDiscountPercentage !== null && fsDoc.bulkDiscountPercentage !== '' ? Number(fsDoc.bulkDiscountPercentage) : undefined,
       });
     }
@@ -368,6 +388,7 @@ export const fetchProductById = async (id: string) => {
         image: p.imageUrl || p.image || (Array.isArray(p.images) && p.images[0]) || '',
         images: Array.isArray(p.images) ? p.images : (p.imageUrl ? [p.imageUrl] : []),
         size: p.size || p.scientificName,
+        sizes: Array.isArray(p.sizes) ? p.sizes : (typeof p.sizes === 'string' ? p.sizes.split(',').map((s: string) => s.trim()).filter(Boolean) : (p.category === 'Merchandise' ? ['S', 'M', 'L', 'XL'] : [])),
         metadata: p.size || p.scientificName,
         inStock: p.stockQuantity !== undefined ? p.stockQuantity > 0 : true,
         description: p.description,
@@ -375,6 +396,12 @@ export const fetchProductById = async (id: string) => {
         shippingPolicy: p.shippingPolicy,
         hasBulkDiscount: Boolean(p.hasBulkDiscount),
         bulkQuantity: p.bulkQuantity ? Number(p.bulkQuantity) : undefined,
+        discountAmount: p.discountAmount !== undefined && p.discountAmount !== null && p.discountAmount !== '' 
+          ? Number(p.discountAmount) 
+          : (p.bulkDiscountAmount !== undefined && p.bulkDiscountAmount !== null && p.bulkDiscountAmount !== '' ? Number(p.bulkDiscountAmount) : undefined),
+        bulkDiscountAmount: p.bulkDiscountAmount !== undefined && p.bulkDiscountAmount !== null && p.bulkDiscountAmount !== '' 
+          ? Number(p.bulkDiscountAmount) 
+          : (p.discountAmount !== undefined && p.discountAmount !== null && p.discountAmount !== '' ? Number(p.discountAmount) : undefined),
         bulkDiscountPercentage: p.bulkDiscountPercentage ? Number(p.bulkDiscountPercentage) : undefined,
       };
     }
@@ -395,6 +422,7 @@ export const fetchProductById = async (id: string) => {
       image: found.imageUrl || found.image,
       images: Array.isArray(found.images) ? found.images : (found.imageUrl ? [found.imageUrl] : []),
       size: found.size,
+      sizes: Array.isArray(found.sizes) ? found.sizes : (typeof found.sizes === 'string' ? found.sizes.split(',').map((s: string) => s.trim()).filter(Boolean) : (found.category === 'Merchandise' ? ['S', 'M', 'L', 'XL'] : [])),
       metadata: found.size,
       inStock: found.stockQuantity !== undefined ? found.stockQuantity > 0 : true,
       description: found.description,
@@ -402,6 +430,8 @@ export const fetchProductById = async (id: string) => {
       shippingPolicy: found.shippingPolicy,
       hasBulkDiscount: Boolean(found.hasBulkDiscount),
       bulkQuantity: found.bulkQuantity ? Number(found.bulkQuantity) : undefined,
+      discountAmount: found.discountAmount !== undefined ? Number(found.discountAmount) : (found.bulkDiscountAmount !== undefined ? Number(found.bulkDiscountAmount) : undefined),
+      bulkDiscountAmount: found.bulkDiscountAmount !== undefined ? Number(found.bulkDiscountAmount) : (found.discountAmount !== undefined ? Number(found.discountAmount) : undefined),
       bulkDiscountPercentage: found.bulkDiscountPercentage ? Number(found.bulkDiscountPercentage) : undefined,
     };
   }

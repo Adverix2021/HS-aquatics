@@ -148,9 +148,12 @@ export async function applyGlobalShippingPolicyToAllProducts(
 }
 
 /**
- * Admin Utility: Enable bulk discounts for all existing products in Firestore via writeBatch()
+ * Admin Utility: Enable flat-amount mass discounts for all existing products in Firestore via writeBatch()
  */
-export async function enableBulkDiscountForAllProducts(): Promise<{ updatedCount: number }> {
+export async function enableBulkDiscountForAllProducts(
+  discountAmount: number = 500,
+  bulkQuantity: number = 12
+): Promise<{ updatedCount: number }> {
   const productsRef = collection(db, 'products');
   const snapshot = await getDocs(productsRef);
 
@@ -169,8 +172,9 @@ export async function enableBulkDiscountForAllProducts(): Promise<{ updatedCount
     chunk.forEach((docSnap) => {
       batch.update(docSnap.ref, {
         hasBulkDiscount: true,
-        bulkQuantity: 12,
-        bulkDiscountPercentage: 10
+        bulkQuantity: Number(bulkQuantity) || 12,
+        discountAmount: Number(discountAmount) || 500,
+        bulkDiscountAmount: Number(discountAmount) || 500,
       });
     });
 
