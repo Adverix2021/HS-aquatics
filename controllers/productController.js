@@ -308,30 +308,33 @@ export const deleteProduct = asyncHandler(async (req, res) => {
     throw new Error('Product ID parameter is required for deletion');
   }
 
-  let product = null;
+  try {
+    let product = null;
 
-  // Search by Mongoose ObjectId if valid, else search by string _id or id
-  if (mongoose.Types.ObjectId.isValid(id)) {
-    product = await Product.findById(id);
-  }
-  
-  if (!product) {
-    product = await Product.findOne({ $or: [{ _id: id }, { id: id }] });
-  }
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      product = await Product.findById(id);
+    }
+    
+    if (!product) {
+      product = await Product.findOne({ $or: [{ _id: id }, { id: id }] });
+    }
 
-  if (product) {
-    await Product.findByIdAndDelete(product._id);
-    res.json({
-      success: true,
-      message: 'Product removed successfully',
-      id: product._id
-    });
-  } else {
-    // If record not found in MongoDB (e.g. static catalog item), return success so client flow completes smoothly
-    res.json({
-      success: true,
-      message: 'Product record removed from database/catalog',
-      id
-    });
+    if (product) {
+      await Product.findByIdAndDelete(product._id);
+      res.json({
+        success: true,
+        message: 'Product removed successfully',
+        id: product._id
+      });
+    } else {
+      res.json({
+        success: true,
+        message: 'Product record removed from database/catalog',
+        id
+      });
+    }
+  } catch (error) {
+    console.error('Error during product deletion:', error);
+    res.status(500).json({ success: false, message: 'Server Error during deletion', error: error.message });
   }
 });

@@ -131,7 +131,8 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
       await deleteProduct(confirmDeleteId);
       setProducts((prev) => prev.filter((p) => p._id !== confirmDeleteId && (p as any).id !== confirmDeleteId));
       setConfirmDeleteId(null);
-      loadProducts(); // reload list
+      // Wait a moment for backend consistency before reloading
+      setTimeout(() => loadProducts(), 500); // reload list
     } catch (err: any) {
       setDeleteError(err?.message || err.response?.data?.message || 'Unable to delete product. Please try again.');
     } finally {

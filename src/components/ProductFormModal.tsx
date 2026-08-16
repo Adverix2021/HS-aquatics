@@ -198,6 +198,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
   // Derive merchandise category flag
   const isMerchandise = selectedCategories.some((c) => c && c.toLowerCase() === 'merchandise') ||
     (category && category.toLowerCase() === 'merchandise');
+  const isEquipment = selectedCategories.some((c) => c && c.toLowerCase().includes('equipment')) || (category && category.toLowerCase().includes('equipment'));
 
   // Reset/Populate form fields cleanly
   const resetFormFields = () => {
@@ -1113,58 +1114,60 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
               {/* Images Grid / Gallery Preview */}
               {images.length > 0 ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 pt-2">
-                  {images.map((imgSrc, idx) => {
-                    const isCover = idx === 0;
-                    return (
-                      <div
-                        key={`${imgSrc}-${idx}`}
-                        className={`group relative rounded-xl overflow-hidden border transition-all bg-white shadow-sm flex flex-col ${
-                          isCover ? 'ring-2 ring-teal-600 border-teal-500' : 'border-slate-200 hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="relative aspect-square w-full bg-slate-100 flex items-center justify-center overflow-hidden">
-                          <img
-                            src={imgSrc}
-                            alt={`Product photo ${idx + 1}`}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1544943910-4c1dc44a0349?w=600&auto=format&fit=crop&q=80';
-                            }}
-                          />
-                          {isCover && (
-                            <div className="absolute top-2 left-2 bg-teal-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-md">
-                              <Star className="w-3 h-3 fill-amber-300 text-amber-300" />
-                              <span>Cover</span>
-                            </div>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveImage(idx)}
-                            className="absolute top-2 right-2 p-1.5 bg-red-600/90 hover:bg-red-700 text-white rounded-lg opacity-90 hover:opacity-100 transition-opacity shadow-md cursor-pointer"
-                            title="Remove photo"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        <div className="p-2 bg-slate-50 flex items-center justify-between border-t border-slate-100">
-                          <span className="text-[10px] font-mono text-slate-500 truncate max-w-[80px]">
-                            Photo {idx + 1}
-                          </span>
-                          {!isCover && (
+                !isEquipment && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 pt-2">
+                    {images.map((imgSrc, idx) => {
+                      const isCover = idx === 0;
+                      return (
+                        <div
+                          key={`${imgSrc}-${idx}`}
+                          className={`group relative rounded-xl overflow-hidden border transition-all bg-white shadow-sm flex flex-col ${
+                            isCover ? 'ring-2 ring-teal-600 border-teal-500' : 'border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="relative aspect-square w-full bg-slate-100 flex items-center justify-center overflow-hidden">
+                            <img
+                              src={imgSrc}
+                              alt={`Product photo ${idx + 1}`}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                              onError={(e) => {
+                                (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1544943910-4c1dc44a0349?w=600&auto=format&fit=crop&q=80';
+                              }}
+                            />
+                            {isCover && (
+                              <div className="absolute top-2 left-2 bg-teal-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-md">
+                                <Star className="w-3 h-3 fill-amber-300 text-amber-300" />
+                                <span>Cover</span>
+                              </div>
+                            )}
                             <button
                               type="button"
-                              onClick={() => handleSetCoverImage(idx)}
-                              className="text-[10px] font-bold text-teal-700 hover:text-teal-900 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-2 py-0.5 rounded cursor-pointer transition-colors"
+                              onClick={() => handleRemoveImage(idx)}
+                              className="absolute top-2 right-2 p-1.5 bg-red-600/90 hover:bg-red-700 text-white rounded-lg opacity-90 hover:opacity-100 transition-opacity shadow-md cursor-pointer"
+                              title="Remove photo"
                             >
-                              Set as Cover
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
-                          )}
+                          </div>
+                          <div className="p-2 bg-slate-50 flex items-center justify-between border-t border-slate-100">
+                            <span className="text-[10px] font-mono text-slate-500 truncate max-w-[80px]">
+                              Photo {idx + 1}
+                            </span>
+                            {!isCover && (
+                              <button
+                                type="button"
+                                onClick={() => handleSetCoverImage(idx)}
+                                className="text-[10px] font-bold text-teal-700 hover:text-teal-900 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-2 py-0.5 rounded cursor-pointer transition-colors"
+                              >
+                                Set as Cover
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                )
               ) : (
                 <div className="p-6 border-2 border-dashed border-slate-200 rounded-xl text-center bg-white/60">
                   <ImageIcon className="w-8 h-8 text-slate-300 mx-auto mb-2" />
@@ -1195,8 +1198,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
             </div>
 
             {/* Care Guide Textarea (Hidden completely for Merchandise) */}
-            {!isMerchandise && (
-              <div className="sm:col-span-2">
+            
+            {/* Care Guide Textarea (Hidden completely for Merchandise and Equipment) */}
+            {!(isMerchandise || isEquipment) && (<div className="sm:col-span-2">
                 <label htmlFor="product-care-guide" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
                   Care Guide (Water Parameters, Tank Setup, Diet)
                 </label>
@@ -1211,20 +1215,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               </div>
             )}
 
-            {/* Shipping Policy Textarea */}
-            <div className="sm:col-span-2">
-              <label htmlFor="product-shipping-policy" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                Shipping Policy (Packing, Dispatch, Guarantee)
-              </label>
-              <textarea
-                id="product-shipping-policy"
-                value={shippingPolicy}
-                onChange={(e) => setShippingPolicy(e.target.value)}
-                placeholder="Enter custom shipping policy details..."
-                rows={3}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-800 leading-relaxed"
-              />
-            </div>
+
 
             {/* Live Arrival Guarantee Checkbox (Only for live livestock specimens, hidden for merchandise) */}
             {!isMerchandise && (
@@ -1243,7 +1234,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
             )}
 
             {/* Collapsible Search Engine Optimization (SEO) Section */}
-            <div className="sm:col-span-2 border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/50 mt-2">
+            {!(isMerchandise || isEquipment) && (
+              <div className="sm:col-span-2 border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/50 mt-2">
               <button
                 type="button"
                 onClick={() => setSeoExpanded(!seoExpanded)}
@@ -1373,6 +1365,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
                 </div>
               )}
             </div>
+            )}
 
           </div>
 

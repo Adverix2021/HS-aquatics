@@ -45,13 +45,14 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
   // Merchandise check
   const isMerchandise = (productData.category || '').toLowerCase() === 'merchandise' || 
     (Array.isArray((productData as any).categories) && (productData as any).categories.some((c: string) => (c || '').toLowerCase() === 'merchandise'));
+  const isEquipment = (productData?.category || '').toLowerCase().includes('equipment') || (Array.isArray(productData?.categories) && productData.categories.some((c: string) => (c || '').toLowerCase().includes('equipment')));
 
-  // Ensure active tab is valid if merchandise is selected
+  // Ensure active tab is valid if merchandise or equipment is selected
   useEffect(() => {
-    if (isMerchandise && activeTab === 'care') {
+    if ((isMerchandise || isEquipment) && activeTab === 'care') {
       setActiveTab('description');
     }
-  }, [isMerchandise, activeTab]);
+  }, [isMerchandise, isEquipment, activeTab]);
 
   // Subscribe to master storeConfig (globalShippingPolicy) from Firestore
   useEffect(() => {
@@ -594,15 +595,13 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
       <div className="border-t border-slate-200 pt-10 mt-12">
         {/* Toggle tabs head */}
         <div className="flex border-b border-slate-200 mb-8 overflow-x-auto scrollbar-none">
-          {(isMerchandise
+          {(isMerchandise || isEquipment
             ? [
-                { id: 'description' as const, label: 'Product Details' },
-                { id: 'shipping' as const, label: 'Shipping & Delivery' }
+                { id: 'description' as const, label: isEquipment ? 'Product Description' : 'Product Details' }
               ]
             : [
                 { id: 'description' as const, label: 'Description' },
-                { id: 'care' as const, label: 'Care Guide' },
-                { id: 'shipping' as const, label: 'Shipping Policy' }
+                { id: 'care' as const, label: 'Care Guide' }
               ]
           ).map((tab) => {
             const isSelected = activeTab === tab.id;
@@ -636,15 +635,15 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
               >
                 <h3 className="font-serif text-lg text-[#0F172A] font-medium mb-2 flex items-center gap-2">
                   <Info className="w-5 h-5 text-[#0A5F73]" />
-                  {isMerchandise ? 'Product Details & Specifications' : 'Specimen Overview'}
+                  {isEquipment ? 'Product Description' : isMerchandise ? 'Product Details & Specifications' : 'Specimen Overview'}
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed max-w-4xl whitespace-pre-wrap">
-                  {productData.description && productData.description.trim() ? productData.description : (isMerchandise ? 'No product description available.' : 'No description provided for this specimen.')}
+                  {productData.description && productData.description.trim() ? productData.description : (isMerchandise || isEquipment ? 'No product description available.' : 'No description provided for this specimen.')}
                 </p>
               </motion.div>
             )}
 
-            {!isMerchandise && activeTab === 'care' && (
+            {!(isMerchandise || isEquipment) && activeTab === 'care' && (
               <motion.div
                 key="care-tab"
                 initial={{ opacity: 0, y: 5 }}
@@ -662,33 +661,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
               </motion.div>
             )}
 
-            {activeTab === 'shipping' && (
-              <motion.div
-                key="shipping-tab"
-                initial={{ opacity: 0, y: 5 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -5 }}
-                transition={{ duration: 0.3 }}
-                className="space-y-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-serif text-lg text-[#0F172A] font-medium flex items-center gap-2">
-                    <Truck className="w-5 h-5 text-[#0A5F73]" />
-                    {isMerchandise ? 'Delivery & Return Guidelines' : 'Safe Packing & Doorstep Delivery Policy'}
-                  </h3>
-                  {!(productData.shippingPolicy && productData.shippingPolicy.trim()) && (
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md">
-                      Global Store Policy Fallback
-                    </span>
-                  )}
-                </div>
-                <p className="text-sm text-slate-600 leading-relaxed max-w-4xl whitespace-pre-wrap">
-                  {productData.shippingPolicy && productData.shippingPolicy.trim()
-                    ? productData.shippingPolicy
-                    : globalShippingPolicy}
-                </p>
-              </motion.div>
-            )}
+
           </AnimatePresence>
         </div>
       </div>
