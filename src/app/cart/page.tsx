@@ -304,14 +304,14 @@ export default function CartPage() {
                               {item.name}
                             </h3>
                             <div className="text-xs text-slate-500 mt-0.5 font-mono">
-                              ₹{item.price} each {displaySize ? `• Size: ${displaySize}` : ''}
+                              ₹{item.price.toFixed(2)} each {displaySize ? `• Size: ${displaySize}` : ''}
                             </div>
 
                             {/* Bulk Savings Badge */}
                             {isBulkDiscountApplied && (
                               <div className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200/90 px-2.5 py-0.5 rounded-full text-[10px] font-bold mt-1.5 shadow-2xs">
                                 <Sparkles className="w-3 h-3 text-emerald-600 shrink-0" />
-                                <span>₹{flatDiscount > 0 ? `${flatDiscount * quantity} (₹${flatDiscount}/unit)` : lineRawTotal - lineActualTotal} Bulk Savings Applied!</span>
+                                <span>₹{flatDiscount > 0 ? `${(flatDiscount * quantity).toFixed(2)} (₹${flatDiscount.toFixed(2)}/unit)` : (lineRawTotal - lineActualTotal).toFixed(2)} Bulk Savings Applied!</span>
                               </div>
                             )}
                           </div>
@@ -343,11 +343,11 @@ export default function CartPage() {
                           {/* Price Display */}
                           <div className="text-right min-w-[80px]">
                             <div className="text-sm font-mono text-slate-800 font-semibold">
-                              ₹{lineActualTotal}
+                              ₹{lineActualTotal.toFixed(2)}
                             </div>
                             {hasDiscount && (
                               <div className="text-[9px] text-emerald-600 font-semibold">
-                                Saved ₹{lineRawTotal - lineActualTotal}
+                                Saved ₹{(lineRawTotal - lineActualTotal).toFixed(2)}
                               </div>
                             )}
                           </div>

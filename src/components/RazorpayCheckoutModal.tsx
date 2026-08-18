@@ -540,7 +540,7 @@ export const RazorpayCheckoutModal: React.FC<RazorpayCheckoutModalProps> = ({
                   <div>
                     <p className="text-[11px] text-slate-500">Grand Total ({cartItems.length} items)</p>
                     <p className="font-mono text-xl font-bold text-slate-900">
-                      ₹{totalAmount.toLocaleString('en-IN')}
+                      ₹{Number(totalAmount).toFixed(2)}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 text-[10px] text-teal-700 font-semibold bg-teal-50 px-3 py-1.5 rounded-lg border border-teal-100">

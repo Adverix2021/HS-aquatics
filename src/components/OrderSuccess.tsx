@@ -103,7 +103,7 @@ export const OrderSuccess: React.FC<OrderSuccessProps> = ({
           </div>
           <div>
             <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Initial Cart Total (No Shipping)</span>
-            <span className="font-mono font-bold text-base text-blue-600">₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+            <span className="font-mono font-bold text-base text-blue-600">₹{Number(totalAmount).toFixed(2)}</span>
           </div>
         </div>
 
@@ -129,7 +129,7 @@ export const OrderSuccess: React.FC<OrderSuccessProps> = ({
                     </div>
                   </div>
                   <span className="font-mono font-bold text-slate-900">
-                    ₹{((item.price || 0) * (item.quantity || 1)).toLocaleString('en-IN')}
+                    ₹{((item.price || 0) * (item.quantity || 1)).toFixed(2)}
                   </span>
                 </div>
               ))}

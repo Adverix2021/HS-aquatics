@@ -221,7 +221,7 @@ export const AdminOrderDetails: React.FC<AdminOrderDetailsProps> = ({ order, onO
         <div className="flex items-center gap-4">
           <div className="text-right">
             <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Items Subtotal</span>
-            <span className="font-mono font-bold text-base text-slate-900">₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+            <span className="font-mono font-bold text-base text-slate-900">₹{Number(totalAmount).toFixed(2)}</span>
           </div>
         </div>
       </div>
@@ -374,7 +374,7 @@ export const AdminOrderDetails: React.FC<AdminOrderDetailsProps> = ({ order, onO
                   </div>
                 </div>
                 <span className="font-mono font-bold text-slate-800">
-                  ₹{((item.price || 0) * (item.quantity || 1)).toLocaleString('en-IN')}
+                  ₹{((item.price || 0) * (item.quantity || 1)).toFixed(2)}
                 </span>
               </div>
             ))}

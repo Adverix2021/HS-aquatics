@@ -425,7 +425,7 @@ export const AdminDashboard: React.FC = () => {
                   <div>
                     <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Total Revenue</p>
                     <p className="text-3xl font-serif font-bold text-slate-900 mt-2">
-                      ₹{totalRevenue.toLocaleString('en-IN')}
+                      ₹{totalRevenue.toFixed(2)}
                     </p>
                   </div>
                   <div className="w-12 h-12 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-600 transition-colors group-hover:bg-teal-100">

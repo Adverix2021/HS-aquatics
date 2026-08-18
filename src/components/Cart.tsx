@@ -43,8 +43,8 @@ export default function Cart({
     return () => unsub();
   }, []);
 
-  // Constant shipping fee
-  const SHIPPING_FEE = 250;
+  // Zero shipping fee at checkout
+  const SHIPPING_FEE = 0;
 
   // Calculate the raw price (sum of item.price * quantity) and actual price (taking into account bulk pricing)
   const stats = React.useMemo(() => {
@@ -57,9 +57,9 @@ export default function Cart({
     });
 
     const savings = rawTotal - actualTotal;
-    const shippingFee = cartItems.length > 0 ? SHIPPING_FEE : 0;
+    const shippingFee = 0;
     const finalCouponDiscount = Math.min(actualTotal, discountAmount);
-    const grandTotal = Math.max(0, actualTotal - finalCouponDiscount + shippingFee);
+    const grandTotal = Math.max(0, actualTotal - finalCouponDiscount);
 
     return {
       rawTotal,
@@ -69,7 +69,7 @@ export default function Cart({
       couponDiscount: finalCouponDiscount,
       grandTotal
     };
-  }, [cartItems, discountAmount]);
+  }, [cartItems, discountAmount, globalBulkDiscountsEnabled]);
 
   const handleApplyPromo = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -185,12 +185,12 @@ export default function Cart({
                         {/* Cost & Saved Breakdown */}
                         <div className="mt-1 flex items-baseline gap-2 flex-wrap">
                           <span className="text-sm font-mono text-slate-800 font-semibold">
-                            ₹{itemActualTotal}
+                            ₹{itemActualTotal.toFixed(2)}
                           </span>
                           {hasDiscount && (
                             <>
                               <span className="text-xs font-mono text-slate-400 line-through">
-                                ₹{itemRawTotal}
+                                ₹{itemRawTotal.toFixed(2)}
                               </span>
                               <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded flex items-center gap-0.5">
                                 <Sparkles className="w-2.5 h-2.5" />
@@ -299,7 +299,12 @@ export default function Cart({
                 <div className="space-y-2">
                   <div className="flex justify-between text-xs text-slate-500">
                     <span>Standard Subtotal</span>
-                    <span className="font-mono">₹{stats.rawTotal}</span>
+                    <span className="font-mono">₹{stats.rawTotal.toFixed(2)}</span>
+                  </div>
+
+                  <div className="flex justify-between text-xs text-slate-500">
+                    <span>Shipping Charges</span>
+                    <span className="font-mono text-emerald-600 font-semibold">FREE (₹0.00)</span>
                   </div>
 
                   <div className="flex justify-between text-xs text-slate-500">
@@ -325,7 +330,7 @@ export default function Cart({
                   <div className="pt-2 flex items-center justify-between text-xs text-slate-500 border-t border-slate-200/60">
                     <span className="flex items-center gap-1.5">
                       <Truck className="w-3.5 h-3.5 text-teal-600" />
-                      <span>Shipping calculated at checkout</span>
+                      <span>Zero shipping charges at checkout</span>
                     </span>
                     <button
                       type="button"
@@ -343,7 +348,7 @@ export default function Cart({
                     if (onCheckoutClick) {
                       onCheckoutClick();
                     } else {
-                      alert(`✨ Booking Order Processed!\n\nGrand Total: ₹${stats.grandTotal} (Includes ₹${stats.shippingFee} Air Transport)\nPacking Protocol: Triple Poly bags filled with pure oxygen gas inside 30mm Styrofoam coolers.\n\nOur facility team will contact you on your registered email to schedule the air transport flight schedule.`);
+                      alert(`✨ Booking Order Processed!\n\nGrand Total: ₹${stats.grandTotal.toFixed(2)}\nPacking Protocol: Triple Poly bags filled with pure oxygen gas inside 30mm Styrofoam coolers.\n\nOur facility team will contact you on your registered email to schedule the delivery.`);
                       onClearCart();
                       onClose();
                     }

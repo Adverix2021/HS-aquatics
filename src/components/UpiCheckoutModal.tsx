@@ -106,7 +106,7 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
   if (!isOpen) return null;
 
   // Construct standard UPI payment URL payload
-  const upiUrl = `upi://pay?pa=${encodeURIComponent(MERCHANT_UPI_ID)}&pn=${encodeURIComponent(MERCHANT_NAME)}&am=${totalAmount}&tr=${tempOrderId}&tn=${encodeURIComponent(`Order ${tempOrderId}`)}&cu=INR`;
+  const upiUrl = `upi://pay?pa=${encodeURIComponent(MERCHANT_UPI_ID)}&pn=${encodeURIComponent(MERCHANT_NAME)}&am=${Number(totalAmount).toFixed(2)}&tr=${tempOrderId}&tn=${encodeURIComponent(`Order ${tempOrderId}`)}&cu=INR`;
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setShippingAddress({
@@ -359,7 +359,7 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
                       Amount Payable
                     </span>
                     <span className="font-mono text-2xl font-bold text-white">
-                      ₹{totalAmount.toLocaleString('en-IN')}
+                      ₹{Number(totalAmount).toFixed(2)}
                     </span>
                   </div>
                   <div className="text-right">
@@ -588,7 +588,7 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
                 {/* Amount Paid Confirmation Header */}
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex items-center justify-between text-xs font-mono">
                   <span className="text-slate-500">Total Paid Amount:</span>
-                  <span className="font-bold text-slate-900 text-sm">₹{totalAmount.toLocaleString('en-IN')}</span>
+                  <span className="font-bold text-slate-900 text-sm">₹{Number(totalAmount).toFixed(2)}</span>
                 </div>
 
                 {/* UTR Input Block */}
@@ -678,7 +678,7 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
                   <div className="flex justify-between items-center border-b border-slate-200 pb-2.5">
                     <span className="text-slate-500 font-medium">Total Paid</span>
                     <span className="font-mono font-bold text-teal-700 text-sm">
-                      ₹{totalAmount.toLocaleString('en-IN')}
+                      ₹{Number(totalAmount).toFixed(2)}
                     </span>
                   </div>
 
@@ -717,7 +717,7 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
                         {item.item.title || item.item.name} × {item.quantity}
                       </span>
                       <span className="font-mono font-bold text-slate-700 shrink-0">
-                        ₹{(item.item.price * item.quantity).toLocaleString('en-IN')}
+                        ₹{((item.item.price || 0) * item.quantity).toFixed(2)}
                       </span>
                     </div>
                   ))}

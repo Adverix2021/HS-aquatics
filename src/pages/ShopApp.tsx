@@ -173,7 +173,7 @@ export const ShopApp: React.FC = () => {
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-100 to-sky-300 font-semibold italic">Aquatic Standard</span>
                 </h1>
                 <p className="text-base sm:text-lg text-slate-200/90 max-w-2xl font-light leading-relaxed drop-shadow-xs">
-                  One Stop Shop For All Your Aquatic Needs
+                  Fish • Shrimp • Plants • Aquascaping Essentials
                 </p>
               </div>
             </HeroBackground>
