@@ -20,6 +20,10 @@ import {
   DEFAULT_SHIPPING_POLICY
 } from '../services/settingsService';
 
+// Aggressive cache-busting for Admin Settings view
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export default function AdminSettings() {
   const [shippingPolicy, setShippingPolicy] = useState('');
   const [loading, setLoading] = useState(true);

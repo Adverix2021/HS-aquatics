@@ -133,7 +133,7 @@ export default function Cart({
                   </div>
                   <h3 className="font-serif text-lg text-slate-800">Booking bag is empty</h3>
                   <p className="text-xs text-slate-500 mt-1 max-w-xs">
-                    Browse our premium livestock catalog and select active specimens for safe climate-controlled air transport.
+                    Browse our premium livestock catalog and select active specimens for safe climate-controlled transit.
                   </p>
                   <AnimatedButton
                     onClick={onClose}
@@ -176,7 +176,7 @@ export default function Cart({
                         <h4 className="font-serif text-sm text-slate-800 font-medium truncate mt-0.5">
                           {item.name}
                         </h4>
-                        {displaySize && (
+                        {isMerch && displaySize && (
                           <span className="text-[11px] text-slate-500 font-mono block mt-0.5">
                             Size: {displaySize}
                           </span>
@@ -206,7 +206,7 @@ export default function Cart({
                       {/* Controls and Actions */}
                       <div className="flex flex-col items-end gap-3">
                         <button
-                          onClick={() => onRemoveItem(item.id)}
+                          onClick={() => onRemoveItem(item.id, displaySize)}
                           className="text-slate-400 hover:text-red-600 p-1 rounded hover:bg-slate-100 transition-all cursor-pointer"
                           aria-label="Remove"
                         >
@@ -304,7 +304,9 @@ export default function Cart({
 
                   <div className="flex justify-between text-xs text-slate-500">
                     <span>Shipping Charges</span>
-                    <span className="font-mono text-emerald-600 font-semibold">FREE (₹0.00)</span>
+                    <span className="font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded text-[11px]">
+                      Contacted Post-Order
+                    </span>
                   </div>
 
                   <div className="flex justify-between text-xs text-slate-500">
@@ -328,14 +330,14 @@ export default function Cart({
 
                   {/* Shipping Info Trigger Link */}
                   <div className="pt-2 flex items-center justify-between text-xs text-slate-500 border-t border-slate-200/60">
-                    <span className="flex items-center gap-1.5">
-                      <Truck className="w-3.5 h-3.5 text-teal-600" />
-                      <span>Zero shipping charges at checkout</span>
+                    <span className="flex items-center gap-1.5 text-slate-600">
+                      <Truck className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Owner contacts for shipping charges</span>
                     </span>
                     <button
                       type="button"
                       onClick={() => setIsShippingModalOpen(true)}
-                      className="text-teal-600 hover:text-teal-700 font-semibold underline underline-offset-2 transition-colors cursor-pointer"
+                      className="text-blue-600 hover:text-blue-700 font-semibold underline underline-offset-2 transition-colors cursor-pointer"
                     >
                       View Shipping Rates & Info
                     </button>
@@ -348,7 +350,7 @@ export default function Cart({
                     if (onCheckoutClick) {
                       onCheckoutClick();
                     } else {
-                      alert(`✨ Booking Order Processed!\n\nGrand Total: ₹${stats.grandTotal.toFixed(2)}\nPacking Protocol: Triple Poly bags filled with pure oxygen gas inside 30mm Styrofoam coolers.\n\nOur facility team will contact you on your registered email to schedule the delivery.`);
+                      alert(`✨ Booking Order Processed!\n\nGrand Total: ₹${stats.grandTotal.toFixed(2)}\nPacking Protocol: Triple Poly bags filled with pure oxygen gas inside 30mm Styrofoam coolers.\n\nOur team will contact you on your registered WhatsApp/phone to calculate and confirm exact shipping charges.`);
                       onClearCart();
                       onClose();
                     }

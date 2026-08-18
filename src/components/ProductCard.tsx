@@ -231,7 +231,7 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
               const hasDiscount = offerPriceNum !== null && offerPriceNum > 0 && offerPriceNum < item.price;
 
               if (hasDiscount) {
-                const discountAmountOff = item.price - offerPriceNum;
+                const discountAmountOff = Math.max(0, item.price - offerPriceNum);
                 return (
                   <div className="flex items-center flex-wrap gap-1.5" id={`product-card-pricing-${item.id}`}>
                     <span className="text-xs xs:text-sm text-slate-400 line-through font-medium">₹{item.price}</span>
@@ -306,7 +306,7 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
             </span>
             <button
               onClick={(e) => { e.stopPropagation(); if (quantity < currentStock) onQtyChange(1); }}
-              disabled={!item.inStock}
+              disabled={!item.inStock || quantity >= currentStock}
               className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-20 transition-all cursor-pointer min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:bg-slate-300/50"
               aria-label="Increase quantity"
             >

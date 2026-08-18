@@ -22,6 +22,10 @@ import {
   Truck
 } from 'lucide-react';
 
+// Aggressive cache-busting for Admin Orders view
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export type { AdminOrder as Order } from '../components/AdminOrderDetails';
 
 export const AdminOrders: React.FC = () => {

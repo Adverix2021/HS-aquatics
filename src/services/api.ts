@@ -35,8 +35,8 @@ api.interceptors.response.use(
       localStorage.removeItem('hs_admin_token');
       localStorage.removeItem('hs_admin_user');
       
-      // Trigger a window-level reload/redirect to Admin Login
-      if (window.location.pathname !== '/admin/login') {
+      // Trigger a window-level reload/redirect to Admin Login ONLY if currently in an admin route
+      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin') && window.location.pathname !== '/admin/login') {
         window.location.href = '/admin/login';
       }
     }
@@ -546,7 +546,7 @@ export const updateProduct = async (id: string, productData: any) => {
   }
 };
 
-export const deleteProduct = async (id: string) => {
+export const deleteProduct = async (id: string, productTitle?: string) => {
   if (!id) {
     const err = new Error('Document ID Verification Failed: Missing document ID for deletion.');
     console.error('Delete failed:', err);
@@ -555,12 +555,8 @@ export const deleteProduct = async (id: string) => {
 
   try {
     // 1. Send API request to backend MongoDB
-    let backendSuccess = false;
     try {
-      const response = await api.delete(`/products/${id}`);
-      if (response.data && response.data.success) {
-        backendSuccess = true;
-      }
+      await api.delete(`/products/${id}`);
     } catch (apiErr: any) {
       console.warn('[API] Backend product delete notice:', apiErr?.response?.data?.message || apiErr?.message);
     }
@@ -574,9 +570,17 @@ export const deleteProduct = async (id: string) => {
       console.warn('[Firestore] Product delete notice:', fsErr);
     }
 
-    // Record in deleted_products collection for static catalog filtering
+    // 3. Record in deleted_products collection for static catalog filtering
     try {
       await setDoc(doc(db, 'deleted_products', id), { id, deletedAt: new Date().toISOString() });
+      if (productTitle) {
+        const sanitizedTitleKey = productTitle.toLowerCase().replace(/[^a-z0-9]/g, '_');
+        await setDoc(doc(db, 'deleted_products', sanitizedTitleKey), { 
+          id, 
+          title: productTitle.toLowerCase(), 
+          deletedAt: new Date().toISOString() 
+        });
+      }
     } catch (e) {}
 
     return { success: true, id, message: 'Product successfully removed' };

@@ -73,46 +73,116 @@ export const ShopApp: React.FC = () => {
     };
   }, []);
 
-  // Hash-based client-side router
+  // Hash-based and Path-based client-side router
   useEffect(() => {
     const handleHashAndUrlChange = () => {
       const hash = window.location.hash;
-      if (hash.startsWith('#/product/')) {
-        const id = hash.replace('#/product/', '');
-        const found = liveProducts.find(p => p.id === id) || PROCESSED_CATALOG.find(p => p.id === id);
-        if (found) {
-          setSelectedProduct(found);
-        } else {
-          setSelectedProduct(null);
-          window.location.hash = '#/Fish';
-        }
-      } else {
+      const pathname = window.location.pathname.toLowerCase();
+
+      // 1. Direct Checkout / Cart path detection
+      if (
+        pathname === '/checkout' ||
+        pathname === '/cart' ||
+        hash.toLowerCase().startsWith('#/checkout') ||
+        hash.toLowerCase().startsWith('#checkout') ||
+        hash.toLowerCase().startsWith('#/cart') ||
+        hash.toLowerCase().startsWith('#cart')
+      ) {
         setSelectedProduct(null);
-        if (hash.startsWith('#/')) {
-          const section = decodeURIComponent(hash.replace('#/', ''));
-          const validSections = ['Fish', 'Shrimps', 'Snails', 'Plants', 'Equipment', 'Merchandise', 'Shipping', 'Policy', 'About Us', 'Cart', 'Home'];
-          if (validSections.includes(section)) {
-            setCurrentSection(section === 'Home' ? 'Fish' : section);
+        setCurrentSection('Cart');
+        return;
+      }
+
+      // 2. Product Details Page Routing
+      const isProductHash = hash.startsWith('#/product/') || hash.startsWith('#product/');
+      const isProductPath = pathname.startsWith('/product/');
+
+      if (isProductHash || isProductPath) {
+        const id = isProductHash
+          ? hash.replace(/^#\/?product\//, '')
+          : pathname.replace('/product/', '');
+
+        if (id) {
+          const found = liveProducts.find((p) => p.id === id) || PROCESSED_CATALOG.find((p) => p.id === id);
+          if (found) {
+            setSelectedProduct(found);
+            return;
           }
         }
+      }
+
+      // 3. Section routing by hash or pathname (Never force redirect to Fish on valid views)
+      setSelectedProduct(null);
+
+      // Check hash
+      if (hash) {
+        const raw = decodeURIComponent(hash.replace(/^#\/?/, '')).trim().toLowerCase();
+        const sectionMap: Record<string, string> = {
+          'fish': 'Fish',
+          'shrimps': 'Shrimps',
+          'snails': 'Snails',
+          'plants': 'Plants',
+          'equipment': 'Equipment',
+          'equipments': 'Equipment',
+          'merchandise': 'Merchandise',
+          'shipping': 'Shipping',
+          'policy': 'Policy',
+          'about us': 'About Us',
+          'about-us': 'About Us',
+          'about': 'About Us',
+          'cart': 'Cart',
+          'checkout': 'Cart',
+          'home': 'Fish'
+        };
+
+        if (sectionMap[raw]) {
+          setCurrentSection(sectionMap[raw]);
+          return;
+        }
+      }
+
+      // Check pathname
+      const pathClean = pathname.replace(/^\//, '').trim().toLowerCase();
+      const pathMap: Record<string, string> = {
+        'fish': 'Fish',
+        'shrimps': 'Shrimps',
+        'snails': 'Snails',
+        'plants': 'Plants',
+        'equipment': 'Equipment',
+        'merchandise': 'Merchandise',
+        'shipping': 'Shipping',
+        'policy': 'Policy',
+        'about-us': 'About Us',
+        'about': 'About Us',
+        'cart': 'Cart',
+        'checkout': 'Cart',
+        '': 'Fish'
+      };
+
+      if (pathMap[pathClean]) {
+        setCurrentSection(pathMap[pathClean]);
       }
     };
 
     window.addEventListener('hashchange', handleHashAndUrlChange);
-    handleHashAndUrlChange(); // Initialize on mount
+    window.addEventListener('popstate', handleHashAndUrlChange);
+    handleHashAndUrlChange(); // Initialize on mount / change
 
     // Support a custom event navigation from Buy Now click
     const handleCustomNav = (e: Event) => {
       const customEvent = e as CustomEvent;
       const targetSection = customEvent.detail;
-      if (targetSection === 'Cart') {
-        window.location.hash = '#/Cart';
+      if (targetSection === 'Cart' || targetSection === 'Checkout' || targetSection === 'checkout') {
+        setSelectedProduct(null);
+        setCurrentSection('Cart');
+        window.location.hash = '#/checkout';
       }
     };
     window.addEventListener('hs-navigation', handleCustomNav);
 
     return () => {
       window.removeEventListener('hashchange', handleHashAndUrlChange);
+      window.removeEventListener('popstate', handleHashAndUrlChange);
       window.removeEventListener('hs-navigation', handleCustomNav);
     };
   }, [liveProducts]);
@@ -292,7 +362,9 @@ export const ShopApp: React.FC = () => {
         onClearCart={clearCart}
         onCheckoutClick={() => {
           setIsCartOpen(false);
+          setSelectedProduct(null);
           setCurrentSection('Cart');
+          window.location.hash = '#/checkout';
         }}
       />
   

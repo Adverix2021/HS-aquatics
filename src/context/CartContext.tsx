@@ -31,27 +31,57 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
 
-  // Initialize from localStorage on load
+  // Initialize from localStorage on load & listen for storage events across tabs
   useEffect(() => {
-    const saved = localStorage.getItem('hs-aquatics-cart');
-    if (saved) {
-      try {
-        setCartItems(JSON.parse(saved));
-      } catch (e) {
-        console.error('Error parsing cart items', e);
+    const loadSavedCart = () => {
+      const saved = localStorage.getItem('hs-aquatics-cart');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            // Sanitize items
+            const sanitized = parsed.map((ci: any) => ({
+              ...ci,
+              item: {
+                ...ci.item,
+                price: Number(ci.item?.price) || 0,
+                offerPrice: ci.item?.offerPrice ? Number(ci.item.offerPrice) : undefined
+              },
+              quantity: Math.max(1, Number(ci.quantity) || 1),
+              selectedSize: ci.selectedSize || ci.size || ci.item?.selectedSize || ci.item?.size || undefined,
+              size: ci.selectedSize || ci.size || ci.item?.selectedSize || ci.item?.size || undefined
+            }));
+            setCartItems(sanitized);
+          }
+        } catch (e) {
+          console.error('Error parsing cart items', e);
+        }
       }
-    }
 
-    const savedCoupon = localStorage.getItem('hs-aquatics-coupon');
-    if (savedCoupon) {
-      try {
-        const parsed = JSON.parse(savedCoupon);
-        setAppliedCoupon(parsed.coupon);
-        setDiscountAmount(parsed.discountAmount || 0);
-      } catch (e) {
-        console.error('Error parsing saved coupon', e);
+      const savedCoupon = localStorage.getItem('hs-aquatics-coupon');
+      if (savedCoupon) {
+        try {
+          const parsed = JSON.parse(savedCoupon);
+          setAppliedCoupon(parsed.coupon);
+          setDiscountAmount(Number(parsed.discountAmount) || 0);
+        } catch (e) {
+          console.error('Error parsing saved coupon', e);
+        }
       }
-    }
+    };
+
+    loadSavedCart();
+
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'hs-aquatics-cart' || e.key === 'hs-aquatics-coupon' || !e.key) {
+        loadSavedCart();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
   }, []);
 
   const saveCart = (items: CartItem[]) => {

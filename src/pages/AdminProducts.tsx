@@ -3,6 +3,10 @@ import Sidebar from '../components/Sidebar';
 import ProductTable from '../components/ProductTable';
 import ProductFormModal from '../components/ProductFormModal';
 
+// Aggressive cache-busting for Admin Products view
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 interface Product {
   _id: string;
   title: string;

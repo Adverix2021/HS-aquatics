@@ -30,6 +30,10 @@ import {
   deleteCoupon
 } from '../services/couponService';
 
+// Aggressive cache-busting for Admin Coupons view
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export default function AdminCoupons() {
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [loading, setLoading] = useState(true);

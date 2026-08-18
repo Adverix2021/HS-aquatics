@@ -98,7 +98,7 @@ export const ShippingInfoModal: React.FC<ShippingInfoModalProps> = ({ isOpen, on
                         ₹250–₹500
                       </span>
                     </div>
-                    <h5 className="font-bold text-slate-900 text-xs uppercase tracking-wider pt-1">Courier / Air</h5>
+                    <h5 className="font-bold text-slate-900 text-xs uppercase tracking-wider pt-1">Courier / Express</h5>
                     <p className="text-[11px] text-slate-500 leading-normal">
                       Depending on parcel weight. Takes 48 to 72 hours in some regions.
                     </p>

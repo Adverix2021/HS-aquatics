@@ -3,6 +3,10 @@ import Sidebar from '../components/Sidebar';
 import { fetchCategories, subscribeCategories, createCategory, updateCategory, deleteCategory } from '../services/api';
 import { Plus, Tags, Trash2, Loader2, AlertCircle, RefreshCw, Layers, Search, CheckCircle2, Edit3, X, Save } from 'lucide-react';
 
+// Aggressive cache-busting for Admin Category Manager view
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 const ALL_CATALOG_CATEGORIES = [
   'Angels', 'Gourami', 'Barbs', 'Dollar', 'Corydoras', 'Shrimps', 'Betta',
   'Pleco', 'Flowerhorn', 'Loach', 'Livebearers', 'Apistogramma', 'Goby',

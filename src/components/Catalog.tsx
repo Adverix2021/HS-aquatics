@@ -177,7 +177,7 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
           Luxury {currentSection} Collection
         </h2>
         <p className="mt-3 text-sm text-slate-600 max-w-xl leading-relaxed">
-          Ethically sourced and shipped via climate-controlled air transport to guarantee peak health and vitality.
+          Ethically sourced and shipped via climate-controlled packaging to guarantee peak health and vitality.
         </p>
       </div>
 

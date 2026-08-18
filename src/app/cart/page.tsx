@@ -20,7 +20,8 @@ import {
   Check,
   X,
   Tag,
-  Shirt
+  Shirt,
+  ShoppingBag
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { calculateBulkPrice } from '../../lib/catalog';
@@ -28,7 +29,11 @@ import { processPayment } from '../../lib/payment';
 import FishIllustration from '../../components/FishIllustrations';
 import AnimatedButton from '../../components/AnimatedButton';
 import UpiCheckoutModal from '../../components/UpiCheckoutModal';
+import OrderSuccess from '../../components/OrderSuccess';
 import { subscribeStoreConfig } from '../../services/settingsService';
+import { db } from '../../lib/firebase';
+import { recordOrderSalesBatch } from '../../lib/analyticsTracker';
+import { collection, addDoc, doc, setDoc } from 'firebase/firestore';
 
 export default function CartPage() {
   const {
@@ -49,11 +54,22 @@ export default function CartPage() {
   const [promoMsg, setPromoMsg] = useState<{ success: boolean; text: string } | null>(null);
 
   // Checkout visual workflow states
-  const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [isCheckingOut, setIsCheckingOut] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const hash = window.location.hash.toLowerCase();
+      const path = window.location.pathname.toLowerCase();
+      return hash.includes('checkout') || path.includes('checkout');
+    }
+    return false;
+  });
+
   const [isUpiModalOpen, setIsUpiModalOpen] = useState(false);
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
+  const [state, setState] = useState('');
   const [zip, setZip] = useState('');
   const [cardNumber, setCardNumber] = useState('');
   const [expiry, setExpiry] = useState('');
@@ -63,7 +79,29 @@ export default function CartPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingStatus, setProcessingStatus] = useState('');
   const [receipt, setReceipt] = useState<{ success: boolean; transactionId?: string; error?: string } | null>(null);
+  const [completedOrder, setCompletedOrder] = useState<any | null>(null);
   const [globalBulkDiscountsEnabled, setGlobalBulkDiscountsEnabled] = useState(true);
+
+  // Keep isCheckingOut in sync with url/hash changes
+  React.useEffect(() => {
+    const handleUrlChange = () => {
+      if (typeof window === 'undefined') return;
+      const hash = window.location.hash.toLowerCase();
+      const path = window.location.pathname.toLowerCase();
+      if (hash.includes('checkout') || path.includes('checkout')) {
+        setIsCheckingOut(true);
+      }
+    };
+
+    window.addEventListener('hashchange', handleUrlChange);
+    window.addEventListener('popstate', handleUrlChange);
+    handleUrlChange();
+
+    return () => {
+      window.removeEventListener('hashchange', handleUrlChange);
+      window.removeEventListener('popstate', handleUrlChange);
+    };
+  }, []);
 
   React.useEffect(() => {
     const unsub = subscribeStoreConfig((config) => {
@@ -79,11 +117,8 @@ export default function CartPage() {
     return cartItems.reduce((acc, curr) => acc + calculateBulkPrice(curr.item, curr.quantity, globalBulkDiscountsEnabled), 0);
   }, [cartItems, globalBulkDiscountsEnabled]);
 
-  const shippingFee = 0;
   const couponDiscount = React.useMemo(() => Math.min(subtotal, discountAmount), [subtotal, discountAmount]);
-  const subtotalAfterCoupon = React.useMemo(() => Math.max(0, subtotal - couponDiscount), [subtotal, couponDiscount]);
-  const tax = 0;
-  const grandTotal = subtotalAfterCoupon;
+  const grandTotal = React.useMemo(() => Math.max(0, subtotal - couponDiscount), [subtotal, couponDiscount]);
 
   const handleApplyPromoCode = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,30 +149,88 @@ export default function CartPage() {
 
     // Step 1: Secure Connection Check
     setProcessingStatus('Verifying secure connection...');
-    await new Promise(r => setTimeout(r, 600));
+    await new Promise(r => setTimeout(r, 400));
 
     // Step 2: Validate fields
     setProcessingStatus('Validating billing information...');
-    await new Promise(r => setTimeout(r, 600));
+    await new Promise(r => setTimeout(r, 400));
 
     // Step 3: Encrypt credentials
     setProcessingStatus('Encrypting credentials...');
-    await new Promise(r => setTimeout(r, 600));
+    await new Promise(r => setTimeout(r, 400));
 
     // Step 4: Dispatch to payment gateway
     setProcessingStatus('Processing payment with gateway...');
     try {
-      const response = await processPayment(grandTotal, 'tok_secure_air_99');
+      const response = await processPayment(grandTotal, 'tok_secure_online_99');
       
       if (response.success) {
-        await recordCouponRedemption();
+        const generatedOrderId = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+        const orderData = {
+          orderId: generatedOrderId,
+          status: 'Confirmed',
+          shippingStatus: 'Pending Quote',
+          paymentMethod: 'Card / Online Gateway',
+          transactionId: response.transactionId || generatedOrderId,
+          customer: {
+            name: fullName || email.split('@')[0] || 'Valued Customer',
+            email,
+            phone,
+            address,
+            city,
+            state,
+            pincode: zip
+          },
+          shippingAddress: `${address}${city ? `, ${city}` : ''}${state ? `, ${state}` : ''}${zip ? ` - ${zip}` : ''}`,
+          items: cartItems.map((c) => ({
+            id: c.item.id,
+            title: c.item.title || c.item.name || 'Aquatic Specimen',
+            name: c.item.name,
+            price: c.item.price,
+            quantity: c.quantity,
+            imageUrl: c.item.imageUrl || (c.item as any).image || '',
+            size: c.selectedSize || c.size || c.item.selectedSize || c.item.size || undefined
+          })),
+          totalPrice: grandTotal,
+          totalAmount: grandTotal,
+          total: grandTotal,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+
+        // 1. Write to Firestore orders collection
+        try {
+          const docRef = doc(db, 'orders', generatedOrderId);
+          await setDoc(docRef, orderData);
+        } catch (fsErr) {
+          console.warn('Firestore doc write fallback via addDoc:', fsErr);
+          await addDoc(collection(db, 'orders'), orderData);
+        }
+
+        // 2. Track analytics batch sales
+        recordOrderSalesBatch(
+          cartItems.map((c) => ({
+            id: c.item.id,
+            productId: c.item.id,
+            quantity: c.quantity || 1
+          }))
+        );
+
+        // 3. Record coupon redemption
+        try {
+          await recordCouponRedemption();
+        } catch (couponErr) {
+          console.warn('Coupon redemption error:', couponErr);
+        }
+
+        setCompletedOrder(orderData);
         setReceipt(response);
         clearCart();
       } else {
         setReceipt(response);
       }
     } catch (err: any) {
-      setReceipt({ success: false, error: 'Internal gateway error.' });
+      setReceipt({ success: false, error: 'Internal payment gateway error.' });
     } finally {
       setIsProcessing(false);
       setProcessingStatus('');
@@ -152,15 +245,15 @@ export default function CartPage() {
         <div>
           <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-blue-600 font-bold mb-2">
             <ShieldCheck className="w-4 h-4 text-blue-600" />
-            <span>Encrypted Shopping Cart & Cargo Check-in</span>
+            <span>Encrypted Shopping Cart & Checkout</span>
           </div>
           <h1 className="font-serif text-3xl sm:text-4xl text-[#0F172A] font-medium leading-tight tracking-tight">Your Booking Bag</h1>
           <p className="text-xs text-slate-500 mt-1">
-            Review your premium livestock selections and fill in secure shipping details for insulated air freight transit.
+            Review your premium livestock selections and fill in secure shipping details for insulated transit.
           </p>
         </div>
         
-        {isCheckingOut && (
+        {isCheckingOut && !completedOrder && (
           <button
             onClick={() => { setIsCheckingOut(false); setReceipt(null); }}
             className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 transition-colors py-2 cursor-pointer font-medium"
@@ -171,65 +264,27 @@ export default function CartPage() {
         )}
       </div>
 
-      {receipt && receipt.success ? (
-        /* SUCCESS RECEIPT STATE */
-        <motion.div 
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="max-w-2xl mx-auto bg-white border border-emerald-500/20 rounded-2xl p-8 text-center space-y-6 shadow-sm"
-        >
-          <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto">
-            <CheckCircle className="w-8 h-8 text-emerald-600" />
-          </div>
-          <div className="space-y-2">
-            <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-emerald-600 bg-emerald-500/10 px-3 py-1 rounded-full font-bold">
-              Secure Booking Confirmed
-            </span>
-            <h2 className="font-serif text-2xl text-slate-900 font-semibold">Payment Completed Successfully!</h2>
-            <p className="text-xs text-slate-600 max-w-md mx-auto">
-              Your transaction has been finalized over the secure protocol. Standard Styrofoam oxygen-fill packaging operations have been queued.
-            </p>
-          </div>
-
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-left space-y-3.5 max-w-md mx-auto font-mono text-xs shadow-inner">
-            <div className="flex justify-between border-b border-slate-200 pb-2">
-              <span className="text-slate-500">Secure ID</span>
-              <span className="text-slate-800 font-semibold">{receipt.transactionId}</span>
-            </div>
-            <div className="flex justify-between border-b border-slate-200 pb-2">
-              <span className="text-slate-500">Gateway Protocol</span>
-              <span className="text-emerald-600 font-semibold">AES-256 TLS/GCM</span>
-            </div>
-            <div className="flex justify-between border-b border-slate-200 pb-2">
-              <span className="text-slate-500">Quarantine Stage</span>
-              <span className="text-blue-600 font-semibold">Pre-Transport Acclimation</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Registered Email</span>
-              <span className="text-slate-800">{email}</span>
-            </div>
-          </div>
-
-          <div className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
-            Our Delhi Facility Quarantine manager will contact you on your registered telephone <strong className="text-slate-800">{phone}</strong> within 12 hours to align flight airway bill numbers.
-          </div>
-
-          <div className="pt-4">
-            <button
-              onClick={() => {
-                setIsCheckingOut(false);
-                setReceipt(null);
-                setEmail('');
-                setPhone('');
-                setAddress('');
-                setCardNumber('');
-              }}
-              className="px-6 py-3 bg-white hover:bg-slate-50 border border-slate-200 hover:border-blue-400 text-slate-700 text-xs font-display tracking-widest uppercase rounded-xl transition-all font-semibold cursor-pointer shadow-sm"
-            >
-              Back to Catalog Curations
-            </button>
-          </div>
-        </motion.div>
+      {completedOrder ? (
+        /* SUCCESS ORDER DISPLAY USING OrderSuccess COMPONENT */
+        <div className="py-4">
+          <OrderSuccess
+            orderId={completedOrder.orderId}
+            customerName={completedOrder.customer?.name}
+            customerPhone={completedOrder.customer?.phone}
+            customerEmail={completedOrder.customer?.email}
+            shippingAddress={completedOrder.shippingAddress}
+            items={completedOrder.items}
+            totalAmount={completedOrder.totalPrice}
+            paymentMethod={completedOrder.paymentMethod}
+            shippingStatus="Pending Quote"
+            onClose={() => {
+              setCompletedOrder(null);
+              setIsCheckingOut(false);
+              setReceipt(null);
+              window.location.hash = '#/Fish';
+            }}
+          />
+        </div>
       ) : (
         /* CART PAGE SPLIT GRID WORKFLOW */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -240,29 +295,27 @@ export default function CartPage() {
             {cartItems.length === 0 ? (
               <div className="text-center py-20 bg-white border border-slate-200 rounded-2xl flex flex-col items-center justify-center p-6 shadow-sm">
                 <div className="w-16 h-16 rounded-full bg-slate-50 border border-slate-200 flex items-center justify-center mb-4">
-                  <Lock className="w-7 h-7 text-slate-300" />
+                  <ShoppingBag className="w-7 h-7 text-slate-300" />
                 </div>
-                <h3 className="font-serif text-lg text-slate-800">Your cart is empty</h3>
-                <p className="text-xs text-slate-500 mt-1 max-w-xs leading-normal">
+                <h3 className="font-serif text-lg text-slate-800 font-medium">Your Booking Bag is Empty</h3>
+                <p className="text-xs text-slate-500 mt-1 max-w-xs leading-relaxed">
                   You haven't queued any aquatic life. Browse our catalog and secure specimens first.
                 </p>
-                <a
-                  href="/fish"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    window.location.hash = 'catalog';
-                    window.dispatchEvent(new Event('hashchange'));
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.hash = '#/Fish';
                   }}
-                  className="mt-6 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-display tracking-widest uppercase rounded-xl transition-all shadow-sm font-semibold inline-block"
+                  className="mt-6 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-sm cursor-pointer"
                 >
-                  Explore Livestock Curations
-                </a>
+                  Explore Livestock Catalog
+                </button>
               </div>
             ) : (
               <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-sm">
                 <h2 className="font-serif text-base font-semibold text-slate-800 flex items-center gap-2">
                   <span>Queued Specimens</span>
-                  <span className="font-mono text-xs text-slate-400">({cartItems.length} categories)</span>
+                  <span className="font-mono text-xs text-slate-400">({cartItems.length} items)</span>
                 </h2>
 
                 <div className="space-y-4 divide-y divide-slate-100">
@@ -271,7 +324,7 @@ export default function CartPage() {
                     const lineActualTotal = calculateBulkPrice(item, quantity, globalBulkDiscountsEnabled);
                     const hasDiscount = lineRawTotal > lineActualTotal;
                     const displaySize = selectedSize || size || item.selectedSize || item.size;
-                                        let maxStock = item.stockQuantity !== undefined ? Number(item.stockQuantity) : Infinity;
+                    let maxStock = item.stockQuantity !== undefined ? Number(item.stockQuantity) : Infinity;
                     const isMerch = (item.category || '').toLowerCase() === 'merchandise' || (Array.isArray(item.categories) && item.categories.some(c => (c || '').toLowerCase() === 'merchandise'));
                     
                     if (isMerch && displaySize && Array.isArray(item.sizes)) {
@@ -288,7 +341,7 @@ export default function CartPage() {
                     
                     return (
                       <div 
-                        key={item.id} 
+                        key={`${item.id}-${displaySize || 'default'}`} 
                         className="pt-4 first:pt-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 group"
                       >
                         {/* Details Block */}
@@ -304,7 +357,7 @@ export default function CartPage() {
                               {item.name}
                             </h3>
                             <div className="text-xs text-slate-500 mt-0.5 font-mono">
-                              ₹{item.price.toFixed(2)} each {displaySize ? `• Size: ${displaySize}` : ''}
+                              ₹{item.price.toFixed(2)} each {isMerch && displaySize ? `• Size: ${displaySize}` : ''}
                             </div>
 
                             {/* Bulk Savings Badge */}
@@ -332,8 +385,9 @@ export default function CartPage() {
                               {quantity}
                             </span>
                             <button
-                              onClick={() => updateQuantity(item.id, 1)}
-                              className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
+                              onClick={() => updateQuantity(item.id, 1, displaySize)}
+                              disabled={quantity >= maxStock}
+                              className={`p-1 ${quantity >= maxStock ? 'text-slate-300 cursor-not-allowed' : 'text-slate-500 hover:text-slate-800 cursor-pointer'}`}
                               aria-label="Increase quantity"
                             >
                               <Plus className="w-3 h-3" />
@@ -354,7 +408,7 @@ export default function CartPage() {
 
                           {/* Delete Item */}
                           <button
-                            onClick={() => removeFromCart(item.id)}
+                            onClick={() => removeFromCart(item.id, displaySize)}
                             className="text-slate-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-slate-50 transition-all cursor-pointer"
                             aria-label="Delete item"
                           >
@@ -379,7 +433,7 @@ export default function CartPage() {
                     Medical Oxygen & Styrofoam Isolation Compliance
                   </h4>
                   <p className="text-[11px] text-slate-500 leading-relaxed mt-1">
-                    All live cargo bags are flushed with 99% pure medical-grade oxygen gas, bundled in high-density 30mm Styrofoam boxes containing frozen coolant blocks to guarantee a constant 24°C thermal envelope for up to 36 hours.
+                    All live specimen bags are flushed with 99% pure medical-grade oxygen gas, bundled in high-density 30mm Styrofoam boxes containing frozen coolant blocks to guarantee thermal protection for up to 36 hours.
                   </p>
                 </div>
               </div>
@@ -392,7 +446,7 @@ export default function CartPage() {
             {/* INVOICE TOTALS CARD */}
             {cartItems.length > 0 && (
               <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-sm">
-                <h2 className="font-serif text-base font-semibold text-slate-800">Air Cargo Billing Invoice</h2>
+                <h2 className="font-serif text-base font-semibold text-slate-800">Order Billing Invoice</h2>
                 
                 {/* Promo Code Entry Box */}
                 <div className="border-t border-b border-slate-100 py-3 my-1">
@@ -455,6 +509,13 @@ export default function CartPage() {
                   <div className="flex justify-between">
                     <span>Livestock Subtotal</span>
                     <span className="text-slate-800">₹{subtotal.toFixed(2)}</span>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <span>Shipping Charges</span>
+                    <span className="font-sans font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded text-[11px]">
+                      Contacted Post-Order
+                    </span>
                   </div>
 
                   <div className="flex justify-between">
@@ -546,18 +607,29 @@ export default function CartPage() {
                     </h4>
                     
                     <div className="space-y-1">
-                      <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Email Address</label>
+                      <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Full Name</label>
                       <input
-                        type="email"
+                        type="text"
                         required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="customer@aquaticshub.in"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Rahul Sharma"
                         className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all"
                       />
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Email Address</label>
+                        <input
+                          type="email"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="customer@aquaticshub.in"
+                          className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all"
+                        />
+                      </div>
                       <div className="space-y-1">
                         <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Phone Number</label>
                         <input
@@ -569,14 +641,37 @@ export default function CartPage() {
                           className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all"
                         />
                       </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
                       <div className="space-y-1">
-                        <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">PIN Code / Zip Code</label>
+                        <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">City</label>
+                        <input
+                          type="text"
+                          value={city}
+                          onChange={(e) => setCity(e.target.value)}
+                          placeholder="Mumbai"
+                          className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">State</label>
+                        <input
+                          type="text"
+                          value={state}
+                          onChange={(e) => setState(e.target.value)}
+                          placeholder="Maharashtra"
+                          className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">PIN Code</label>
                         <input
                           type="text"
                           required
                           value={zip}
                           onChange={(e) => setZip(e.target.value)}
-                          placeholder="110030"
+                          placeholder="400001"
                           className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all"
                         />
                       </div>
@@ -589,7 +684,7 @@ export default function CartPage() {
                         required
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
-                        placeholder="Suite 14, Lotus Heights, Mehrauli"
+                        placeholder="House / Flat No., Street, Landmark"
                         className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all"
                       />
                     </div>
@@ -670,7 +765,7 @@ export default function CartPage() {
                     ) : (
                       <>
                         <Lock className="w-3.5 h-3.5 text-white" />
-                        <span>Pay Now</span>
+                        <span>Pay Now (₹{grandTotal.toFixed(2)})</span>
                       </>
                     )}
                   </AnimatedButton>

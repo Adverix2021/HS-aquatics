@@ -1180,15 +1180,15 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
             {/* Description Textarea */}
             <div className="sm:col-span-2">
               <label htmlFor="product-description" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                {isMerchandise ? 'Product Description' : 'Specimen Description'} <span className="text-red-500">*</span>
+                {isMerchandise || isEquipment ? 'Product Description' : 'Specimen Description'} <span className="text-red-500">*</span>
               </label>
               <textarea
                 id="product-description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder={
-                  isMerchandise
-                    ? 'Write detailed product specifications, materials, sizing guide, features, care instructions...'
+                  isMerchandise || isEquipment
+                    ? 'Write detailed product specifications, materials, dimensions, features, instructions...'
                     : 'Write detailed acclimatization notes, feeding specifications, care difficulty, water parameters...'
                 }
                 required

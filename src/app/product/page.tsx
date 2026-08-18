@@ -138,8 +138,12 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
   const imageList = getImageList();
   const activeImageUrl = !imageError && imageList.length > 0 ? imageList[selectedIndex] || imageList[0] : null;
 
+  const maxStock = productData.stockQuantity !== undefined && productData.stockQuantity !== null && !isNaN(Number(productData.stockQuantity))
+    ? Number(productData.stockQuantity)
+    : Infinity;
+
   const handleQtyChange = (delta: number) => {
-    setQuantity((prev) => Math.max(1, prev + delta));
+    setQuantity((prev) => Math.min(maxStock, Math.max(1, prev + delta)));
   };
 
   const offerPriceNum = typeof productData.offerPrice === 'number'
@@ -386,7 +390,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
             <div className="border-t border-b border-slate-100 py-5 mb-6 flex flex-col gap-2 bg-slate-50/30 p-4 rounded-xl">
               {hasOfferPrice ? (
                 (() => {
-                  const discountAmountOff = productData.price - (offerPriceNum as number);
+                  const discountAmountOff = Math.max(0, productData.price - (offerPriceNum as number));
                   return (
                     <div className="flex flex-col gap-1" id={`pdp-price-${productData.id}`}>
                       <div className="flex items-center gap-3 flex-wrap">
@@ -504,7 +508,8 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                     </span>
                     <button 
                       onClick={() => handleQtyChange(1)} 
-                      className="text-slate-400 hover:text-slate-800 transition-all cursor-pointer p-0.5"
+                      disabled={quantity >= maxStock}
+                      className="text-slate-400 hover:text-slate-800 disabled:opacity-20 transition-all cursor-pointer p-0.5"
                       aria-label="Increase quantity"
                     >
                       <Plus className="w-4 h-4" />

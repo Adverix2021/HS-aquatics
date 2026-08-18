@@ -36,6 +36,10 @@ import {
   Cell 
 } from 'recharts';
 
+// Aggressive cache-busting for Admin Analytics view
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export interface ProductAnalyticsItem {
   id: string;
   name: string;

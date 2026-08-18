@@ -128,7 +128,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
     setDeleting(true);
     setDeleteError(null);
     try {
-      await deleteProduct(confirmDeleteId);
+      await deleteProduct(confirmDeleteId, confirmDeleteName);
       setProducts((prev) => prev.filter((p) => p._id !== confirmDeleteId && (p as any).id !== confirmDeleteId));
       setConfirmDeleteId(null);
       // Wait a moment for backend consistency before reloading

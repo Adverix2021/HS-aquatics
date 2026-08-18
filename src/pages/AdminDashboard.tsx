@@ -10,6 +10,10 @@ import KeyStatsCard from '../components/KeyStatsCard';
 import { Package, AlertTriangle, Tags, ShieldCheck, TrendingUp, RefreshCw, ShoppingBag, DollarSign, ArrowRight, Layers, Tag } from 'lucide-react';
 import { subscribeStoreConfig, saveGlobalBulkDiscountsEnabled, enableBulkDiscountForAllProducts } from '../services/settingsService';
 
+// Force dynamic server-rendering and disable caching for Admin Panel
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 interface ProductItem {
   id: string;
   title: string;

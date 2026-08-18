@@ -19,6 +19,18 @@ export default function App() {
         <Routes>
           {/* Public Consumer-facing aquarium storefront */}
           <Route path="/" element={<ShopApp />} />
+          <Route path="/cart" element={<ShopApp />} />
+          <Route path="/checkout" element={<ShopApp />} />
+          <Route path="/fish" element={<ShopApp />} />
+          <Route path="/shrimps" element={<ShopApp />} />
+          <Route path="/snails" element={<ShopApp />} />
+          <Route path="/plants" element={<ShopApp />} />
+          <Route path="/equipment" element={<ShopApp />} />
+          <Route path="/merchandise" element={<ShopApp />} />
+          <Route path="/shipping" element={<ShopApp />} />
+          <Route path="/policy" element={<ShopApp />} />
+          <Route path="/about-us" element={<ShopApp />} />
+          <Route path="/product/:id" element={<ShopApp />} />
 
           {/* Secure Admin Authentication portal */}
           <Route path="/admin/login" element={<AdminLogin />} />
