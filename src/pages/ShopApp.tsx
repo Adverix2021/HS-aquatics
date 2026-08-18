@@ -321,7 +321,13 @@ export const ShopApp: React.FC = () => {
                   {['Shipping', 'Policy', 'About Us'].map((link) => (
                     <li key={link}>
                       <button 
-                        onClick={() => setCurrentSection(link)}
+                        onClick={() => {
+                          if (link === 'Policy') {
+                            window.location.href = '/policy';
+                          } else {
+                            setCurrentSection(link);
+                          }
+                        }}
                         className="hover:text-blue-600 transition-colors cursor-pointer"
                       >
                         {link} Hub

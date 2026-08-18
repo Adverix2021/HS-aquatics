@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import ShopApp from './pages/ShopApp';
+import PolicyPage from './app/policy/page';
 import AdminLogin from './pages/AdminLogin';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminOrders from './pages/AdminOrders';
@@ -28,7 +29,7 @@ export default function App() {
           <Route path="/equipment" element={<ShopApp />} />
           <Route path="/merchandise" element={<ShopApp />} />
           <Route path="/shipping" element={<ShopApp />} />
-          <Route path="/policy" element={<ShopApp />} />
+          <Route path="/policy" element={<PolicyPage />} />
           <Route path="/about-us" element={<ShopApp />} />
           <Route path="/product/:id" element={<ShopApp />} />
 

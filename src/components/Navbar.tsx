@@ -289,6 +289,10 @@ const excludedCategories = ['plants', 'snails', 'shrimps', 'equipment', 'merchan
   ];
 
   const handleNavClick = (section: string) => {
+    if (section === 'Policy') {
+      window.location.href = '/policy';
+      return;
+    }
     onSectionChange(section);
   };
 
