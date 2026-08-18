@@ -139,6 +139,11 @@ const orderSchema = new mongoose.Schema(
     razorpayPaymentId: {
       type: String
     },
+    utrNumber: {
+      type: String,
+      trim: true,
+      index: true
+    },
     adminNotes: {
       type: String,
       trim: true

@@ -31,6 +31,24 @@ import { recordOrderSalesBatch } from '../lib/analyticsTracker';
 import { collection, addDoc, doc, setDoc } from 'firebase/firestore';
 import { useCart } from '../context/CartContext';
 
+function isValidUtrPattern(utr: string): boolean {
+  const clean = String(utr || '').trim();
+  if (!/^\d{12}$/.test(clean)) return false;
+  if (/^(\d)\1{11}$/.test(clean)) return false;
+  let isStrictAscending = true;
+  let isStrictDescending = true;
+  for (let i = 0; i < 11; i++) {
+    const curr = parseInt(clean[i], 10);
+    const next = parseInt(clean[i+1], 10);
+    if (next !== curr + 1) isStrictAscending = false;
+    if (next !== curr - 1) isStrictDescending = false;
+  }
+  if (isStrictAscending || isStrictDescending) return false;
+  const fakePatterns = ['123456789012', '012345678901', '987654321098', '123456123456', '999999999999', '000000000000'];
+  if (fakePatterns.includes(clean)) return false;
+  return true;
+}
+
 export interface CartItem {
   item: {
     id: string;
@@ -153,17 +171,19 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
     setUtrNumber(cleaned);
 
     if (cleaned.length === 0) {
-      setUtrError('Please enter the 12-digit UPI Reference / UTR Number from your payment app.');
+      setUtrError('Please enter a valid 12-digit numeric UTR from your bank receipt');
     } else if (cleaned.length < 12) {
       setUtrError(`UTR must be exactly 12 digits. (Entered ${cleaned.length}/12 digits)`);
+    } else if (!isValidUtrPattern(cleaned)) {
+      setUtrError('Please enter a valid 12-digit numeric UTR from your bank receipt');
     } else {
       setUtrError(null);
     }
   };
 
   const handleProceedToSubmitStep = () => {
-    if (!/^\d{12}$/.test(utrNumber)) {
-      setUtrError('UTR Number must be exactly 12 numeric digits.');
+    if (!isValidUtrPattern(utrNumber)) {
+      setUtrError('Please enter a valid 12-digit numeric UTR from your bank receipt');
       return;
     }
     setUtrError(null);
@@ -172,8 +192,8 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
 
   // Final Order Submission Handler
   const handleFinalOrderSubmit = async () => {
-    if (!/^\d{12}$/.test(utrNumber)) {
-      setUtrError('UTR Number must be exactly 12 numeric digits.');
+    if (!isValidUtrPattern(utrNumber)) {
+      setUtrError('Please enter a valid 12-digit numeric UTR from your bank receipt');
       setStep(2);
       return;
     }
@@ -642,7 +662,7 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
 
                   <button
                     type="button"
-                    disabled={utrNumber.length !== 12}
+                    disabled={utrNumber.length !== 12 || Boolean(utrError) || !isValidUtrPattern(utrNumber)}
                     onClick={handleProceedToSubmitStep}
                     className="flex-1 py-3.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
