@@ -146,7 +146,7 @@ export const OrderSuccess: React.FC<OrderSuccessProps> = ({
           </div>
           <div>
             <p className="text-xs font-bold text-emerald-900">HS Aquatics Logistics Support</p>
-            <p className="text-[11px] text-emerald-700">Expect a message or call on <strong className="font-mono">{customerPhone || 'your registered number'}</strong> with custom box dimensions and flight shipping options.</p>
+            <p className="text-[11px] text-emerald-700">Expect a message or call from <strong className="font-mono">+91 7738494633</strong> with custom box dimensions and flight shipping options.</p>
           </div>
         </div>
       </div>
