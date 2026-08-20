@@ -13,44 +13,22 @@ import Product from '../models/Product.js';
  */
 const connectDB = async () => {
   let mongoUri = process.env.MONGO_URI;
-  let mongoServer = null;
 
   try {
     if (mongoUri) {
       console.log('[HS Aquatics] Connecting to primary MongoDB...');
       await mongoose.connect(mongoUri, {
-        serverSelectionTimeoutMS: 3000,
+        serverSelectionTimeoutMS: 2000,
       });
       console.log(`[HS Aquatics] MongoDB Connected: ${mongoose.connection.host}`);
     } else {
-      console.log('[HS Aquatics] No MONGO_URI specified, initializing in-memory database...');
-      const createWithTimeout = Promise.race([
-        MongoMemoryServer.create(),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('MongoMemoryServer initialization timed out')), 5000))
-      ]);
-      mongoServer = await createWithTimeout;
-      mongoUri = mongoServer.getUri();
-      await mongoose.connect(mongoUri);
-      console.log(`[HS Aquatics] In-Memory MongoDB Connected.`);
+      console.log('[HS Aquatics] No MONGO_URI specified. Operating with Firestore & client/static catalog.');
+      return;
     }
   } catch (error) {
     const briefMessage = error.message ? error.message.split('\n')[0] : 'Timeout';
-    console.log(`[HS Aquatics] Primary MongoDB notice: ${briefMessage}. Switching to in-memory store...`);
-    try {
-      if (!mongoServer) {
-        const createWithTimeout = Promise.race([
-          MongoMemoryServer.create(),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('MongoMemoryServer fallback timed out')), 5000))
-        ]);
-        mongoServer = await createWithTimeout;
-        mongoUri = mongoServer.getUri();
-        await mongoose.connect(mongoUri);
-        console.log(`[HS Aquatics] In-Memory MongoDB Fallback Connected.`);
-      }
-    } catch (fallbackError) {
-      console.log(`[HS Aquatics] In-Memory MongoDB fallback note: ${fallbackError.message}. Operating in mock/direct API mode.`);
-      return;
-    }
+    console.log(`[HS Aquatics] MongoDB notice: ${briefMessage}. Operating in Firestore & catalog mode.`);
+    return;
   }
 
   try {

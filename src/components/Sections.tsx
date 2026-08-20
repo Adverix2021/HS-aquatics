@@ -18,30 +18,8 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
     const unsubscribe = subscribeProducts(
       { limit: 0 },
       (data) => {
-        if (data.products && data.products.length > 0) {
-          const mapped: CatalogItem[] = data.products.map((p) => ({
-            id: p._id || p.id,
-            name: p.title,
-            category: p.category,
-            categories: p.categories,
-            price: p.price,
-            offerPrice: p.offerPrice !== undefined && p.offerPrice !== null && p.offerPrice !== '' ? Number(p.offerPrice) : undefined,
-            image: p.imageUrl || p.image || (Array.isArray(p.images) && p.images[0]) || '',
-            images: Array.isArray(p.images) && p.images.length > 0 ? p.images : (p.imageUrl ? [p.imageUrl] : []),
-            size: p.size || p.scientificName,
-            sizes: p.sizes || (p.category === 'Merchandise' ? ['S', 'M', 'L', 'XL'] : undefined),
-            metadata: p.size || p.scientificName,
-            inStock: p.stockQuantity !== undefined ? p.stockQuantity > 0 : true,
-            description: p.description,
-            careGuide: p.careGuide,
-            shippingPolicy: p.shippingPolicy,
-            hasBulkDiscount: Boolean(p.hasBulkDiscount),
-            bulkQuantity: p.bulkQuantity ? Number(p.bulkQuantity) : undefined,
-            discountAmount: p.discountAmount !== undefined ? Number(p.discountAmount) : (p.bulkDiscountAmount !== undefined ? Number(p.bulkDiscountAmount) : undefined),
-            bulkDiscountAmount: p.bulkDiscountAmount !== undefined ? Number(p.bulkDiscountAmount) : (p.discountAmount !== undefined ? Number(p.discountAmount) : undefined),
-            bulkDiscountPercentage: p.bulkDiscountPercentage ? Number(p.bulkDiscountPercentage) : undefined,
-          }));
-          setLiveProducts(mapped);
+        if (data.products && Array.isArray(data.products) && data.products.length > 0) {
+          setLiveProducts(data.products);
         }
       },
       (err) => {

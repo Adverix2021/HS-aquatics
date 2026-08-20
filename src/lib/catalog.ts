@@ -1,8 +1,11 @@
 export interface CatalogItem {
   id: string;
+  _id?: string;
   category: string;
   categories?: string[];
   name: string;
+  title?: string;
+  scientificName?: string;
   price: number;
   offerPrice?: number;
   inStock: boolean;
@@ -23,6 +26,7 @@ export interface CatalogItem {
   description?: string;
   careGuide?: string;
   shippingPolicy?: string;
+  liveArrivalGuarantee?: boolean;
   views?: number;
   sales?: number;
   seoTitle?: string;
@@ -410,6 +414,8 @@ export function calculateBulkPrice(
   return (bulkBatches * bulkPrice) + (remaining * effectiveUnit);
 }
 
+export const DEFAULT_PRODUCT_IMAGE = '/aquatic.png';
+
 export function extractSizeLabel(sizeItem: any): string {
   if (sizeItem === undefined || sizeItem === null) return '';
   if (typeof sizeItem === 'string') return sizeItem.trim();
@@ -444,4 +450,190 @@ export function parseAvailableSizes(sizes: any, category?: string, name?: string
     return ['S', 'M', 'L', 'XL'];
   }
   return [];
+}
+
+/**
+ * Normalizes any raw database/API document into a clean, strictly typed CatalogItem
+ * ensuring valid numbers, initialized arrays, and resilient fallbacks.
+ */
+export function normalizeProduct(raw: any, indexFallback = 0): CatalogItem {
+  if (!raw || typeof raw !== 'object') {
+    return {
+      id: `invalid_${indexFallback}`,
+      name: 'Unknown Specimen',
+      category: 'Fish',
+      categories: ['Fish'],
+      price: 0,
+      inStock: false,
+      stockQuantity: 0,
+      image: DEFAULT_PRODUCT_IMAGE,
+      imageUrl: DEFAULT_PRODUCT_IMAGE,
+      images: [DEFAULT_PRODUCT_IMAGE],
+      sizes: [],
+      metadata: '',
+      description: 'Aquatic specimen from HS Aquatics.',
+      careGuide: '',
+      shippingPolicy: '',
+    };
+  }
+
+  const id = String(raw.id || raw._id || raw.docId || `prod_${indexFallback}`).trim();
+  const name = String(raw.name || raw.title || raw.productName || 'Unknown Specimen').trim();
+
+  // Force price to be a valid positive number
+  const rawPrice = raw.price;
+  const numPrice = typeof rawPrice === 'number' ? rawPrice : (rawPrice !== undefined && rawPrice !== null && rawPrice !== '' ? Number(rawPrice) : 0);
+  const price = (!isNaN(numPrice) && numPrice > 0) ? numPrice : 0;
+
+  // Normalize offer price
+  const rawOffer = raw.offerPrice;
+  const numOffer = typeof rawOffer === 'number' ? rawOffer : (rawOffer !== undefined && rawOffer !== null && rawOffer !== '' ? Number(rawOffer) : undefined);
+  const offerPrice = (numOffer !== undefined && !isNaN(numOffer) && numOffer > 0 && numOffer < price) ? numOffer : undefined;
+
+  // Categories & category
+  const rawCats: string[] = Array.isArray(raw.categories) && raw.categories.length > 0
+    ? raw.categories.map((c: any) => (typeof c === 'string' ? c.trim() : String(c).trim())).filter(Boolean)
+    : (raw.category ? [String(raw.category).trim()] : ['Fish']);
+  const category = (raw.category && typeof raw.category === 'string' && raw.category.trim()) || rawCats[0] || 'Fish';
+  const categories = rawCats.length > 0 ? rawCats : [category];
+
+  // Image extraction & safe default
+  const extractImageString = (source: any): string => {
+    if (!source) return '';
+    if (typeof source === 'string' && source.trim()) return source.trim();
+    if (typeof source === 'object') {
+      const url = source.url || source.src || source.imageUrl || source.image;
+      if (typeof url === 'string' && url.trim()) return url.trim();
+    }
+    return '';
+  };
+
+  let resolvedImage = extractImageString(raw.imageUrl) ||
+    extractImageString(raw.image) ||
+    extractImageString(raw.specimenImage);
+
+  if (!resolvedImage && Array.isArray(raw.images) && raw.images.length > 0) {
+    resolvedImage = extractImageString(raw.images[0]);
+  }
+  if (!resolvedImage && Array.isArray(raw.gallery) && raw.gallery.length > 0) {
+    resolvedImage = extractImageString(raw.gallery[0]);
+  }
+
+  const finalImage = resolvedImage || DEFAULT_PRODUCT_IMAGE;
+
+  const rawImagesList: any[] = Array.isArray(raw.images) && raw.images.length > 0
+    ? raw.images
+    : (Array.isArray(raw.gallery) && raw.gallery.length > 0 ? raw.gallery : (finalImage ? [finalImage] : []));
+
+  const images = rawImagesList
+    .map((img: any) => extractImageString(img))
+    .filter(Boolean);
+
+  if (images.length === 0 && finalImage) {
+    images.push(finalImage);
+  }
+
+  // Sizes normalization
+  const isMerchandise = category.toLowerCase() === 'merchandise';
+  const isApparelName = name.toLowerCase().includes('tee') || name.toLowerCase().includes('hoodie') || name.toLowerCase().includes('shirt') || name.toLowerCase().includes('apparel');
+  
+  let sizes: any[] = [];
+  if (Array.isArray(raw.sizes) && raw.sizes.length > 0) {
+    sizes = raw.sizes;
+  } else if (typeof raw.sizes === 'string' && raw.sizes.trim()) {
+    sizes = raw.sizes.split(',').map((s: string) => s.trim()).filter(Boolean);
+  } else if (isMerchandise || isApparelName) {
+    sizes = ['S', 'M', 'L', 'XL'];
+  }
+
+  // Stock
+  const stockQuantity = raw.stockQuantity !== undefined && raw.stockQuantity !== null && !isNaN(Number(raw.stockQuantity))
+    ? Number(raw.stockQuantity)
+    : (raw.inStock === false ? 0 : 15);
+  const inStock = raw.inStock !== undefined ? Boolean(raw.inStock) && stockQuantity > 0 : stockQuantity > 0;
+
+  // Metadata / scientific name
+  const metadata = String(raw.metadata || raw.size || raw.scientificName || '').trim();
+  const size = metadata;
+
+  // Bulk pricing & discount fields
+  const hasBulkDiscount = Boolean(raw.hasBulkDiscount);
+  const bulkQuantity = raw.bulkQuantity !== undefined && raw.bulkQuantity !== null && raw.bulkQuantity !== '' && !isNaN(Number(raw.bulkQuantity))
+    ? Number(raw.bulkQuantity)
+    : undefined;
+  
+  const discountAmount = raw.discountAmount !== undefined && raw.discountAmount !== null && raw.discountAmount !== '' && !isNaN(Number(raw.discountAmount))
+    ? Number(raw.discountAmount)
+    : (raw.bulkDiscountAmount !== undefined && raw.bulkDiscountAmount !== null && raw.bulkDiscountAmount !== '' && !isNaN(Number(raw.bulkDiscountAmount)) ? Number(raw.bulkDiscountAmount) : undefined);
+
+  const bulkDiscountAmount = raw.bulkDiscountAmount !== undefined && raw.bulkDiscountAmount !== null && raw.bulkDiscountAmount !== '' && !isNaN(Number(raw.bulkDiscountAmount))
+    ? Number(raw.bulkDiscountAmount)
+    : discountAmount;
+
+  const bulkDiscountPercentage = raw.bulkDiscountPercentage !== undefined && raw.bulkDiscountPercentage !== null && raw.bulkDiscountPercentage !== '' && !isNaN(Number(raw.bulkDiscountPercentage))
+    ? Number(raw.bulkDiscountPercentage)
+    : undefined;
+
+  return {
+    ...raw,
+    id,
+    _id: id,
+    name,
+    title: name,
+    category,
+    categories,
+    price,
+    offerPrice,
+    inStock,
+    stockQuantity,
+    size,
+    sizes,
+    metadata,
+    image: finalImage,
+    imageUrl: finalImage,
+    images: images.length > 0 ? images : [finalImage],
+    description: raw.description || `A premium ${name} specimen from HS Aquatics.`,
+    careGuide: raw.careGuide || '',
+    shippingPolicy: raw.shippingPolicy || '',
+    liveArrivalGuarantee: raw.liveArrivalGuarantee !== undefined ? Boolean(raw.liveArrivalGuarantee) : (category !== 'Equipment'),
+    hasBulkDiscount,
+    bulkQuantity,
+    discountAmount,
+    bulkDiscountAmount,
+    bulkDiscountPercentage,
+  };
+}
+
+/**
+ * Strict 'Junk' filter to drop absolute ghost/dummy records.
+ * An item is valid ONLY if it has:
+ * - A valid, non-empty ID
+ * - A valid, non-empty Name
+ * - A price strictly greater than 0
+ * - Not marked as deleted
+ */
+export function isValidProduct(item: any): boolean {
+  if (!item || typeof item !== 'object') return false;
+  if (item._deleted || item.isDeleted) return false;
+  
+  const id = item.id || item._id;
+  if (!id || typeof id !== 'string' || id.trim().length === 0) return false;
+  
+  const name = item.name || item.title || item.productName;
+  if (!name || typeof name !== 'string' || name.trim().length === 0) return false;
+
+  const price = typeof item.price === 'number' ? item.price : Number(item.price);
+  if (isNaN(price) || price <= 0) return false;
+
+  return true;
+}
+
+/**
+ * Normalizes a list of raw documents and filters out any junk records.
+ */
+export function filterAndNormalizeProducts(rawList: any[]): CatalogItem[] {
+  if (!Array.isArray(rawList)) return [];
+  return rawList
+    .map((raw, idx) => normalizeProduct(raw, idx))
+    .filter(isValidProduct);
 }

@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { collection, getDocs, doc, setDoc, deleteDoc, onSnapshot, query, limit } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { PROCESSED_CATALOG } from '../lib/catalog';
+import { PROCESSED_CATALOG, normalizeProduct, isValidProduct, filterAndNormalizeProducts, CatalogItem } from '../lib/catalog';
 
 let firestoreQuotaExceeded = false;
 
@@ -305,7 +305,9 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
     }
   });
 
-  let filtered = Array.from(mergedProductsMap.values());
+  // Pass all merged catalog items through the data normalization and junk filter
+  const normalizedList = filterAndNormalizeProducts(Array.from(mergedProductsMap.values()));
+  let filtered = normalizedList;
 
   if (category) {
     const catLower = category.toLowerCase().trim();
@@ -351,9 +353,11 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
     const term = (search ?? '').toLowerCase();
     filtered = filtered.filter(
       (p) =>
+        (p.name ?? '').toLowerCase().includes(term) ||
         (p.title ?? '').toLowerCase().includes(term) ||
         (p.category ?? '').toLowerCase().includes(term) ||
-        (p.size && (p.size ?? '').toLowerCase().includes(term))
+        (p.size && (p.size ?? '').toLowerCase().includes(term)) ||
+        (p.metadata && (p.metadata ?? '').toLowerCase().includes(term))
     );
   }
 
@@ -373,40 +377,14 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
   };
 };
 
-export const fetchProductById = async (id: string) => {
+export const fetchProductById = async (id: string): Promise<CatalogItem | null> => {
   try {
     const response = await api.get(`/products/${id}`);
     if (response.data && response.data.product) {
-      const p = response.data.product;
-      const docCategories = Array.isArray(p.categories) && p.categories.length > 0
-        ? p.categories
-        : (p.category ? [p.category] : ['Fish']);
-      return {
-        id: p._id || p.id,
-        name: p.title || p.name,
-        category: p.category || docCategories[0],
-        categories: docCategories,
-        price: p.price,
-        offerPrice: p.offerPrice !== undefined && p.offerPrice !== null && p.offerPrice !== '' ? Number(p.offerPrice) : undefined,
-        image: p.imageUrl || p.image || (Array.isArray(p.images) && p.images[0]) || '',
-        images: Array.isArray(p.images) ? p.images : (p.imageUrl ? [p.imageUrl] : []),
-        size: p.size || p.scientificName,
-        sizes: Array.isArray(p.sizes) ? p.sizes : (typeof p.sizes === 'string' ? p.sizes.split(',').map((s: string) => s.trim()).filter(Boolean) : (p.category === 'Merchandise' ? ['S', 'M', 'L', 'XL'] : [])),
-        metadata: p.size || p.scientificName,
-        inStock: p.stockQuantity !== undefined ? p.stockQuantity > 0 : true,
-        description: p.description,
-        careGuide: p.careGuide,
-        shippingPolicy: p.shippingPolicy,
-        hasBulkDiscount: Boolean(p.hasBulkDiscount),
-        bulkQuantity: p.bulkQuantity ? Number(p.bulkQuantity) : undefined,
-        discountAmount: p.discountAmount !== undefined && p.discountAmount !== null && p.discountAmount !== '' 
-          ? Number(p.discountAmount) 
-          : (p.bulkDiscountAmount !== undefined && p.bulkDiscountAmount !== null && p.bulkDiscountAmount !== '' ? Number(p.bulkDiscountAmount) : undefined),
-        bulkDiscountAmount: p.bulkDiscountAmount !== undefined && p.bulkDiscountAmount !== null && p.bulkDiscountAmount !== '' 
-          ? Number(p.bulkDiscountAmount) 
-          : (p.discountAmount !== undefined && p.discountAmount !== null && p.discountAmount !== '' ? Number(p.discountAmount) : undefined),
-        bulkDiscountPercentage: p.bulkDiscountPercentage ? Number(p.bulkDiscountPercentage) : undefined,
-      };
+      const normalized = normalizeProduct(response.data.product);
+      if (isValidProduct(normalized)) {
+        return normalized;
+      }
     }
   } catch (err) {
     console.warn('[API] fetchProductById endpoint notice:', err);
@@ -414,70 +392,91 @@ export const fetchProductById = async (id: string) => {
 
   // Fallback to fetchProducts collection/catalog lookup
   const allData = await fetchProducts({ limit: 0 });
-  const found = allData.products.find((p: any) => p._id === id || p.id === id || (p.title && p.title.toLowerCase() === id.toLowerCase()));
+  const found = allData.products.find((p: any) => p._id === id || p.id === id || (p.name && p.name.toLowerCase() === id.toLowerCase()) || (p.title && p.title.toLowerCase() === id.toLowerCase()));
   if (found) {
-    return {
-      id: found._id || found.id,
-      name: found.title || found.name,
-      category: found.category,
-      price: found.price,
-      offerPrice: found.offerPrice,
-      image: found.imageUrl || found.image,
-      images: Array.isArray(found.images) ? found.images : (found.imageUrl ? [found.imageUrl] : []),
-      size: found.size,
-      sizes: Array.isArray(found.sizes) ? found.sizes : (typeof found.sizes === 'string' ? found.sizes.split(',').map((s: string) => s.trim()).filter(Boolean) : (found.category === 'Merchandise' ? ['S', 'M', 'L', 'XL'] : [])),
-      metadata: found.size,
-      inStock: found.stockQuantity !== undefined ? found.stockQuantity > 0 : true,
-      description: found.description,
-      careGuide: found.careGuide,
-      shippingPolicy: found.shippingPolicy,
-      hasBulkDiscount: Boolean(found.hasBulkDiscount),
-      bulkQuantity: found.bulkQuantity ? Number(found.bulkQuantity) : undefined,
-      discountAmount: found.discountAmount !== undefined ? Number(found.discountAmount) : (found.bulkDiscountAmount !== undefined ? Number(found.bulkDiscountAmount) : undefined),
-      bulkDiscountAmount: found.bulkDiscountAmount !== undefined ? Number(found.bulkDiscountAmount) : (found.discountAmount !== undefined ? Number(found.discountAmount) : undefined),
-      bulkDiscountPercentage: found.bulkDiscountPercentage ? Number(found.bulkDiscountPercentage) : undefined,
-    };
+    const normalized = normalizeProduct(found);
+    return isValidProduct(normalized) ? normalized : null;
   }
   return null;
 };
 
 export const subscribeProducts = (
   filters: FetchProductsFilters,
-  onData: (data: { products: any[]; totalPages: number; totalCount: number }) => void,
+  onData: (data: { products: CatalogItem[]; totalPages: number; totalCount: number }) => void,
   onError?: (err: any) => void
 ) => {
+  const fallbackList = filterAndNormalizeProducts(PROCESSED_CATALOG);
+
   if (firestoreQuotaExceeded) {
-    onData({ products: PROCESSED_CATALOG, totalPages: 1, totalCount: PROCESSED_CATALOG.length });
+    onData({ products: fallbackList, totalPages: 1, totalCount: fallbackList.length });
     return () => {};
   }
+
   try {
+    // Audit: Query the full collection without any truncating limit clauses to pull all active inventory
     const colRef = collection(db, 'products');
-    const q = query(colRef, limit(100));
     return onSnapshot(
-      q,
+      colRef,
       (snapshot) => {
-        const products = snapshot.docs.map(d => ({ _id: d.id, id: d.id, ...d.data() }));
-        if (products.length > 0) {
-          onData({ products, totalPages: 1, totalCount: products.length });
+        const rawDocs: any[] = snapshot.docs.map(d => ({ _id: d.id, id: d.id, ...d.data() }));
+
+        // Map Firestore documents for rapid lookup
+        const fsMap = new Map<string, any>();
+        rawDocs.forEach(d => {
+          if (d.id) fsMap.set(d.id, d);
+          if (d._id) fsMap.set(d._id, d);
+          if (d.title) fsMap.set(String(d.title).toLowerCase(), d);
+          if (d.name) fsMap.set(String(d.name).toLowerCase(), d);
+        });
+
+        // 1. Merge PROCESSED_CATALOG items with any live Firestore updates
+        const mergedList: any[] = [];
+        const processedIds = new Set<string>();
+
+        PROCESSED_CATALOG.forEach(staticItem => {
+          const staticId = staticItem.id;
+          const match = fsMap.get(staticId) || fsMap.get(String(staticItem.name).toLowerCase());
+          if (match) {
+            processedIds.add(match.id || match._id);
+            if (!match._deleted && !match.isDeleted) {
+              mergedList.push({ ...staticItem, ...match });
+            }
+          } else {
+            mergedList.push(staticItem);
+          }
+        });
+
+        // 2. Append newly added Firestore-only inventory items
+        rawDocs.forEach(doc => {
+          const docId = doc.id || doc._id;
+          if (docId && !processedIds.has(docId) && !doc._deleted && !doc.isDeleted) {
+            mergedList.push(doc);
+          }
+        });
+
+        // 3. Apply Data Normalization Layer & strict Junk Filter
+        const normalized = filterAndNormalizeProducts(mergedList.length > 0 ? mergedList : rawDocs);
+
+        if (normalized.length > 0) {
+          onData({ products: normalized, totalPages: 1, totalCount: normalized.length });
         } else {
-          onData({ products: PROCESSED_CATALOG, totalPages: 1, totalCount: PROCESSED_CATALOG.length });
+          onData({ products: fallbackList, totalPages: 1, totalCount: fallbackList.length });
         }
       },
       (error) => {
         if (error?.message?.includes('resource-exhausted') || error?.code === 'resource-exhausted') {
           firestoreQuotaExceeded = true;
           console.warn('[API] Firestore quota exceeded in subscribeProducts. Falling back to PROCESSED_CATALOG.');
-          onData({ products: PROCESSED_CATALOG, totalPages: 1, totalCount: PROCESSED_CATALOG.length });
         } else {
-          firestoreQuotaExceeded = true;
-          onData({ products: PROCESSED_CATALOG, totalPages: 1, totalCount: PROCESSED_CATALOG.length });
+          console.warn('[API] subscribeProducts onSnapshot notice:', error?.message || error);
         }
+        onData({ products: fallbackList, totalPages: 1, totalCount: fallbackList.length });
         if (onError) onError(error);
       }
     );
   } catch (err: any) {
-    firestoreQuotaExceeded = true;
-    onData({ products: PROCESSED_CATALOG, totalPages: 1, totalCount: PROCESSED_CATALOG.length });
+    console.warn('[API] subscribeProducts exception:', err?.message || err);
+    onData({ products: fallbackList, totalPages: 1, totalCount: fallbackList.length });
     return () => {};
   }
 };

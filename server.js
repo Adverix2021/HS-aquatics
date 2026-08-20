@@ -29,7 +29,7 @@ connectDB().catch((err) => {
 });
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = 3000;
 
 // Security Middlewares - allow iframe previews & wide origin access
 app.use(
