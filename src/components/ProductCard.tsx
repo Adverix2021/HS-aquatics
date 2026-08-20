@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Tag, Sparkles, Plus, Bell } from 'lucide-react';
-import { CatalogItem } from '../lib/catalog';
+import { CatalogItem, parseAvailableSizes, extractSizeLabel } from '../lib/catalog';
 import FishIllustration from './FishIllustrations';
 import AnimatedButton from './AnimatedButton';
 
@@ -21,17 +21,8 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
     (Array.isArray((item as any).categories) && (item as any).categories.some((c: string) => (c || '').toLowerCase() === 'merchandise'));
 
   const availableSizes: string[] = React.useMemo(() => {
-    if (Array.isArray(item.sizes) && item.sizes.length > 0) {
-      return item.sizes.map((s: any) => typeof s === 'object' && s !== null ? s.size : String(s).trim()).filter(Boolean);
-    }
-    if (typeof (item as any).sizes === 'string' && (item as any).sizes.trim()) {
-      return (item as any).sizes.split(',').map((s: string) => s.trim()).filter(Boolean);
-    }
-    if (isMerchandise && (item.name.toLowerCase().includes('tee') || item.name.toLowerCase().includes('hoodie') || item.name.toLowerCase().includes('shirt') || item.name.toLowerCase().includes('apparel'))) {
-      return ['S', 'M', 'L', 'XL'];
-    }
-    return [];
-  }, [item.sizes, item.name, isMerchandise]);
+    return parseAvailableSizes(item.sizes, item.category, item.name);
+  }, [item.sizes, item.name, item.category]);
 
   const [selectedSize, setSelectedSize] = useState<string>(availableSizes[0] || '');
 
@@ -261,16 +252,18 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
             <div className="mt-2 flex items-center gap-1.5 flex-wrap" onClick={(e) => e.stopPropagation()}>
               <span className="text-[9px] font-mono text-slate-400 font-medium">Size:</span>
               <div className="flex items-center gap-1">
-                {availableSizes.map((sz) => {
-                  const isSelected = selectedSize === sz;
+                {availableSizes.map((sizeItem) => {
+                  const sizeLabel = extractSizeLabel(sizeItem);
+                  if (!sizeLabel) return null;
+                  const isSelected = selectedSize === sizeLabel;
                   return (
                     <button
-                      key={sz}
+                      key={sizeLabel}
                       type="button"
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        setSelectedSize(sz);
+                        setSelectedSize(sizeLabel);
                       }}
                       className={`px-1.5 py-0.5 rounded text-[10px] font-bold font-mono transition-all cursor-pointer border ${
                         isSelected
@@ -278,7 +271,7 @@ export default function ProductCard({ item, quantity, onQtyChange, onAddToCart }
                           : 'bg-white border-slate-200 text-slate-600 hover:border-blue-400 hover:text-blue-700'
                       }`}
                     >
-                      {sz}
+                      {sizeLabel}
                     </button>
                   );
                 })}

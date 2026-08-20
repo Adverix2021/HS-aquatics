@@ -24,7 +24,7 @@ import {
   ShoppingBag
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
-import { calculateBulkPrice } from '../../lib/catalog';
+import { calculateBulkPrice, extractSizeLabel } from '../../lib/catalog';
 import { processPayment } from '../../lib/payment';
 import FishIllustration from '../../components/FishIllustrations';
 import AnimatedButton from '../../components/AnimatedButton';
@@ -323,12 +323,13 @@ export default function CartPage() {
                     const lineRawTotal = item.price * quantity;
                     const lineActualTotal = calculateBulkPrice(item, quantity, globalBulkDiscountsEnabled);
                     const hasDiscount = lineRawTotal > lineActualTotal;
-                    const displaySize = selectedSize || size || item.selectedSize || item.size;
+                    const rawSize = selectedSize || size || item.selectedSize || item.size;
+                    const displaySize = extractSizeLabel(rawSize);
                     let maxStock = item.stockQuantity !== undefined ? Number(item.stockQuantity) : Infinity;
                     const isMerch = (item.category || '').toLowerCase() === 'merchandise' || (Array.isArray(item.categories) && item.categories.some(c => (c || '').toLowerCase() === 'merchandise'));
                     
                     if (isMerch && displaySize && Array.isArray(item.sizes)) {
-                      const sizeObj = item.sizes.find((s: any) => typeof s === 'object' && s !== null && s.size === displaySize);
+                      const sizeObj = item.sizes.find((s: any) => extractSizeLabel(s) === displaySize);
                       if (sizeObj && sizeObj.stockQuantity !== undefined) maxStock = Number(sizeObj.stockQuantity);
                     }
                     const bQty = item.bulkQuantity && Number(item.bulkQuantity) > 0 ? Number(item.bulkQuantity) : 12;

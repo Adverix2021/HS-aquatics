@@ -409,3 +409,39 @@ export function calculateBulkPrice(
   
   return (bulkBatches * bulkPrice) + (remaining * effectiveUnit);
 }
+
+export function extractSizeLabel(sizeItem: any): string {
+  if (sizeItem === undefined || sizeItem === null) return '';
+  if (typeof sizeItem === 'string') return sizeItem.trim();
+  if (typeof sizeItem === 'number') return String(sizeItem).trim();
+  if (typeof sizeItem === 'object') {
+    const val = sizeItem.size ?? sizeItem.name ?? sizeItem.label ?? sizeItem.value ?? sizeItem.title ?? sizeItem.variant ?? sizeItem.sizeName;
+    if (val !== undefined && val !== null) {
+      if (typeof val === 'string') return val.trim();
+      if (typeof val === 'number') return String(val).trim();
+    }
+  }
+  return '';
+}
+
+export function parseAvailableSizes(sizes: any, category?: string, name?: string): string[] {
+  if (Array.isArray(sizes) && sizes.length > 0) {
+    const parsed = sizes
+      .map((s) => extractSizeLabel(s))
+      .filter((s): s is string => typeof s === 'string' && s.length > 0);
+    if (parsed.length > 0) return parsed;
+  }
+  if (typeof sizes === 'string' && sizes.trim()) {
+    const parsed = sizes
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+    if (parsed.length > 0) return parsed;
+  }
+  const isMerchandise = (category || '').toLowerCase() === 'merchandise';
+  const isApparelName = name ? (name.toLowerCase().includes('tee') || name.toLowerCase().includes('hoodie') || name.toLowerCase().includes('shirt') || name.toLowerCase().includes('apparel')) : false;
+  if (isMerchandise || isApparelName) {
+    return ['S', 'M', 'L', 'XL'];
+  }
+  return [];
+}

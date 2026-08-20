@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, ShoppingBag, Plus, Minus, Trash2, CheckCircle2, Sparkles, Ticket, Check, AlertCircle, Truck } from 'lucide-react';
-import { CatalogItem, calculateBulkPrice } from '../lib/catalog';
+import { CatalogItem, calculateBulkPrice, extractSizeLabel } from '../lib/catalog';
 import AnimatedButton from './AnimatedButton';
 import { useCart, CartItem } from '../context/CartContext';
 import ShippingInfoModal from './ShippingInfoModal';
@@ -148,11 +148,12 @@ export default function Cart({
                   const itemRawTotal = item.price * quantity;
                   const itemActualTotal = calculateBulkPrice(item, quantity, globalBulkDiscountsEnabled);
                   const hasDiscount = itemRawTotal > itemActualTotal;
-                  const displaySize = selectedSize || size || item.selectedSize || item.size;
-                                    let maxStock = item.stockQuantity !== undefined ? Number(item.stockQuantity) : Infinity;
+                  const rawSize = selectedSize || size || item.selectedSize || item.size;
+                  const displaySize = extractSizeLabel(rawSize);
+                  let maxStock = item.stockQuantity !== undefined ? Number(item.stockQuantity) : Infinity;
                   const isMerch = (item.category || '').toLowerCase() === 'merchandise' || (Array.isArray(item.categories) && item.categories.some(c => (c || '').toLowerCase() === 'merchandise'));
                   if (isMerch && displaySize && Array.isArray(item.sizes)) {
-                    const sizeObj = item.sizes.find((s: any) => typeof s === 'object' && s !== null && s.size === displaySize);
+                    const sizeObj = item.sizes.find((s: any) => extractSizeLabel(s) === displaySize);
                     if (sizeObj && sizeObj.stockQuantity !== undefined) maxStock = Number(sizeObj.stockQuantity);
                   }
                   const bQty = item.bulkQuantity && Number(item.bulkQuantity) > 0 ? Number(item.bulkQuantity) : 12;

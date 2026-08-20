@@ -18,7 +18,7 @@ import {
   AlertCircle,
   CheckCircle2
 } from 'lucide-react';
-import { CatalogItem } from '../../lib/catalog';
+import { CatalogItem, parseAvailableSizes, extractSizeLabel } from '../../lib/catalog';
 import { fetchProductById } from '../../services/api';
 import { trackProductView } from '../../lib/analyticsTracker';
 import { Helmet } from 'react-helmet-async';
@@ -153,17 +153,15 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
   const hasOfferPrice = offerPriceNum !== null && offerPriceNum > 0 && offerPriceNum < productData.price;
 
   const availableSizes: string[] = React.useMemo(() => {
-    if (Array.isArray(productData.sizes) && productData.sizes.length > 0) {
-      return productData.sizes.map((s) => String(s).trim()).filter(Boolean);
+    return parseAvailableSizes(productData.sizes, productData.category, productData.name);
+  }, [productData.sizes, productData.category, productData.name]);
+
+  // Sync selectedSize if availableSizes changes
+  useEffect(() => {
+    if (availableSizes.length > 0 && (!selectedSize || !availableSizes.includes(selectedSize))) {
+      setSelectedSize(availableSizes[0]);
     }
-    if (typeof (productData as any).sizes === 'string' && (productData as any).sizes.trim()) {
-      return (productData as any).sizes.split(',').map((s: string) => s.trim()).filter(Boolean);
-    }
-    if (isMerchandise) {
-      return ['S', 'M', 'L', 'XL'];
-    }
-    return [];
-  }, [productData.sizes, isMerchandise]);
+  }, [availableSizes]);
 
   const handleAddToCartClick = () => {
     if (!productData.inStock) return;
@@ -441,7 +439,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                       {selectedSize ? (
                         <span className="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md flex items-center gap-1">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          Selected: {selectedSize}
+                          Selected: {extractSizeLabel(selectedSize)}
                         </span>
                       ) : (
                         <span className="text-[11px] text-slate-500 font-mono">
@@ -452,14 +450,16 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
 
                     {/* Size Pill Buttons */}
                     <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      {availableSizes.map((sz) => {
-                        const isSelected = selectedSize === sz;
+                      {availableSizes.map((sizeItem) => {
+                        const sizeLabel = extractSizeLabel(sizeItem);
+                        if (!sizeLabel) return null;
+                        const isSelected = selectedSize === sizeLabel;
                         return (
                           <button
-                            key={sz}
+                            key={sizeLabel}
                             type="button"
                             onClick={() => {
-                              setSelectedSize(sz);
+                              setSelectedSize(sizeLabel);
                               setSizeWarning(false);
                             }}
                             className={`min-w-[48px] h-11 px-4 rounded-xl text-xs font-bold font-mono transition-all duration-200 cursor-pointer flex items-center justify-center gap-1 border shadow-xs ${
@@ -469,7 +469,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                             }`}
                           >
                             {isSelected && <CheckCircle2 className="w-3.5 h-3.5" />}
-                            <span>{sz}</span>
+                            <span>{sizeLabel}</span>
                           </button>
                         );
                       })}

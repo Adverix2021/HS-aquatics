@@ -379,7 +379,14 @@ export const AdminOrderDetails: React.FC<AdminOrderDetailsProps> = ({ order, onO
                     )}
                     <div>
                       <p className="font-semibold text-slate-800">{item.title || item.name || 'Aquatic Specimen'}</p>
-                      <p className="text-[10px] text-slate-400">Qty: {item.quantity}</p>
+                      <p className="text-[10px] text-slate-400">
+                        Qty: {item.quantity}
+                        {(() => {
+                          const s = (item as any).size || (item as any).selectedSize;
+                          const sStr = typeof s === 'object' && s !== null ? (s.size || s.name || s.label || '') : (s ? String(s) : '');
+                          return sStr ? ` • Size: ${sStr}` : '';
+                        })()}
+                      </p>
                     </div>
                   </div>
                   <span className="font-mono font-bold text-slate-800">
