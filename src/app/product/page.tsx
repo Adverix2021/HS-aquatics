@@ -18,7 +18,7 @@ import {
   AlertCircle,
   CheckCircle2
 } from 'lucide-react';
-import { CatalogItem, parseAvailableSizes, extractSizeLabel } from '../../lib/catalog';
+import { CatalogItem, parseAvailableSizes, extractSizeLabel, calculateBulkPrice } from '../../lib/catalog';
 import { fetchProductById } from '../../services/api';
 import { trackProductView } from '../../lib/analyticsTracker';
 import { Helmet } from 'react-helmet-async';
@@ -151,6 +151,61 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
     : (typeof productData.offerPrice === 'string' && (productData.offerPrice as string) !== '' && !isNaN(Number(productData.offerPrice)) ? Number(productData.offerPrice) : null);
 
   const hasOfferPrice = offerPriceNum !== null && offerPriceNum > 0 && offerPriceNum < productData.price;
+
+  // Unified Bulk Offer Calculations (used synchronously by both the Green Tag and the Yellow Promo Box)
+  const bulkOfferData = React.useMemo(() => {
+    // 1. Explicit bulkPricing object (e.g. { quantity: 12, price: 850 })
+    if (productData.bulkPricing && productData.bulkPricing.quantity > 0 && productData.bulkPricing.price > 0) {
+      const bulkQuantity = Number(productData.bulkPricing.quantity);
+      const finalBulkPrice = Number(productData.bulkPricing.price);
+      const baseUnitPrice = productData.price;
+      const totalBasePrice = baseUnitPrice * bulkQuantity;
+      const totalSavings = Math.max(0, totalBasePrice - finalBulkPrice);
+      const unitBulkPrice = finalBulkPrice / bulkQuantity;
+
+      return {
+        bulkQuantity,
+        finalBulkPrice,
+        unitBulkPrice,
+        baseUnitPrice,
+        totalBasePrice,
+        totalSavings,
+      };
+    }
+
+    // 2. Dynamic flat or percentage bulk discount
+    if (productData.hasBulkDiscount) {
+      const bulkQuantity = productData.bulkQuantity && Number(productData.bulkQuantity) > 0 ? Number(productData.bulkQuantity) : 12;
+      const baseUnitPrice = productData.price;
+      let flatDiscount = 0;
+
+      if (productData.discountAmount !== undefined && productData.discountAmount !== null && Number(productData.discountAmount) > 0) {
+        flatDiscount = Number(productData.discountAmount);
+      } else if (productData.bulkDiscountAmount !== undefined && productData.bulkDiscountAmount !== null && Number(productData.bulkDiscountAmount) > 0) {
+        flatDiscount = Number(productData.bulkDiscountAmount);
+      } else if (productData.bulkDiscountPercentage && Number(productData.bulkDiscountPercentage) > 0) {
+        flatDiscount = Math.round((baseUnitPrice * Number(productData.bulkDiscountPercentage)) / 100);
+      }
+
+      if (flatDiscount > 0) {
+        const unitBulkPrice = Math.max(0, baseUnitPrice - flatDiscount);
+        const finalBulkPrice = bulkQuantity * unitBulkPrice;
+        const totalBasePrice = baseUnitPrice * bulkQuantity;
+        const totalSavings = Math.max(0, totalBasePrice - finalBulkPrice);
+
+        return {
+          bulkQuantity,
+          finalBulkPrice,
+          unitBulkPrice,
+          baseUnitPrice,
+          totalBasePrice,
+          totalSavings,
+        };
+      }
+    }
+
+    return null;
+  }, [productData]);
 
   const availableSizes: string[] = React.useMemo(() => {
     return parseAvailableSizes(productData.sizes, productData.category, productData.name);
@@ -411,11 +466,11 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
               )}
               
               {/* Bulk Pricing Display */}
-              {productData.bulkPricing && (
+              {bulkOfferData && bulkOfferData.totalSavings > 0 && (
                 <div className="mt-2 text-xs text-[#0A5F73] font-semibold flex items-center gap-2">
                   <Tag className="w-4 h-4 text-[#0A5F73]" />
                   <span>
-                    Bulk Offer: Get {productData.bulkPricing.quantity} pcs for just ₹{productData.bulkPricing.price} (Save ₹{(productData.price * productData.bulkPricing.quantity) - productData.bulkPricing.price}!)
+                    Bulk Offer: Get {bulkOfferData.bulkQuantity} pcs for just ₹{bulkOfferData.finalBulkPrice} (Save ₹{bulkOfferData.totalSavings}!)
                   </span>
                 </div>
               )}
@@ -517,23 +572,22 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                   </div>
                 </div>
 
-                {/* Dynamic Buy in Bulk Upsell Trigger Button */}
-                {productData.hasBulkDiscount && (
+                {/* Unified Buy in Bulk Upsell Trigger Box */}
+                {bulkOfferData && bulkOfferData.totalSavings > 0 && (
                   (() => {
-                    const bulkThreshold = productData.bulkQuantity && Number(productData.bulkQuantity) > 0 ? Number(productData.bulkQuantity) : 12;
-                    const flatDiscount = Number(productData.discountAmount ?? productData.bulkDiscountAmount ?? 0);
-                    const originalPrice = productData.price;
-                    const bulkPrice = Math.max(0, originalPrice - flatDiscount);
-                    const totalBulkCost = bulkThreshold * bulkPrice;
-                    const totalSavings = (originalPrice * bulkThreshold) - totalBulkCost;
-                    const currentSavings = (originalPrice - bulkPrice) * (quantity >= bulkThreshold ? quantity : bulkThreshold);
+                    const isBulkActive = quantity >= bulkOfferData.bulkQuantity;
+                    const calculatedTotal = calculateBulkPrice(productData, quantity);
+                    const originalTotal = productData.price * quantity;
+                    const currentSavings = isBulkActive 
+                      ? Math.max(bulkOfferData.totalSavings, originalTotal - calculatedTotal)
+                      : bulkOfferData.totalSavings;
 
                     return (
                       <button
                         type="button"
-                        onClick={() => setQuantity(bulkThreshold)}
+                        onClick={() => setQuantity(bulkOfferData.bulkQuantity)}
                         className={`w-full py-3 px-4 rounded-xl border-2 border-dashed font-bold text-xs sm:text-sm transition-all duration-200 cursor-pointer flex items-center justify-between gap-2 shadow-sm ${
-                          quantity >= bulkThreshold
+                          isBulkActive
                             ? 'bg-emerald-100 border-emerald-500 text-emerald-900 ring-2 ring-emerald-500/20'
                             : 'bg-amber-50/90 border-amber-400 hover:bg-amber-100 text-amber-950 hover:border-amber-500 active:scale-[0.99]'
                         }`}
@@ -541,16 +595,16 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                         <div className="flex items-center gap-2">
                           <Sparkles className="w-4 h-4 text-amber-600 shrink-0 animate-pulse" />
                           <span>
-                            🔥 Buy {bulkThreshold}+ units for ₹{totalBulkCost}
+                            🔥 Buy {bulkOfferData.bulkQuantity}+ units for ₹{bulkOfferData.finalBulkPrice}
                           </span>
                         </div>
-                        {quantity >= bulkThreshold ? (
+                        {isBulkActive ? (
                           <span className="text-[10px] bg-emerald-600 text-white font-mono px-2.5 py-1 rounded-full font-bold">
                             ✓ Saved ₹{currentSavings}
                           </span>
                         ) : (
                           <span className="text-[10px] bg-amber-200 text-amber-900 font-mono px-2 py-0.5 rounded-md font-bold">
-                            Save ₹{totalSavings}
+                            Save ₹{bulkOfferData.totalSavings}
                           </span>
                         )}
                       </button>

@@ -29,12 +29,10 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
   const [categories, setCategories] = useState<any[]>([]);
   
   // Filtering & Pagination State
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
   // Deletion Confirmation State
@@ -50,15 +48,8 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
   const loadProducts = async () => {
     setLoading(true);
     try {
-      const data = await fetchProducts({
-        search,
-        category,
-        page,
-        limit,
-      });
+      const data = await fetchProducts({ limit: 0 });
       setProducts(data.products || []);
-      setTotalPages(data.totalPages || 1);
-      setTotalCount(data.totalCount || 0);
     } catch (err) {
       console.error('Error fetching products:', err);
     } finally {
@@ -83,11 +74,9 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
     setLoading(true);
     // Real-time Firestore Sync using onSnapshot
     const unsubscribe = subscribeProducts(
-      { search, category, page, limit },
+      { limit: 0 },
       (data) => {
         setProducts(data.products || []);
-        setTotalPages(data.totalPages || 1);
-        setTotalCount(data.totalCount || 0);
         setLoading(false);
       },
       (err) => {
@@ -100,22 +89,86 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
     return () => {
       unsubscribe();
     };
-  }, [search, category, page, limit, refreshTrigger]);
+  }, [refreshTrigger]);
 
+  // 1. Safe State Handlers: ensure string values are set, not raw objects
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearch(e.target.value);
-    setPage(1); // reset to first page when filtering
+    const value = e.target.value ?? '';
+    setSearchTerm(value);
+    setPage(1); // Reset to first page when filtering
   };
 
   const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setCategory(e.target.value);
-    setPage(1); // reset to first page when filtering
+    // Ensure the state is set to a string (e.target.value or category name) and NOT a raw object
+    const value = typeof e.target.value === 'string' ? e.target.value : ((e.target.value as any)?.name ?? 'All');
+    setSelectedCategory(value || 'All');
+    setPage(1); // Reset to first page when filtering
+  };
+
+  const handleCategoryTabSelect = (catName: string) => {
+    setSelectedCategory(catName || 'All');
+    setPage(1);
   };
 
   const handleLimitChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setLimit(Number(e.target.value));
     setPage(1);
   };
+
+  // 2. 100% Null-Safe Search & Category Filter Computation
+  const filteredProducts = React.useMemo(() => {
+    const safeSearchTerm = (searchTerm ?? '').toLowerCase().trim();
+
+    return products.filter((product: any) => {
+      // Safe Search Term Matching across name, title, scientificName, metadata, category
+      const nameMatches = (product?.name ?? '').toLowerCase().includes(safeSearchTerm);
+      const titleMatches = (product?.title ?? '').toLowerCase().includes(safeSearchTerm);
+      const sciMatches = (product?.scientificName ?? '').toLowerCase().includes(safeSearchTerm);
+      const catMatches = (product?.category ?? '').toLowerCase().includes(safeSearchTerm);
+      const metaMatches = (product?.metadata ?? '').toLowerCase().includes(safeSearchTerm);
+
+      const matchesSearch = !safeSearchTerm || nameMatches || titleMatches || sciMatches || catMatches || metaMatches;
+
+      // Safe Category Matching
+      const productCategory = product?.category ?? '';
+      const productCategories = Array.isArray(product?.categories) ? product.categories : [];
+
+      const isAll = !selectedCategory || selectedCategory === 'All' || selectedCategory === '';
+      const directMatch = productCategory === selectedCategory;
+      const caseMatch = productCategory.toLowerCase() === selectedCategory.toLowerCase();
+      const subcategoryMatch = productCategories.some((c: string) => (c ?? '').toLowerCase() === selectedCategory.toLowerCase());
+
+      // Broad group aliases for standard aquatic store sections
+      let groupMatch = false;
+      if (selectedCategory.toLowerCase() === 'fish') {
+        const nonFish = ['plants', 'equipment', 'merchandise', 'shrimps', 'snails'];
+        const catLower = productCategory.toLowerCase();
+        groupMatch = !nonFish.includes(catLower) && !productCategories.some((c: string) => nonFish.includes((c ?? '').toLowerCase()));
+      } else if (selectedCategory.toLowerCase() === 'plants') {
+        const plantCats = ['plants', 'rare', 'anubias', 'carpeting', 'ferns', 'moss', 'stem', 'rare stem'];
+        groupMatch = plantCats.includes(productCategory.toLowerCase()) || productCategories.some((c: string) => plantCats.includes((c ?? '').toLowerCase()));
+      } else if (selectedCategory.toLowerCase() === 'merchandise') {
+        const merchCats = ['merchandise', 'tools', 'apparel'];
+        groupMatch = merchCats.includes(productCategory.toLowerCase()) || productCategories.some((c: string) => merchCats.includes((c ?? '').toLowerCase()));
+      } else if (selectedCategory.toLowerCase() === 'equipment') {
+        const eqCats = ['equipment', 'lighting', 'filtration', 'enclosures', 'co2'];
+        groupMatch = eqCats.includes(productCategory.toLowerCase()) || productCategories.some((c: string) => eqCats.includes((c ?? '').toLowerCase()));
+      }
+
+      const matchesCategory = isAll || directMatch || caseMatch || subcategoryMatch || groupMatch;
+
+      return matchesSearch && matchesCategory;
+    });
+  }, [products, searchTerm, selectedCategory]);
+
+  // Derived Pagination from filtered list
+  const totalCount = filteredProducts.length;
+  const totalPages = Math.max(1, limit === 0 ? 1 : Math.ceil(totalCount / limit));
+  const paginatedProducts = React.useMemo(() => {
+    if (limit === 0) return filteredProducts;
+    const startIndex = (page - 1) * limit;
+    return filteredProducts.slice(startIndex, startIndex + limit);
+  }, [filteredProducts, page, limit]);
 
   const initiateDelete = (product: Product) => {
     setConfirmDeleteId(product._id);
@@ -188,7 +241,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
       {/* Category Filter Tabs Bar */}
       <div className="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         {[
-          { id: '', label: 'All Products' },
+          { id: 'All', label: 'All Products' },
           { id: 'Fish', label: 'Fish & Livestock' },
           { id: 'Plants', label: 'Plants' },
           { id: 'Merchandise', label: 'Merchandise' },
@@ -196,14 +249,13 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
           { id: 'Shrimps', label: 'Shrimps' },
           { id: 'Snails', label: 'Snails' },
         ].map((tab) => {
-          const isActive = category.toLowerCase() === tab.id.toLowerCase();
+          const isActive =
+            selectedCategory.toLowerCase() === tab.id.toLowerCase() ||
+            (tab.id === 'All' && (!selectedCategory || selectedCategory === 'All' || selectedCategory === ''));
           return (
             <button
-              key={tab.id || 'all'}
-              onClick={() => {
-                setCategory(tab.id);
-                setPage(1);
-              }}
+              key={tab.id}
+              onClick={() => handleCategoryTabSelect(tab.id)}
               className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 isActive
                   ? 'bg-teal-600 text-white shadow-sm'
@@ -224,7 +276,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
             <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
             <input
               type="text"
-              value={search}
+              value={searchTerm}
               onChange={handleSearchChange}
               placeholder="Search specimens by name..."
               className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans transition-all text-slate-700 min-h-[42px]"
@@ -236,16 +288,20 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
             <div className="relative flex-1 sm:w-[160px]">
               <Filter className="absolute left-3.5 top-3.5 w-3.5 h-3.5 text-slate-400" />
               <select
-                value={category}
+                value={selectedCategory}
                 onChange={handleCategoryChange}
                 className="w-full pl-9 pr-8 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 text-xs font-sans appearance-none transition-all text-slate-600 font-semibold cursor-pointer min-h-[42px]"
               >
-                <option value="">All Categories ({categories.length})</option>
-                {categories.map((cat) => (
-                  <option key={cat._id} value={cat.name}>
-                    {cat.name}
-                  </option>
-                ))}
+                <option value="All">All Categories ({categories.length})</option>
+                {categories.map((cat) => {
+                  const catName = typeof cat === 'string' ? cat : cat?.name ?? '';
+                  const catKey = cat?._id || cat?.id || catName;
+                  return (
+                    <option key={catKey} value={catName}>
+                      {catName}
+                    </option>
+                  );
+                })}
               </select>
             </div>
 
@@ -260,7 +316,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
                 <option value={25}>25 per page</option>
                 <option value={50}>50 per page</option>
                 <option value={100}>100 per page</option>
-                <option value={0}>Show All ({totalCount || 228})</option>
+                <option value={0}>Show All ({totalCount})</option>
               </select>
             </div>
           </div>
@@ -334,7 +390,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
             <div className="w-8 h-8 border-3 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
             <p className="text-xs text-slate-400">Syncing live catalog specimens...</p>
           </div>
-        ) : products.length === 0 ? (
+        ) : filteredProducts.length === 0 ? (
           <div className="py-24 text-center space-y-2">
             <p className="text-sm font-semibold text-slate-700">No products found</p>
             <p className="text-xs text-slate-400">Try loosening your search terms or selecting a different category filter.</p>
@@ -353,10 +409,11 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {products.map((prod) => {
-                  const isLowStock = prod.stockQuantity < 5;
+                {paginatedProducts.map((prod) => {
+                  const isLowStock = (prod.stockQuantity ?? 0) < 5;
+                  const displayName = prod.title || (prod as any).name || 'Specimen';
                   return (
-                    <tr key={prod._id} className="hover:bg-slate-50/40 transition-colors text-xs sm:text-sm text-slate-700">
+                    <tr key={prod._id || (prod as any).id} className="hover:bg-slate-50/40 transition-colors text-xs sm:text-sm text-slate-700">
                       
                       {/* Thumbnail Column */}
                       <td className="py-3.5 px-6">
@@ -364,7 +421,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
                           {prod.imageUrl || (prod as any).image ? (
                             <img
                               src={prod.imageUrl || (prod as any).image}
-                              alt={prod.title}
+                              alt={displayName}
                               className="w-10 h-10 rounded-lg border border-slate-100 object-cover bg-slate-50 shadow-sm shrink-0"
                               onError={(e) => {
                                 (e.target as HTMLImageElement).style.display = 'none';
@@ -382,7 +439,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
                       {/* Name Column */}
                       <td className="py-3.5 px-6">
                         <div>
-                          <p className="font-semibold text-slate-800">{prod.title}</p>
+                          <p className="font-semibold text-slate-800">{displayName}</p>
                           {(prod.size || prod.scientificName) && (
                             <p className="text-[10px] text-teal-700 font-medium font-mono mt-0.5">Size: {prod.size || prod.scientificName}</p>
                           )}
@@ -394,7 +451,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
                         <div className="flex flex-wrap gap-1">
                           {(Array.isArray(prod.categories) && prod.categories.length > 0
                             ? prod.categories
-                            : [prod.category]
+                            : [prod.category || 'General']
                           ).map((catName: string, i: number) => (
                             <span key={`${catName}-${i}`} className="bg-slate-100 border border-slate-200/50 text-slate-600 px-2 py-0.5 rounded text-[10px] font-semibold tracking-wide uppercase">
                               {catName}
@@ -406,7 +463,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
                       {/* Stock Column */}
                       <td className="py-3.5 px-6 text-center font-mono">
                         <span className={`font-bold ${isLowStock ? 'text-red-600 bg-red-50 border border-red-100 px-2 py-0.5 rounded' : 'text-slate-600'}`}>
-                          {prod.stockQuantity}
+                          {prod.stockQuantity ?? 0}
                         </span>
                       </td>
 
@@ -463,7 +520,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
         )}
 
         {/* Footer Pagination Controls */}
-        {!loading && products.length > 0 && (
+        {!loading && filteredProducts.length > 0 && (
           <div className="py-4 px-6 border-t border-slate-100 flex items-center justify-between bg-slate-50/30 text-xs text-slate-500">
             <p className="font-medium">
               Showing page <strong className="text-slate-700">{page}</strong> of <strong className="text-slate-700">{totalPages}</strong> ({totalCount} total specimens)
