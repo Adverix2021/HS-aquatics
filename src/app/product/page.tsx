@@ -520,16 +520,20 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                 {/* Dynamic Buy in Bulk Upsell Trigger Button */}
                 {productData.hasBulkDiscount && (
                   (() => {
-                    const bQty = productData.bulkQuantity && Number(productData.bulkQuantity) > 0 ? Number(productData.bulkQuantity) : 12;
+                    const bulkThreshold = productData.bulkQuantity && Number(productData.bulkQuantity) > 0 ? Number(productData.bulkQuantity) : 12;
                     const flatDiscount = Number(productData.discountAmount ?? productData.bulkDiscountAmount ?? 0);
-                    const totalSavings = flatDiscount * (quantity >= bQty ? quantity : bQty);
+                    const originalPrice = productData.price;
+                    const bulkPrice = Math.max(0, originalPrice - flatDiscount);
+                    const totalBulkCost = bulkThreshold * bulkPrice;
+                    const totalSavings = (originalPrice * bulkThreshold) - totalBulkCost;
+                    const currentSavings = (originalPrice - bulkPrice) * (quantity >= bulkThreshold ? quantity : bulkThreshold);
 
                     return (
                       <button
                         type="button"
-                        onClick={() => setQuantity(bQty)}
+                        onClick={() => setQuantity(bulkThreshold)}
                         className={`w-full py-3 px-4 rounded-xl border-2 border-dashed font-bold text-xs sm:text-sm transition-all duration-200 cursor-pointer flex items-center justify-between gap-2 shadow-sm ${
-                          quantity >= bQty
+                          quantity >= bulkThreshold
                             ? 'bg-emerald-100 border-emerald-500 text-emerald-900 ring-2 ring-emerald-500/20'
                             : 'bg-amber-50/90 border-amber-400 hover:bg-amber-100 text-amber-950 hover:border-amber-500 active:scale-[0.99]'
                         }`}
@@ -537,16 +541,16 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                         <div className="flex items-center gap-2">
                           <Sparkles className="w-4 h-4 text-amber-600 shrink-0 animate-pulse" />
                           <span>
-                            🔥 Buy {bQty}+ units & get ₹{flatDiscount} OFF per piece
+                            🔥 Buy {bulkThreshold}+ units for ₹{totalBulkCost}
                           </span>
                         </div>
-                        {quantity >= bQty ? (
+                        {quantity >= bulkThreshold ? (
                           <span className="text-[10px] bg-emerald-600 text-white font-mono px-2.5 py-1 rounded-full font-bold">
-                            ✓ Saved ₹{totalSavings}
+                            ✓ Saved ₹{currentSavings}
                           </span>
                         ) : (
                           <span className="text-[10px] bg-amber-200 text-amber-900 font-mono px-2 py-0.5 rounded-md font-bold">
-                            Save ₹{flatDiscount * bQty}
+                            Save ₹{totalSavings}
                           </span>
                         )}
                       </button>

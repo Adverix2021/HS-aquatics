@@ -357,27 +357,37 @@ export const AdminOrderDetails: React.FC<AdminOrderDetailsProps> = ({ order, onO
             Specimens in Order ({currentOrder.items.length})
           </span>
           <div className="divide-y divide-slate-200/60">
-            {currentOrder.items.map((item, idx) => (
-              <div key={idx} className="py-2 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-3">
-                  {item.imageUrl && (
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title || item.name}
-                      className="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0"
-                      referrerPolicy="no-referrer"
-                    />
-                  )}
-                  <div>
-                    <p className="font-semibold text-slate-800">{item.title || item.name || 'Aquatic Specimen'}</p>
-                    <p className="text-[10px] text-slate-400">Qty: {item.quantity}</p>
+            {currentOrder.items.map((item, idx) => {
+              const lineTotal = (item as any).totalPrice !== undefined
+                ? Number((item as any).totalPrice)
+                : ((item as any).finalPrice !== undefined
+                    ? Number((item as any).finalPrice) * (item.quantity || 1)
+                    : ((item as any).discount !== undefined
+                        ? Math.max(0, (item.price || 0) - Number((item as any).discount)) * (item.quantity || 1)
+                        : ((item.price || 0) * (item.quantity || 1))));
+
+              return (
+                <div key={idx} className="py-2 flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-3">
+                    {item.imageUrl && (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title || item.name}
+                        className="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0"
+                        referrerPolicy="no-referrer"
+                      />
+                    )}
+                    <div>
+                      <p className="font-semibold text-slate-800">{item.title || item.name || 'Aquatic Specimen'}</p>
+                      <p className="text-[10px] text-slate-400">Qty: {item.quantity}</p>
+                    </div>
                   </div>
+                  <span className="font-mono font-bold text-slate-800">
+                    ₹{Number(lineTotal).toFixed(2)}
+                  </span>
                 </div>
-                <span className="font-mono font-bold text-slate-800">
-                  ₹{((item.price || 0) * (item.quantity || 1)).toFixed(2)}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

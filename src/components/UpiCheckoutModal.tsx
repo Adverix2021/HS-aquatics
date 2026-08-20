@@ -30,6 +30,7 @@ import { db } from '../lib/firebase';
 import { recordOrderSalesBatch } from '../lib/analyticsTracker';
 import { collection, addDoc, doc, setDoc } from 'firebase/firestore';
 import { useCart } from '../context/CartContext';
+import { calculateBulkPrice } from '../lib/catalog';
 
 function isValidUtrPattern(utr: string): boolean {
   const clean = String(utr || '').trim();
@@ -55,10 +56,23 @@ export interface CartItem {
     title?: string;
     name?: string;
     price: number;
+    offerPrice?: number | null;
     imageUrl?: string;
     category?: string;
+    hasBulkDiscount?: boolean;
+    bulkQuantity?: number;
+    discountAmount?: number;
+    bulkDiscountAmount?: number;
+    bulkDiscountPercentage?: number;
+    bulkPricing?: { quantity: number; price: number };
+    [key: string]: any;
   };
   quantity: number;
+  selectedSize?: string;
+  size?: string;
+  finalPrice?: number;
+  totalPrice?: number;
+  discount?: number;
 }
 
 interface UpiCheckoutModalProps {
@@ -219,14 +233,27 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
           pincode: shippingAddress.postalCode
         },
         shippingAddress: `${shippingAddress.street}, ${shippingAddress.city}, ${shippingAddress.state} - ${shippingAddress.postalCode}`,
-        items: cartItems.map((c) => ({
-          id: c.item.id,
-          title: c.item.title || c.item.name || 'Aquatic Specimen',
-          price: c.item.price,
-          quantity: c.quantity,
-          imageUrl: c.item.imageUrl || '',
-          size: c.selectedSize || c.size || c.item.selectedSize || c.item.size || undefined
-        })),
+        items: cartItems.map((c) => {
+          const lineTotal = c.totalPrice !== undefined
+            ? c.totalPrice
+            : (c.finalPrice !== undefined
+                ? c.finalPrice * c.quantity
+                : (c.discount !== undefined
+                    ? Math.max(0, (c.item.price || 0) - c.discount) * c.quantity
+                    : calculateBulkPrice(c.item as any, c.quantity)));
+          const finalUnitPrice = c.quantity > 0 ? lineTotal / c.quantity : (c.item.price || 0);
+
+          return {
+            id: c.item.id,
+            title: c.item.title || c.item.name || 'Aquatic Specimen',
+            price: c.item.price,
+            finalPrice: finalUnitPrice,
+            totalPrice: lineTotal,
+            quantity: c.quantity,
+            imageUrl: c.item.imageUrl || '',
+            size: c.selectedSize || c.size || (c.item as any).selectedSize || (c.item as any).size || undefined
+          };
+        }),
         totalPrice: totalAmount,
         total: totalAmount,
         createdAt: new Date().toISOString(),
@@ -731,16 +758,26 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
                   <span className="text-[10px] text-slate-400 uppercase tracking-wider font-bold block">
                     Ordered Specimens ({cartItems.length})
                   </span>
-                  {cartItems.map((item, idx) => (
-                    <div key={idx} className="flex items-center justify-between py-1 border-b border-slate-100 last:border-0">
-                      <span className="font-medium text-slate-800 truncate mr-2">
-                        {item.item.title || item.item.name} × {item.quantity}
-                      </span>
-                      <span className="font-mono font-bold text-slate-700 shrink-0">
-                        ₹{((item.item.price || 0) * item.quantity).toFixed(2)}
-                      </span>
-                    </div>
-                  ))}
+                  {cartItems.map((item, idx) => {
+                    const lineTotal = item.totalPrice !== undefined
+                      ? item.totalPrice
+                      : (item.finalPrice !== undefined
+                          ? item.finalPrice * item.quantity
+                          : (item.discount !== undefined
+                              ? Math.max(0, (item.item.price || 0) - item.discount) * item.quantity
+                              : calculateBulkPrice(item.item as any, item.quantity)));
+
+                    return (
+                      <div key={idx} className="flex items-center justify-between py-1 border-b border-slate-100 last:border-0">
+                        <span className="font-medium text-slate-800 truncate mr-2">
+                          {item.item.title || item.item.name} × {item.quantity}
+                        </span>
+                        <span className="font-mono font-bold text-slate-700 shrink-0">
+                          ₹{Number(lineTotal).toFixed(2)}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {/* Step 3 Action Buttons */}
@@ -786,13 +823,26 @@ export const UpiCheckoutModal: React.FC<UpiCheckoutModalProps> = ({
                 customerPhone={shippingAddress.phone}
                 customerEmail={shippingAddress.email}
                 shippingAddress={`${shippingAddress.street}, ${shippingAddress.city}, ${shippingAddress.state} - ${shippingAddress.postalCode}`}
-                items={cartItems.map((c) => ({
-                  id: c.item.id,
-                  title: c.item.title || c.item.name,
-                  price: c.item.price,
-                  quantity: c.quantity,
-                  imageUrl: c.item.imageUrl
-                }))}
+                items={cartItems.map((c) => {
+                  const lineTotal = c.totalPrice !== undefined
+                    ? c.totalPrice
+                    : (c.finalPrice !== undefined
+                        ? c.finalPrice * c.quantity
+                        : (c.discount !== undefined
+                            ? Math.max(0, (c.item.price || 0) - c.discount) * c.quantity
+                            : calculateBulkPrice(c.item as any, c.quantity)));
+                  const finalUnitPrice = c.quantity > 0 ? lineTotal / c.quantity : (c.item.price || 0);
+
+                  return {
+                    id: c.item.id,
+                    title: c.item.title || c.item.name,
+                    price: c.item.price,
+                    finalPrice: finalUnitPrice,
+                    totalPrice: lineTotal,
+                    quantity: c.quantity,
+                    imageUrl: c.item.imageUrl
+                  };
+                })}
                 totalAmount={totalAmount}
                 paymentMethod="Direct UPI"
                 utrNumber={utrNumber}

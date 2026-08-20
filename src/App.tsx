@@ -30,6 +30,10 @@ export default function App() {
           <Route path="/merchandise" element={<ShopApp />} />
           <Route path="/shipping" element={<ShopApp />} />
           <Route path="/policy" element={<PolicyPage />} />
+          <Route path="/policies" element={<PolicyPage />} />
+          <Route path="/terms" element={<PolicyPage />} />
+          <Route path="/privacy" element={<PolicyPage />} />
+          <Route path="/shipping-policy" element={<PolicyPage />} />
           <Route path="/about-us" element={<ShopApp />} />
           <Route path="/product/:id" element={<ShopApp />} />
 

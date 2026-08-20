@@ -1,13 +1,18 @@
 import React from 'react';
 import { CheckCircle2, MessageSquare, PhoneCall, Truck, ShieldCheck, ShoppingBag, ArrowRight } from 'lucide-react';
+import { calculateBulkPrice } from '../lib/catalog';
 
 export interface OrderSuccessItem {
   id: string;
   title?: string;
   name?: string;
   price: number;
+  finalPrice?: number;
+  totalPrice?: number;
+  discount?: number;
   quantity: number;
   imageUrl?: string;
+  [key: string]: any;
 }
 
 export interface OrderSuccessProps {
@@ -112,27 +117,37 @@ export const OrderSuccess: React.FC<OrderSuccessProps> = ({
           <div className="space-y-2 pt-1">
             <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Ordered Specimen(s)</span>
             <div className="divide-y divide-slate-200/60 bg-white rounded-xl border border-slate-200/80 p-3">
-              {items.map((item, idx) => (
-                <div key={idx} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2.5">
-                    {item.imageUrl && (
-                      <img
-                        src={item.imageUrl}
-                        alt={item.title || item.name}
-                        className="w-8 h-8 rounded-lg object-cover border border-slate-100 shrink-0"
-                        referrerPolicy="no-referrer"
-                      />
-                    )}
-                    <div>
-                      <p className="font-semibold text-slate-800">{item.title || item.name}</p>
-                      <p className="text-[10px] text-slate-400">Qty: {item.quantity}</p>
+              {items.map((item, idx) => {
+                const lineTotal = item.totalPrice !== undefined
+                  ? Number(item.totalPrice)
+                  : (item.finalPrice !== undefined
+                      ? Number(item.finalPrice) * (item.quantity || 1)
+                      : (item.discount !== undefined
+                          ? Math.max(0, (item.price || 0) - Number(item.discount)) * (item.quantity || 1)
+                          : calculateBulkPrice(item as any, item.quantity || 1)));
+
+                return (
+                  <div key={idx} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2.5">
+                      {item.imageUrl && (
+                        <img
+                          src={item.imageUrl}
+                          alt={item.title || item.name}
+                          className="w-8 h-8 rounded-lg object-cover border border-slate-100 shrink-0"
+                          referrerPolicy="no-referrer"
+                        />
+                      )}
+                      <div>
+                        <p className="font-semibold text-slate-800">{item.title || item.name}</p>
+                        <p className="text-[10px] text-slate-400">Qty: {item.quantity}</p>
+                      </div>
                     </div>
+                    <span className="font-mono font-bold text-slate-900">
+                      ₹{Number(lineTotal).toFixed(2)}
+                    </span>
                   </div>
-                  <span className="font-mono font-bold text-slate-900">
-                    ₹{((item.price || 0) * (item.quantity || 1)).toFixed(2)}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

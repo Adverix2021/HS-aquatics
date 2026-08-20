@@ -781,18 +781,26 @@ export default function CartPage() {
       <UpiCheckoutModal
         isOpen={isUpiModalOpen}
         onClose={() => setIsUpiModalOpen(false)}
-        cartItems={cartItems.map((c) => ({
-          item: {
-            id: c.item.id,
-            title: c.item.name,
-            name: c.item.name,
-            price: c.item.price,
-            category: c.item.category,
-            size: c.selectedSize || c.size || c.item.selectedSize || c.item.size
-          },
-          quantity: c.quantity,
-          selectedSize: c.selectedSize || c.size || c.item.selectedSize || c.item.size
-        }))}
+        cartItems={cartItems.map((c) => {
+          const lineActualTotal = calculateBulkPrice(c.item, c.quantity, globalBulkDiscountsEnabled);
+          const finalUnitPrice = c.quantity > 0 ? lineActualTotal / c.quantity : c.item.price;
+
+          return {
+            item: {
+              ...c.item,
+              id: c.item.id,
+              title: c.item.name,
+              name: c.item.name,
+              price: c.item.price,
+              category: c.item.category,
+              size: c.selectedSize || c.size || c.item.selectedSize || c.item.size
+            },
+            quantity: c.quantity,
+            selectedSize: c.selectedSize || c.size || c.item.selectedSize || c.item.size,
+            finalPrice: finalUnitPrice,
+            totalPrice: lineActualTotal
+          };
+        })}
         totalAmount={grandTotal}
         onSuccess={() => {
           clearCart();

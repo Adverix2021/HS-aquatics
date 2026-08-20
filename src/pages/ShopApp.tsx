@@ -327,22 +327,30 @@ export const ShopApp: React.FC = () => {
               <div>
                 <h4 className="text-slate-800 text-xs font-display tracking-widest uppercase font-semibold mb-4">Operations</h4>
                 <ul className="space-y-2.5 text-xs">
-                  {['Shipping', 'Policy', 'About Us'].map((link) => (
-                    <li key={link}>
-                      <button 
-                        onClick={() => {
-                          if (link === 'Policy') {
-                            window.location.href = '/policy';
-                          } else {
-                            setCurrentSection(link);
-                          }
-                        }}
-                        className="hover:text-blue-600 transition-colors cursor-pointer"
-                      >
-                        {link} Hub
-                      </button>
-                    </li>
-                  ))}
+                  <li>
+                    <button 
+                      onClick={() => setCurrentSection('Shipping')}
+                      className="hover:text-blue-600 transition-colors cursor-pointer"
+                    >
+                      Shipping Hub
+                    </button>
+                  </li>
+                  <li>
+                    <Link 
+                      to="/policy"
+                      className="hover:text-blue-600 transition-colors cursor-pointer block"
+                    >
+                      Policy Hub
+                    </Link>
+                  </li>
+                  <li>
+                    <button 
+                      onClick={() => setCurrentSection('About Us')}
+                      className="hover:text-blue-600 transition-colors cursor-pointer"
+                    >
+                      About Us
+                    </button>
+                  </li>
                 </ul>
               </div>
   
