@@ -413,14 +413,21 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
               )}
               
               {/* Bulk Pricing Display */}
-              {productData.bulkPricing && (
-                <div className="mt-2 text-xs text-[#0A5F73] font-semibold flex items-center gap-2">
-                  <Tag className="w-4 h-4 text-[#0A5F73]" />
-                  <span>
-                    Bulk Offer: Get {productData.bulkPricing.quantity} pcs for just ₹{productData.bulkPricing.price} (Save ₹{(productData.price * productData.bulkPricing.quantity) - productData.bulkPricing.price}!)
-                  </span>
-                </div>
-              )}
+              {productData.bulkPricing && (() => {
+                const bulkThreshold = productData.bulkPricing.quantity;
+                const bulkPrice = productData.bulkPricing.price;
+                const totalBulkCost = bulkPrice;
+                const originalPrice = productData.price;
+                const bundleSavings = (originalPrice * bulkThreshold) - totalBulkCost;
+                return (
+                  <div className="mt-2 text-xs text-[#0A5F73] font-semibold flex items-center gap-2">
+                    <Tag className="w-4 h-4 text-[#0A5F73]" />
+                    <span>
+                      🔥 Buy {bulkThreshold}+ units for ₹{totalBulkCost} {bundleSavings > 0 ? `(Save ₹{bundleSavings})` : ''}
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
