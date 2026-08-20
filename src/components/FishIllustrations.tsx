@@ -11,8 +11,8 @@ export default function FishIllustration({ category, name = '', className = "w-f
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
 
-  const cat = category.toLowerCase();
-  const nm = name.toLowerCase();
+  const cat = (category ?? '').toLowerCase();
+  const nm = (name ?? '').toLowerCase();
 
   // Reset loading state if name/category changes
   useEffect(() => {
@@ -23,7 +23,7 @@ export default function FishIllustration({ category, name = '', className = "w-f
   const getRealisticImageUrl = (): string => {
     // Check if the item exists in our PROCESSED_CATALOG and has a custom local image
     const matchedItem = PROCESSED_CATALOG.find(
-      (item) => item.name.toLowerCase() === nm && item.category.toLowerCase() === cat
+      (item) => (item.name ?? '').toLowerCase() === nm && (item.category ?? '').toLowerCase() === cat
     );
     if (matchedItem && matchedItem.image) {
       return matchedItem.image;

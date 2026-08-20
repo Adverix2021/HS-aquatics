@@ -299,11 +299,11 @@ const excludedCategories = ['plants', 'snails', 'shrimps', 'equipment', 'merchan
   // Filter search results with live items
   const searchResults = React.useMemo(() => {
     if (!searchQuery.trim()) return [];
-    const q = searchQuery.toLowerCase().trim();
+    const q = (searchQuery ?? '').toLowerCase().trim();
     return liveSearchItems.filter(item => 
-      item.name.toLowerCase().includes(q) ||
-      item.category.toLowerCase().includes(q) ||
-      (item.info && item.info.toLowerCase().includes(q))
+      (item.name ?? '').toLowerCase().includes(q) ||
+      (item.category ?? '').toLowerCase().includes(q) ||
+      ((item.info ?? '').toLowerCase().includes(q))
     ).slice(0, 6);
   }, [searchQuery, liveSearchItems]);
 

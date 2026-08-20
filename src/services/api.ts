@@ -1,7 +1,9 @@
 import axios from 'axios';
-import { collection, getDocs, doc, setDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc, deleteDoc, onSnapshot, query, limit } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { PROCESSED_CATALOG } from '../lib/catalog';
+
+let firestoreQuotaExceeded = false;
 
 // Create central Axios instance pointing to the API prefix
 const api = axios.create({
@@ -175,7 +177,7 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
       const id = docSnap.id;
       if (data._deleted || data.isDeleted) {
         deletedProductsSet.add(id);
-        if (data.title) deletedProductsSet.add(data.title.toLowerCase());
+        if (data.title) deletedProductsSet.add((data.title ?? '').toLowerCase());
         return;
       }
       firestoreProductsMap.set(id, {
@@ -184,7 +186,7 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
         ...data,
       });
       if (data.title) {
-        firestoreProductsMap.set(data.title.toLowerCase(), {
+        firestoreProductsMap.set((data.title ?? '').toLowerCase(), {
           _id: id,
           id,
           ...data,
@@ -200,7 +202,7 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
   // Map static catalog items, merging any saved Firestore overrides
   PROCESSED_CATALOG.forEach((item, idx) => {
     const staticId = item.id || `prod_static_${idx}`;
-    const itemTitleKey = item.name.toLowerCase();
+    const itemTitleKey = (item.name ?? '').toLowerCase();
 
     if (deletedProductsSet.has(staticId) || deletedProductsSet.has(itemTitleKey)) {
       return; // Skip deleted catalog item
@@ -346,12 +348,12 @@ export const fetchProducts = async (filters: FetchProductsFilters = {}) => {
   }
 
   if (search) {
-    const term = search.toLowerCase();
+    const term = (search ?? '').toLowerCase();
     filtered = filtered.filter(
       (p) =>
-        p.title.toLowerCase().includes(term) ||
-        p.category.toLowerCase().includes(term) ||
-        (p.size && p.size.toLowerCase().includes(term))
+        (p.title ?? '').toLowerCase().includes(term) ||
+        (p.category ?? '').toLowerCase().includes(term) ||
+        (p.size && (p.size ?? '').toLowerCase().includes(term))
     );
   }
 
@@ -444,22 +446,40 @@ export const subscribeProducts = (
   onData: (data: { products: any[]; totalPages: number; totalCount: number }) => void,
   onError?: (err: any) => void
 ) => {
-  const colRef = collection(db, 'products');
-  return onSnapshot(
-    colRef,
-    async () => {
-      try {
-        const data = await fetchProducts(filters);
-        onData(data);
-      } catch (err) {
-        if (onError) onError(err);
+  if (firestoreQuotaExceeded) {
+    onData({ products: PROCESSED_CATALOG, totalPages: 1, totalCount: PROCESSED_CATALOG.length });
+    return () => {};
+  }
+  try {
+    const colRef = collection(db, 'products');
+    const q = query(colRef, limit(100));
+    return onSnapshot(
+      q,
+      (snapshot) => {
+        const products = snapshot.docs.map(d => ({ _id: d.id, id: d.id, ...d.data() }));
+        if (products.length > 0) {
+          onData({ products, totalPages: 1, totalCount: products.length });
+        } else {
+          onData({ products: PROCESSED_CATALOG, totalPages: 1, totalCount: PROCESSED_CATALOG.length });
+        }
+      },
+      (error) => {
+        if (error?.message?.includes('resource-exhausted') || error?.code === 'resource-exhausted') {
+          firestoreQuotaExceeded = true;
+          console.warn('[API] Firestore quota exceeded in subscribeProducts. Falling back to PROCESSED_CATALOG.');
+          onData({ products: PROCESSED_CATALOG, totalPages: 1, totalCount: PROCESSED_CATALOG.length });
+        } else {
+          firestoreQuotaExceeded = true;
+          onData({ products: PROCESSED_CATALOG, totalPages: 1, totalCount: PROCESSED_CATALOG.length });
+        }
+        if (onError) onError(error);
       }
-    },
-    (error) => {
-      console.error('onSnapshot products error:', error);
-      if (onError) onError(error);
-    }
-  );
+    );
+  } catch (err: any) {
+    firestoreQuotaExceeded = true;
+    onData({ products: PROCESSED_CATALOG, totalPages: 1, totalCount: PROCESSED_CATALOG.length });
+    return () => {};
+  }
 };
 
 /**
@@ -692,22 +712,37 @@ export const subscribeCategories = (
   onData: (data: { categories: any[] }) => void,
   onError?: (err: any) => void
 ) => {
-  const colRef = collection(db, 'categories');
-  return onSnapshot(
-    colRef,
-    async () => {
-      try {
-        const catData = await fetchCategories();
-        onData({ categories: catData.categories || [] });
-      } catch (err) {
+  const fallbackCategories = [{ id: 'fish', name: 'Fish' }, { id: 'plants', name: 'Plants' }, { id: 'equipment', name: 'Equipment' }, { id: 'merchandise', name: 'Merchandise' }];
+  if (firestoreQuotaExceeded) {
+    onData({ categories: fallbackCategories });
+    return () => {};
+  }
+  try {
+    const colRef = collection(db, 'categories');
+    const q = query(colRef, limit(50));
+    return onSnapshot(
+      q,
+      (snapshot) => {
+        const categories = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        onData({ categories: categories.length > 0 ? categories : fallbackCategories });
+      },
+      (err) => {
+        if (err?.message?.includes('resource-exhausted') || err?.code === 'resource-exhausted') {
+          firestoreQuotaExceeded = true;
+          console.warn('[API] Firestore quota exceeded in subscribeCategories. Falling back to default categories.');
+          onData({ categories: fallbackCategories });
+        } else {
+          firestoreQuotaExceeded = true;
+          onData({ categories: fallbackCategories });
+        }
         if (onError) onError(err);
       }
-    },
-    (err) => {
-      console.error('onSnapshot categories error:', err);
-      if (onError) onError(err);
-    }
-  );
+    );
+  } catch (err: any) {
+    firestoreQuotaExceeded = true;
+    onData({ categories: fallbackCategories });
+    return () => {};
+  }
 };
 
 export const createCategory = async (

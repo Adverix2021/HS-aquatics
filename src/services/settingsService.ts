@@ -63,26 +63,36 @@ export function subscribeStoreConfig(
   onData: (config: StoreConfig) => void,
   onError?: (err: any) => void
 ) {
-  const docRef = doc(db, 'settings', 'storeConfig');
-  return onSnapshot(
-    docRef,
-    (snapshot) => {
-      if (snapshot.exists()) {
-        const data = snapshot.data();
-        onData({
-          ...data,
-          globalShippingPolicy: data.globalShippingPolicy || DEFAULT_SHIPPING_POLICY,
-          globalBulkDiscountsEnabled: data.globalBulkDiscountsEnabled !== undefined ? Boolean(data.globalBulkDiscountsEnabled) : true,
-        } as StoreConfig);
-      } else {
-        onData({ globalShippingPolicy: DEFAULT_SHIPPING_POLICY, globalBulkDiscountsEnabled: true });
+  try {
+    const docRef = doc(db, 'settings', 'storeConfig');
+    return onSnapshot(
+      docRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          onData({
+            ...data,
+            globalShippingPolicy: data.globalShippingPolicy || DEFAULT_SHIPPING_POLICY,
+            globalBulkDiscountsEnabled: data.globalBulkDiscountsEnabled !== undefined ? Boolean(data.globalBulkDiscountsEnabled) : true,
+          } as StoreConfig);
+        } else {
+          onData({ globalShippingPolicy: DEFAULT_SHIPPING_POLICY, globalBulkDiscountsEnabled: true });
+        }
+      },
+      (err) => {
+        if (err?.message?.includes('resource-exhausted') || err?.code === 'resource-exhausted') {
+          console.warn('[SettingsService] Firestore quota exceeded in subscribeStoreConfig. Falling back to default config.');
+          onData({ globalShippingPolicy: DEFAULT_SHIPPING_POLICY, globalBulkDiscountsEnabled: true });
+        } else {
+          console.error('Error in storeConfig subscription:', err);
+        }
+        if (onError) onError(err);
       }
-    },
-    (err) => {
-      console.error('Error in storeConfig subscription:', err);
-      if (onError) onError(err);
-    }
-  );
+    );
+  } catch (err: any) {
+    onData({ globalShippingPolicy: DEFAULT_SHIPPING_POLICY, globalBulkDiscountsEnabled: true });
+    return () => {};
+  }
 }
 
 /**

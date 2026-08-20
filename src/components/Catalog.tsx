@@ -69,7 +69,7 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
   // 1. Filter items based on the active main section
   const sectionItems = useMemo(() => {
     return catalogItems.filter((item) => {
-      const cat = item.category.toLowerCase();
+      const cat = (item.category ?? '').toLowerCase();
       if (currentSection === 'Fish') {
         // Anything that is not shrimps or snails is listed under fish in our inventory
         return cat !== 'shrimps' && cat !== 'snails';
@@ -80,7 +80,7 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
       if (currentSection === 'Snails') {
         return cat === 'snails';
       }
-      return cat === currentSection.toLowerCase();
+      return cat === (currentSection ?? '').toLowerCase();
     });
   }, [currentSection, catalogItems]);
 
@@ -102,11 +102,11 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
 
     // Filter by search text
     if (searchTerm.trim() !== '') {
-      const term = searchTerm.toLowerCase();
+      const term = (searchTerm ?? '').toLowerCase();
       result = result.filter(
         item => 
-          item.name.toLowerCase().includes(term) || 
-          item.category.toLowerCase().includes(term)
+          (item.name ?? '').toLowerCase().includes(term) || 
+          (item.category ?? '').toLowerCase().includes(term)
       );
     }
 
@@ -188,7 +188,7 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-400" />
           <input
             type="text"
-            placeholder={`Search ${currentSection.toLowerCase()}...`}
+            placeholder={`Search ${(currentSection ?? '').toLowerCase()}...`}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white rounded-xl py-2.5 pl-11 pr-4 text-sm text-slate-800 placeholder-slate-400 outline-none transition-all duration-300 shadow-inner"

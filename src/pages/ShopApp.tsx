@@ -14,6 +14,7 @@ import { Sparkles, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import HeroBackground from '../components/HeroBackground';
 import { trackVisitorSession } from '../lib/analyticsTracker';
+import { MaintenanceBanner } from '../components/MaintenanceBanner';
 
 export const ShopApp: React.FC = () => {
   const [isPreloaded, setIsPreloaded] = useState(false);
@@ -21,6 +22,7 @@ export const ShopApp: React.FC = () => {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<CatalogItem | null>(null);
   const [liveProducts, setLiveProducts] = useState<CatalogItem[]>(PROCESSED_CATALOG);
+  const [isDatabaseOffline, setIsDatabaseOffline] = useState(false);
 
   const { cartItems, addToCart, updateQuantity, removeFromCart, clearCart } = useCart();
 
@@ -64,6 +66,9 @@ export const ShopApp: React.FC = () => {
         }
       },
       (err) => {
+        if (err?.message?.includes('resource-exhausted') || err?.code === 'resource-exhausted') {
+          setIsDatabaseOffline(true);
+        }
         console.warn('ShopApp subscription warning:', err);
       }
     );
@@ -232,6 +237,10 @@ export const ShopApp: React.FC = () => {
             cartCount={totalCartCount}
             onCartClick={() => setIsCartOpen(true)}
           />
+
+          {isDatabaseOffline && (
+            <MaintenanceBanner onRetry={() => window.location.reload()} />
+          )}
   
           {/* Hero Banner Area (rendered exclusively on Home page, hidden on secondary sections and PDP) */}
           {(currentSection === 'Fish' || currentSection === 'Home') && !selectedProduct && (

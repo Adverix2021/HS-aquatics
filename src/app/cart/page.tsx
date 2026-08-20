@@ -56,8 +56,8 @@ export default function CartPage() {
   // Checkout visual workflow states
   const [isCheckingOut, setIsCheckingOut] = useState(() => {
     if (typeof window !== 'undefined') {
-      const hash = window.location.hash.toLowerCase();
-      const path = window.location.pathname.toLowerCase();
+      const hash = (window.location.hash ?? '').toLowerCase();
+      const path = (window.location.pathname ?? '').toLowerCase();
       return hash.includes('checkout') || path.includes('checkout');
     }
     return false;
@@ -86,8 +86,8 @@ export default function CartPage() {
   React.useEffect(() => {
     const handleUrlChange = () => {
       if (typeof window === 'undefined') return;
-      const hash = window.location.hash.toLowerCase();
-      const path = window.location.pathname.toLowerCase();
+      const hash = (window.location.hash ?? '').toLowerCase();
+      const path = (window.location.pathname ?? '').toLowerCase();
       if (hash.includes('checkout') || path.includes('checkout')) {
         setIsCheckingOut(true);
       }

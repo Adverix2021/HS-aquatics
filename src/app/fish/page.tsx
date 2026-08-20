@@ -138,7 +138,7 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
   // Compute base non-shrimp/non-snail items
   const baseFishItems = useMemo(() => {
     return fishItems.filter((item) => {
-      const cat = item.category.toLowerCase();
+      const cat = (item.category ?? '').toLowerCase();
       return cat !== 'shrimps' && cat !== 'snails' && cat !== 'equipment' && cat !== 'merchandise';
     });
   }, [fishItems]);
@@ -161,18 +161,18 @@ export default function FishPage({ onAddToCart }: FishPageProps) {
     // If categories are selected, filter by matching categories
     if (selectedCategories.length > 0) {
       items = fishItems.filter(item => 
-        selectedCategories.some(cat => cat.toLowerCase() === item.category.toLowerCase())
+        selectedCategories.some(cat => (cat ?? '').toLowerCase() === (item.category ?? '').toLowerCase())
       );
     }
 
     // Filter by search query
     if (searchQuery.trim() !== '') {
-      const term = searchQuery.toLowerCase();
+      const term = (searchQuery ?? '').toLowerCase();
       items = items.filter(
         item => 
-          item.name.toLowerCase().includes(term) ||
-          item.category.toLowerCase().includes(term) ||
-          (item.metadata && item.metadata.toLowerCase().includes(term))
+          (item.name ?? '').toLowerCase().includes(term) ||
+          (item.category ?? '').toLowerCase().includes(term) ||
+          ((item.metadata ?? '').toLowerCase().includes(term))
       );
     }
 

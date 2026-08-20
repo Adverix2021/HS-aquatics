@@ -55,21 +55,31 @@ export function subscribeCoupons(
   onData: (coupons: Coupon[]) => void,
   onError?: (err: any) => void
 ) {
-  const colRef = collection(db, COUPONS_COLLECTION);
-  return onSnapshot(
-    colRef,
-    (snap) => {
-      const coupons: Coupon[] = [];
-      snap.forEach((d) => {
-        coupons.push({ id: d.id, ...d.data() } as Coupon);
-      });
-      onData(coupons);
-    },
-    (err) => {
-      console.warn('Coupons subscription error:', err);
-      if (onError) onError(err);
-    }
-  );
+  try {
+    const colRef = collection(db, COUPONS_COLLECTION);
+    return onSnapshot(
+      colRef,
+      (snap) => {
+        const coupons: Coupon[] = [];
+        snap.forEach((d) => {
+          coupons.push({ id: d.id, ...d.data() } as Coupon);
+        });
+        onData(coupons);
+      },
+      (err) => {
+        if (err?.message?.includes('resource-exhausted') || err?.code === 'resource-exhausted') {
+          console.warn('[CouponService] Firestore quota exceeded in subscribeCoupons. Falling back to empty coupons.');
+          onData([]);
+        } else {
+          console.warn('Coupons subscription error:', err);
+        }
+        if (onError) onError(err);
+      }
+    );
+  } catch (err: any) {
+    onData([]);
+    return () => {};
+  }
 }
 
 /**

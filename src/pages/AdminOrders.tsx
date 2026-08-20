@@ -129,12 +129,12 @@ export const AdminOrders: React.FC = () => {
 
   // Filter & Search Logic
   const filteredOrders = orders.filter((order) => {
-    const matchesStatus = !statusFilter || (order.status || 'Payment Received').toLowerCase() === statusFilter.toLowerCase();
+    const matchesStatus = !statusFilter || (order.status || 'Payment Received').toLowerCase() === (statusFilter ?? '').toLowerCase();
     
-    const searchLower = search.toLowerCase().trim();
-    const cName = getCustomerName(order).toLowerCase();
-    const cEmail = getCustomerEmail(order).toLowerCase();
-    const cPhone = getCustomerPhone(order).toLowerCase();
+    const searchLower = (search ?? '').toLowerCase().trim();
+    const cName = (getCustomerName(order) ?? '').toLowerCase();
+    const cEmail = (getCustomerEmail(order) ?? '').toLowerCase();
+    const cPhone = (getCustomerPhone(order) ?? '').toLowerCase();
     const orderIdStr = (order.id || '').toLowerCase();
     const payIdStr = (order.paymentId || '').toLowerCase();
 

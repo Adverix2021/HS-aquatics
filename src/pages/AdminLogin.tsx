@@ -28,12 +28,12 @@ export const AdminLogin: React.FC = () => {
       const data = await loginAdmin(email, password);
       
       const ADMIN_EMAILS = ['admin@hs.com', 'admin@hsaquatics.com', 'umairansari1609@gmail.com'];
-      const normalizedInput = email.toLowerCase().trim();
+      const normalizedInput = (email ?? '').toLowerCase().trim();
       const isAdminUser =
         data?.isAdmin ||
         data?.user?.role === 'admin' ||
         data?.user?.isAdmin ||
-        ADMIN_EMAILS.some((e) => e.toLowerCase() === normalizedInput) ||
+        ADMIN_EMAILS.some((e) => (e ?? '').toLowerCase() === normalizedInput) ||
         normalizedInput.includes('admin');
 
       if (data.token && isAdminUser) {

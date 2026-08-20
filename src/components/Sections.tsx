@@ -71,9 +71,9 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
   // --- PLANTS VIEW ---
   if (section === 'Plants') {
     const plants = liveProducts.filter(
-      (p) => p.category.toLowerCase() === 'plants' || (Array.isArray((p as any).categories) && (p as any).categories.some((c: string) => c.toLowerCase() === 'plants'))
+      (p) => (p.category ?? '').toLowerCase() === 'plants' || (Array.isArray((p as any).categories) && (p as any).categories.some((c: string) => (c ?? '').toLowerCase() === 'plants'))
     );
-    const displayPlants = plants.length > 0 ? plants : PROCESSED_CATALOG.filter(p => p.category === 'Plants');
+    const displayPlants = plants.length > 0 ? plants : PROCESSED_CATALOG.filter(p => (p.category ?? '').toLowerCase() === 'plants');
 
     return (
       <div className="w-full">
@@ -106,9 +106,9 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
   // --- EQUIPMENT VIEW ---
   if (section === 'Equipment') {
     const gear = liveProducts.filter(
-      (p) => p.category.toLowerCase() === 'equipment' || (Array.isArray((p as any).categories) && (p as any).categories.some((c: string) => c.toLowerCase() === 'equipment'))
+      (p) => (p.category ?? '').toLowerCase() === 'equipment' || (Array.isArray((p as any).categories) && (p as any).categories.some((c: string) => (c ?? '').toLowerCase() === 'equipment'))
     );
-    const displayGear = gear.length > 0 ? gear : PROCESSED_CATALOG.filter(p => p.category === 'Equipment');
+    const displayGear = gear.length > 0 ? gear : PROCESSED_CATALOG.filter(p => (p.category ?? '').toLowerCase() === 'equipment');
 
     return (
       <div className="w-full">
@@ -141,9 +141,9 @@ export default function Sections({ section, onAddToCart }: SectionsProps) {
   // --- MERCHANDISE VIEW ---
   if (section === 'Merchandise') {
     const merch = liveProducts.filter(
-      (p) => p.category.toLowerCase() === 'merchandise' || (Array.isArray((p as any).categories) && (p as any).categories.some((c: string) => c.toLowerCase() === 'merchandise'))
+      (p) => (p.category ?? '').toLowerCase() === 'merchandise' || (Array.isArray((p as any).categories) && (p as any).categories.some((c: string) => (c ?? '').toLowerCase() === 'merchandise'))
     );
-    const displayMerch = merch.length > 0 ? merch : PROCESSED_CATALOG.filter(p => p.category === 'Merchandise');
+    const displayMerch = merch.length > 0 ? merch : PROCESSED_CATALOG.filter(p => (p.category ?? '').toLowerCase() === 'merchandise');
 
     return (
       <div className="w-full">
