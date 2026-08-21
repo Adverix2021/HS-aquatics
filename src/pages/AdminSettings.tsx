@@ -17,6 +17,7 @@ import {
   fetchStoreConfig,
   saveGlobalShippingPolicy,
   applyGlobalShippingPolicyToAllProducts,
+  syncAllCatalogToFirestore,
   DEFAULT_SHIPPING_POLICY
 } from '../services/settingsService';
 
@@ -82,6 +83,9 @@ export default function AdminSettings() {
     }
   };
 
+  const [syncingFull, setSyncingFull] = useState(false);
+  const [showFullSyncConfirm, setShowFullSyncConfirm] = useState(false);
+
   const handleExecuteBulkSync = async () => {
     setShowSyncConfirm(false);
     setSyncResult(null);
@@ -105,6 +109,27 @@ export default function AdminSettings() {
       setErrorMessage(err.message || 'Failed to bulk sync products in Firestore.');
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const handleSyncFullCatalog = async () => {
+    setShowFullSyncConfirm(false);
+    setSyncResult(null);
+    setErrorMessage(null);
+
+    try {
+      setSyncingFull(true);
+      const result = await syncAllCatalogToFirestore();
+      if (result.errorCount > 0) {
+        setErrorMessage(`Synced ${result.updatedCount} products, but encountered errors on ${result.errorCount} items.`);
+      } else {
+        setSyncResult(`Successfully pushed all ${result.updatedCount} catalog products to Firestore!`);
+      }
+    } catch (err: any) {
+      console.error('Error performing full catalog sync:', err);
+      setErrorMessage(err.message || 'Failed to sync catalog products to Firestore.');
+    } finally {
+      setSyncingFull(false);
     }
   };
 
@@ -280,6 +305,43 @@ export default function AdminSettings() {
               </div>
             </div>
 
+            {/* SECTION 3: Full Hardcoded Catalog Sync */}
+            <div className="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-6 sm:p-8 space-y-6 shadow-xl border-t-4 border-t-purple-500">
+              <div className="flex items-center gap-3 border-b border-slate-700/60 pb-4">
+                <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+                  <RefreshCw className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-serif font-bold text-white">Full Database Product Initialization</h2>
+                  <p className="text-xs text-slate-400">
+                    Push all hardcoded products from local <code className="font-mono text-purple-300">catalog.ts</code> into Firebase database
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-slate-900/80 border border-slate-700/60 rounded-xl p-4 space-y-2 text-xs text-slate-300">
+                <p className="font-semibold text-white flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-purple-400" />
+                  <span>Sync all static frontend products to Backend</span>
+                </p>
+                <p className="text-slate-400 leading-relaxed">
+                  Run this utility if your admin product table is empty but the storefront is showing items, or if you want to explicitly hydrate the backend Firestore database with all the static data (names, prices, sizes, stock levels) currently stored in the frontend codebase.
+                </p>
+              </div>
+
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowFullSyncConfirm(true)}
+                  disabled={syncingFull}
+                  className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-lg hover:shadow-purple-900/30 cursor-pointer disabled:opacity-50 min-h-[44px]"
+                >
+                  {syncingFull ? <RefreshCw className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                  <span>Push Frontend Catalog to Backend</span>
+                </button>
+              </div>
+            </div>
+
           </div>
         )}
 
@@ -297,7 +359,7 @@ export default function AdminSettings() {
               <Zap className="w-6 h-6" />
             </div>
             <div className="space-y-2">
-              <h4 className="font-serif text-lg font-bold text-white">Confirm Catalog Sync?</h4>
+              <h4 className="font-serif text-lg font-bold text-white">Confirm Policy Sync?</h4>
               <p className="text-xs text-slate-400 leading-relaxed">
                 Are you sure you want to update <strong>all existing products</strong> in the Firestore catalog?
                 This will set their <code className="font-mono text-teal-300">shippingPolicy</code> field to match your current Master Global Policy.
@@ -314,7 +376,42 @@ export default function AdminSettings() {
                 onClick={handleExecuteBulkSync}
                 className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider cursor-pointer shadow-md"
               >
-                Yes, Sync All Products
+                Yes, Update Policies
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CONFIRMATION MODAL FOR FULL CATALOG HYDRATION */}
+      {showFullSyncConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs"
+            onClick={() => setShowFullSyncConfirm(false)}
+          />
+          <div className="relative w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-6 z-10 space-y-4 text-center my-auto shadow-2xl">
+            <div className="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center mx-auto">
+              <RefreshCw className="w-6 h-6" />
+            </div>
+            <div className="space-y-2">
+              <h4 className="font-serif text-lg font-bold text-white">Push All Products to Database?</h4>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Are you sure you want to run the full catalog synchronization? This will iterate through all locally hardcoded products and push them into your live Firebase Database. This operation may take several seconds.
+              </p>
+            </div>
+            <div className="flex items-center gap-3 pt-3">
+              <button
+                onClick={() => setShowFullSyncConfirm(false)}
+                className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 font-semibold text-xs cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSyncFullCatalog}
+                className="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs uppercase tracking-wider cursor-pointer shadow-md"
+              >
+                Yes, Sync to Firebase
               </button>
             </div>
           </div>

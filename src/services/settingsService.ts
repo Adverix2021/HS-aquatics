@@ -172,7 +172,7 @@ export async function enableBulkDiscountForAllProducts(
   }
 
   const docs = snapshot.docs;
-  const chunkSize = 400; // Batch limit is 500; 400 is safe
+  const chunkSize = 400;
   let updatedCount = 0;
 
   for (let i = 0; i < docs.length; i += chunkSize) {
@@ -193,5 +193,61 @@ export async function enableBulkDiscountForAllProducts(
   }
 
   return { updatedCount };
+}
+export async function syncAllCatalogToFirestore(): Promise<{ updatedCount: number, errorCount: number }> {
+  const { PROCESSED_CATALOG } = await import('../lib/catalog');
+  const productsRef = collection(db, 'products');
+  const chunkSize = 400; // Batch limit is 500; 400 is safe
+  let updatedCount = 0;
+  let errorCount = 0;
+
+  for (let i = 0; i < PROCESSED_CATALOG.length; i += chunkSize) {
+    const chunk = PROCESSED_CATALOG.slice(i, i + chunkSize);
+    const batch = writeBatch(db);
+    
+    chunk.forEach((item, idx) => {
+      const globalIndex = i + idx;
+      const staticId = item.id || `prod_static_${globalIndex}`;
+      const docRef = doc(productsRef, staticId);
+      
+      const payload = {
+        _id: staticId,
+        title: item.name,
+        description: item.metadata ? `Premium ${item.name} specimen (${item.metadata}).` : `A premium-grade ${item.name} specimen from HS Aquatics.`,
+        careGuide: item.careGuide || '',
+        shippingPolicy: item.shippingPolicy || '',
+        price: item.price,
+        offerPrice: item.offerPrice || null,
+        category: item.category,
+        categories: [item.category],
+        size: item.metadata || '',
+        sizes: item.sizes || (item.category === 'Merchandise' ? ['S', 'M', 'L', 'XL'] : []),
+        stockQuantity: ((item.name.length * item.price) % 60) + 15,
+        imageUrl: item.image || '',
+        images: (item as any).images && (item as any).images.length > 0 ? (item as any).images : (item.image ? [item.image] : []),
+        liveArrivalGuarantee: item.category !== 'Equipment',
+        hasBulkDiscount: Boolean(item.hasBulkDiscount),
+        bulkQuantity: item.bulkQuantity || 12,
+        discountAmount: item.discountAmount || item.bulkDiscountAmount || null,
+        bulkDiscountAmount: item.bulkDiscountAmount || item.discountAmount || null,
+        bulkDiscountPercentage: item.bulkDiscountPercentage || null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        isStatic: true
+      };
+      
+      batch.set(docRef, payload, { merge: true });
+    });
+    
+    try {
+      await batch.commit();
+      updatedCount += chunk.length;
+    } catch (err) {
+      console.error('Batch commit failed', err);
+      errorCount += chunk.length;
+    }
+  }
+  
+  return { updatedCount, errorCount };
 }
 
