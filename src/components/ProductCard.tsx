@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Tag, Sparkles, Plus, Bell } from 'lucide-react';
-import { CatalogItem, parseAvailableSizes, extractSizeLabel, DEFAULT_PRODUCT_IMAGE } from '../lib/catalog';
+import { Tag, Sparkles, Plus, Bell, Image as ImageIcon } from 'lucide-react';
+import { CatalogItem, parseAvailableSizes, extractSizeLabel } from '../lib/catalog';
 import FishIllustration from './FishIllustrations';
 import AnimatedButton from './AnimatedButton';
 
@@ -163,7 +163,7 @@ export default function ProductCard({ item, quantity = 1, onQtyChange, onAddToCa
         {/* Background glow on card hover */}
         <div className="absolute inset-0 bg-gradient-to-t from-transparent to-blue-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
         
-        {/* Real Product Image or Animated Illustration Fallback */}
+        {/* Real Product Image (Strictly Required by Storefront Filter) */}
         {imageUrl ? (
           <img
             src={imageUrl}
@@ -173,7 +173,9 @@ export default function ProductCard({ item, quantity = 1, onQtyChange, onAddToCa
             referrerPolicy="no-referrer"
           />
         ) : (
-          <FishIllustration category={productCategory} name={productName} className="w-20 h-20 xs:w-28 xs:h-28 sm:w-36 sm:h-36 transform group-hover:scale-105 transition-transform duration-500" />
+          <div className="w-full h-full bg-slate-200 flex items-center justify-center">
+             <ImageIcon className="w-10 h-10 text-slate-400 opacity-20" />
+          </div>
         )}
 
         {/* Category Label */}

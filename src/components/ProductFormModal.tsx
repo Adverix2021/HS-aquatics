@@ -515,7 +515,19 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
 
     // Input Validation
     if (!title.trim() || !description.trim() || price === '' || selectedCategories.length === 0 || stockQuantity === '' || allImages.length === 0) {
-      setError('Please fill in all required fields (Name, Description, Price, Categories, Stock, and at least 1 Product Image)');
+      setError('A product image is strictly required. Please upload or link at least one real specimen photo.');
+      setSubmitting(false);
+      return;
+    }
+
+    // Secondary Image Validity Check (No logos or defaults)
+    const hasValidImage = allImages.some(url => 
+      url && !url.toLowerCase().includes('logo') && !url.toLowerCase().includes('default')
+    );
+
+    if (!hasValidImage) {
+      setError('Placeholder images or logos are not permitted. Please provide a unique specimen image.');
+      setSubmitting(false);
       return;
     }
 
@@ -1032,9 +1044,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({ isOpen, onCl
               <div className="flex items-center justify-between">
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700">
-                    Product Images & Gallery <span className="text-red-500">*</span>
+                    Product Images & Gallery <span className="text-red-500">* REQUIRED</span>
                   </label>
-                  <p className="text-[11px] text-slate-500">Upload multiple photos or paste image URLs. The first image will be the primary cover.</p>
+                  <p className="text-[11px] text-slate-500">
+                    At least one real specimen photo is required. The first image will be the primary cover.
+                  </p>
                 </div>
                 {images.length > 0 && (
                   <span className="text-[10px] font-mono text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full font-bold">

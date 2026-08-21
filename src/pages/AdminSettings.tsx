@@ -20,6 +20,7 @@ import {
   syncAllCatalogToFirestore,
   DEFAULT_SHIPPING_POLICY
 } from '../services/settingsService';
+import AdminMigrationTool from '../components/AdminMigrationTool';
 
 // Aggressive cache-busting for Admin Settings view
 export const dynamic = 'force-dynamic';
@@ -341,6 +342,9 @@ export default function AdminSettings() {
                 </button>
               </div>
             </div>
+
+            {/* SECTION 4: Danger Zone - Database Migrations */}
+            <AdminMigrationTool />
 
           </div>
         )}

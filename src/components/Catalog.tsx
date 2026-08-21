@@ -45,9 +45,16 @@ export default function Catalog({ currentSection, onAddToCart }: CatalogProps) {
     setCurrentPage(1);
   }, [currentSection, searchTerm, selectedSubcategory, sortBy]);
 
-  // 1. Filter items based on the active main section
+  // 1. Filter items based on the active main section and image validity
   const sectionItems = useMemo(() => {
     return catalogItems.filter((item) => {
+      // Image validity check: Must have a URL and not be a placeholder/logo
+      const hasValidImage = item.imageUrl && 
+                            !item.imageUrl.toLowerCase().includes('logo') && 
+                            !item.imageUrl.toLowerCase().includes('default');
+      
+      if (!hasValidImage) return false;
+
       const cat = (item.category ?? '').toLowerCase();
       if (currentSection === 'Fish') {
         // Anything that is not shrimps or snails is listed under fish in our inventory

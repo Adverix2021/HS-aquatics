@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { fetchProducts, subscribeProducts, deleteProduct, fetchCategories, createProduct } from '../services/api';
+import { fetchProducts, subscribeProducts, fetchCategories, createProduct } from '../services/api';
 import { Edit2, Trash2, Search, Filter, ChevronLeft, ChevronRight, AlertTriangle, Plus, RefreshCw, Copy, Loader2, CheckCircle2 } from 'lucide-react';
+import { doc, deleteDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 
 interface Product {
   _id: string;
@@ -178,16 +180,29 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
 
   const handleConfirmDelete = async () => {
     if (!confirmDeleteId) return;
+    
+    // Standard window confirmation as requested
+    if (!window.confirm(`Are you sure you want to delete "${confirmDeleteName}"? This action cannot be undone.`)) {
+      setConfirmDeleteId(null);
+      return;
+    }
+
     setDeleting(true);
     setDeleteError(null);
     try {
-      await deleteProduct(confirmDeleteId, confirmDeleteName);
+      // Direct Firestore Deletion (Bypassing API routes for resilience)
+      console.log(`[Firestore] Deleting document: products/${confirmDeleteId}`);
+      await deleteDoc(doc(db, 'products', confirmDeleteId));
+      
+      // Update local state instantly for zero-latency UI feedback
       setProducts((prev) => prev.filter((p) => p._id !== confirmDeleteId && (p as any).id !== confirmDeleteId));
+      
       setConfirmDeleteId(null);
-      // Wait a moment for backend consistency before reloading
-      setTimeout(() => loadProducts(), 500); // reload list
+      setToastMessage(`Product "${confirmDeleteName}" deleted successfully.`);
+      setTimeout(() => setToastMessage(null), 3000);
     } catch (err: any) {
-      setDeleteError(err?.message || err.response?.data?.message || 'Unable to delete product. Please try again.');
+      console.error('[Delete Error]:', err);
+      setDeleteError(err?.message || 'Permission denied or network error. Unable to delete from Firestore.');
     } finally {
       setDeleting(false);
     }
