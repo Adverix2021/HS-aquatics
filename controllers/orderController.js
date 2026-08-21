@@ -1,6 +1,8 @@
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import { processOrderPayment } from '../services/inventoryService.js';
+import { db } from '../src/lib/firebase.ts';
+import { doc, updateDoc } from 'firebase/firestore';
 
 // Fallback in-memory orders if DB is empty or initializing
 let mockOrders = [];
@@ -175,11 +177,27 @@ export const updateOrderStatus = async (req, res) => {
     const { id } = req.params;
     const { status } = req.body;
 
+    // 1. Update MongoDB
     let order = await Order.findById(id);
     if (order) {
       order.fulfillmentStatus = status;
       order.shippingStatus = status;
       await order.save();
+    }
+
+    // 2. Sync with Firestore
+    try {
+      const firestoreRef = doc(db, 'orders', id);
+      await updateDoc(firestoreRef, { 
+        status, 
+        updatedAt: new Date().toISOString() 
+      });
+    } catch (fsErr) {
+      console.warn('[Backend API] Firestore sync notice:', fsErr.message);
+    }
+
+    // 3. Update local/mock memory
+    if (order) {
       return res.json({ success: true, order });
     }
 

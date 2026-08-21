@@ -901,11 +901,11 @@ export const fetchOrders = async () => {
 
 export const updateOrderStatus = async (orderId: string, status: string) => {
   try {
-    const response = await api.put(`/admin/orders/${orderId}/status`, { status });
+    const response = await api.patch(`/admin/orders/${orderId}/status`, { status });
     return response.data;
   } catch (err: any) {
     try {
-      const response = await api.put(`/orders/${orderId}/status`, { status });
+      const response = await api.patch(`/orders/${orderId}/status`, { status });
       return response.data;
     } catch (secondErr: any) {
       if (err.response?.status === 404 || !err.response) {

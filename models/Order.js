@@ -120,12 +120,12 @@ const orderSchema = new mongoose.Schema(
     },
     fulfillmentStatus: {
       type: String,
-      enum: ['Unfulfilled', 'Fulfilled', 'PartiallyFulfilled', 'Canceled', 'Processing', 'Shipped', 'Delivered'],
+      enum: ['Unfulfilled', 'Fulfilled', 'PartiallyFulfilled', 'Canceled', 'Cancelled', 'Processing', 'Shipped', 'Delivered'],
       default: 'Unfulfilled'
     },
     shippingStatus: {
       type: String,
-      enum: ['Processing', 'Shipped', 'Delivered', 'Unfulfilled', 'Fulfilled', 'Canceled'],
+      enum: ['Processing', 'Shipped', 'Delivered', 'Unfulfilled', 'Fulfilled', 'Canceled', 'Cancelled'],
       default: 'Processing'
     },
     shippingAddress: {
