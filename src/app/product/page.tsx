@@ -154,11 +154,13 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
 
   // Unified Bulk Offer Calculations (used synchronously by both the Green Tag and the Yellow Promo Box)
   const bulkOfferData = React.useMemo(() => {
+    const activePrice = hasOfferPrice && offerPriceNum !== null ? offerPriceNum : productData.price;
+
     // 1. Explicit bulkPricing object (e.g. { quantity: 12, price: 850 })
     if (productData.bulkPricing && productData.bulkPricing.quantity > 0 && productData.bulkPricing.price > 0) {
       const bulkQuantity = Number(productData.bulkPricing.quantity);
       const finalBulkPrice = Number(productData.bulkPricing.price);
-      const baseUnitPrice = productData.price;
+      const baseUnitPrice = activePrice;
       const totalBasePrice = baseUnitPrice * bulkQuantity;
       const totalSavings = Math.max(0, totalBasePrice - finalBulkPrice);
       const unitBulkPrice = finalBulkPrice / bulkQuantity;
@@ -176,7 +178,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
     // 2. Dynamic flat or percentage bulk discount
     if (productData.hasBulkDiscount) {
       const bulkQuantity = productData.bulkQuantity && Number(productData.bulkQuantity) > 0 ? Number(productData.bulkQuantity) : 12;
-      const baseUnitPrice = productData.price;
+      const baseUnitPrice = activePrice;
       let flatDiscount = 0;
 
       if (productData.discountAmount !== undefined && productData.discountAmount !== null && Number(productData.discountAmount) > 0) {
@@ -205,7 +207,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
     }
 
     return null;
-  }, [productData]);
+  }, [productData, hasOfferPrice, offerPriceNum]);
 
   const availableSizes: string[] = React.useMemo(() => {
     return parseAvailableSizes(productData.sizes, productData.category, productData.name);
@@ -577,7 +579,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                   (() => {
                     const isBulkActive = quantity >= bulkOfferData.bulkQuantity;
                     const calculatedTotal = calculateBulkPrice(productData, quantity);
-                    const originalTotal = productData.price * quantity;
+                    const originalTotal = bulkOfferData.baseUnitPrice * quantity;
                     const currentSavings = isBulkActive 
                       ? Math.max(bulkOfferData.totalSavings, originalTotal - calculatedTotal)
                       : bulkOfferData.totalSavings;
