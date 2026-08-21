@@ -173,16 +173,24 @@ export const updateFulfillmentStatus = async (req, res) => {
 };
 
 export const updateOrderStatus = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { status } = req.body;
+  const { id } = req.params;
+  const { status } = req.body;
 
+  console.log(`[API] Processing status update for Order: ${id} -> ${status} (${req.method})`);
+
+  if (!id || !status) {
+    return res.status(400).json({ success: false, message: 'Order ID and status are required.' });
+  }
+
+  try {
     // 1. Update MongoDB
     let order = await Order.findById(id);
     if (order) {
       order.fulfillmentStatus = status;
       order.shippingStatus = status;
       await order.save();
+    } else {
+      console.warn(`[API] Order ${id} not found in MongoDB, proceeding with Firestore-only update or mock check.`);
     }
 
     // 2. Sync with Firestore
@@ -192,15 +200,13 @@ export const updateOrderStatus = async (req, res) => {
         status, 
         updatedAt: new Date().toISOString() 
       });
+      console.log(`[API] Firestore sync successful for Order: ${id}`);
     } catch (fsErr) {
-      console.warn('[Backend API] Firestore sync notice:', fsErr.message);
+      console.warn(`[API] Firestore sync failed for Order: ${id}:`, fsErr.message);
+      // We don't fail the whole request if Firestore sync fails, as the primary DB (MongoDB) or mock might have succeeded
     }
 
     // 3. Update local/mock memory
-    if (order) {
-      return res.json({ success: true, order });
-    }
-
     const orderIndex = mockOrders.findIndex((o) => o.id === id || o._id === id);
     if (orderIndex !== -1) {
       mockOrders[orderIndex].status = status;
@@ -210,10 +216,16 @@ export const updateOrderStatus = async (req, res) => {
       return res.json({ success: true, order: mockOrders[orderIndex] });
     }
 
+    if (order) {
+      return res.json({ success: true, order });
+    }
+
+    // Fallback if it was a totally new record (unlikely in status update but for robustness)
     const newOrder = { id, status, fulfillmentStatus: status, shippingStatus: status, updatedAt: new Date().toISOString() };
     mockOrders.unshift(newOrder);
     res.json({ success: true, order: newOrder });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to update order status.' });
+    console.error(`[API ERROR] Failed to update order ${id}:`, error);
+    res.status(500).json({ success: false, message: `Failed to update order status: ${error.message}` });
   }
 };
