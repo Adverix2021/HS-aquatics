@@ -192,6 +192,41 @@ export const AdminOrderDetails: React.FC<AdminOrderDetailsProps> = ({ order, onO
     }
   };
 
+  const handleCancelOrder = async () => {
+    if (!window.confirm('Are you sure you want to cancel this order? This action will set the status to "Cancelled".')) return;
+    
+    setUpdating(true);
+    try {
+      const newStatus = 'Cancelled';
+      
+      // 1. Update in Firestore
+      const orderRef = doc(db, 'orders', currentOrder.id);
+      await updateDoc(orderRef, { 
+        status: newStatus, 
+        updatedAt: new Date().toISOString() 
+      });
+
+      // 2. Call backend API for synchronization
+      try {
+        await updateOrderStatus(currentOrder.id, newStatus);
+      } catch (apiErr) {
+        console.warn('API status sync failed during cancellation:', apiErr);
+      }
+
+      // 3. Update local state
+      const updated = { ...currentOrder, status: newStatus };
+      setCurrentOrder(updated);
+      if (onOrderUpdated) onOrderUpdated(updated);
+      
+      showToastMsg('Order successfully cancelled.');
+    } catch (err: any) {
+      console.error('Cancellation Error:', err);
+      alert(`Failed to cancel order: ${err.message || 'Unknown error'}`);
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden space-y-0">
       
@@ -325,19 +360,34 @@ export const AdminOrderDetails: React.FC<AdminOrderDetailsProps> = ({ order, onO
               <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
                 Order Fulfillment Stage:
               </label>
-              <select
-                value={currentOrder.status || 'Pending Verification'}
-                onChange={(e) => handleStatusUpdate(e.target.value)}
-                disabled={updating}
-                className="w-full pl-3 pr-8 py-2 text-xs font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer disabled:opacity-50 appearance-none"
-              >
-                {ORDER_STATUSES.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 bottom-2.5 pointer-events-none" />
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <select
+                    value={currentOrder.status || 'Pending Verification'}
+                    onChange={(e) => handleStatusUpdate(e.target.value)}
+                    disabled={updating}
+                    className="w-full pl-3 pr-8 py-2 text-xs font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer disabled:opacity-50 appearance-none"
+                  >
+                    {ORDER_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 bottom-2.5 pointer-events-none" />
+                </div>
+                
+                {currentOrder.status !== 'Cancelled' && (
+                  <button
+                    onClick={handleCancelOrder}
+                    disabled={updating}
+                    className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl transition-colors cursor-pointer disabled:opacity-50 group"
+                    title="Cancel Order"
+                  >
+                    <XCircle className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
             </div>
 
             {currentOrder.utrNumber && (
@@ -358,13 +408,15 @@ export const AdminOrderDetails: React.FC<AdminOrderDetailsProps> = ({ order, onO
           </span>
           <div className="divide-y divide-slate-200/60">
             {currentOrder.items.map((item, idx) => {
+              const unitPrice = (item as any).finalPrice !== undefined 
+                ? Number((item as any).finalPrice) 
+                : ((item as any).offerPrice !== undefined && Number((item as any).offerPrice) > 0
+                    ? Number((item as any).offerPrice)
+                    : Number(item.price || 0));
+              
               const lineTotal = (item as any).totalPrice !== undefined
                 ? Number((item as any).totalPrice)
-                : ((item as any).finalPrice !== undefined
-                    ? Number((item as any).finalPrice) * (item.quantity || 1)
-                    : ((item as any).discount !== undefined
-                        ? Math.max(0, (item.price || 0) - Number((item as any).discount)) * (item.quantity || 1)
-                        : ((item.price || 0) * (item.quantity || 1))));
+                : unitPrice * (item.quantity || 1);
 
               return (
                 <div key={idx} className="py-2 flex items-center justify-between text-xs">
@@ -380,7 +432,7 @@ export const AdminOrderDetails: React.FC<AdminOrderDetailsProps> = ({ order, onO
                     <div>
                       <p className="font-semibold text-slate-800">{item.title || item.name || 'Aquatic Specimen'}</p>
                       <p className="text-[10px] text-slate-400">
-                        Qty: {item.quantity}
+                        ₹{unitPrice.toFixed(2)} x {item.quantity}
                         {(() => {
                           const s = (item as any).size || (item as any).selectedSize;
                           const sStr = typeof s === 'object' && s !== null ? (s.size || s.name || s.label || '') : (s ? String(s) : '');

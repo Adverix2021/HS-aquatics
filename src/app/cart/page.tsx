@@ -71,9 +71,6 @@ export default function CartPage() {
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
   const [zip, setZip] = useState('');
-  const [cardNumber, setCardNumber] = useState('');
-  const [expiry, setExpiry] = useState('');
-  const [cvc, setCvc] = useState('');
   
   // Transaction results
   const [isProcessing, setIsProcessing] = useState(false);
@@ -139,8 +136,8 @@ export default function CartPage() {
     if (cartItems.length === 0) return;
 
     // Simple validation
-    if (!email || !phone || !address || !cardNumber) {
-      alert('Please fill out all mandatory shipping and billing fields.');
+    if (!email || !phone || !address) {
+      alert('Please fill out all mandatory shipping fields.');
       return;
     }
 
@@ -148,89 +145,83 @@ export default function CartPage() {
     setReceipt(null);
 
     // Step 1: Secure Connection Check
-    setProcessingStatus('Verifying secure connection...');
-    await new Promise(r => setTimeout(r, 400));
+    setProcessingStatus('Registering order details...');
+    await new Promise(r => setTimeout(r, 600));
 
     // Step 2: Validate fields
-    setProcessingStatus('Validating billing information...');
-    await new Promise(r => setTimeout(r, 400));
+    setProcessingStatus('Verifying shipping zone...');
+    await new Promise(r => setTimeout(r, 600));
 
-    // Step 3: Encrypt credentials
-    setProcessingStatus('Encrypting credentials...');
-    await new Promise(r => setTimeout(r, 400));
-
-    // Step 4: Dispatch to payment gateway
-    setProcessingStatus('Processing payment with gateway...');
+    // Step 3: Dispatch to backend
+    setProcessingStatus('Finalizing order...');
     try {
-      const response = await processPayment(grandTotal, 'tok_secure_online_99');
-      
-      if (response.success) {
-        const generatedOrderId = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
-        const orderData = {
-          orderId: generatedOrderId,
-          status: 'Confirmed',
-          shippingStatus: 'Pending Quote',
-          paymentMethod: 'Card / Online Gateway',
-          transactionId: response.transactionId || generatedOrderId,
-          customer: {
-            name: fullName || email.split('@')[0] || 'Valued Customer',
-            email,
-            phone,
-            address,
-            city,
-            state,
-            pincode: zip
-          },
-          shippingAddress: `${address}${city ? `, ${city}` : ''}${state ? `, ${state}` : ''}${zip ? ` - ${zip}` : ''}`,
-          items: cartItems.map((c) => ({
+      const generatedOrderId = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+      const orderData = {
+        orderId: generatedOrderId,
+        status: 'Pending Verification',
+        shippingStatus: 'Pending Quote',
+        paymentMethod: 'Manual / WhatsApp Verification',
+        transactionId: generatedOrderId,
+        customer: {
+          name: fullName || email.split('@')[0] || 'Valued Customer',
+          email,
+          phone,
+          address,
+          city,
+          state,
+          pincode: zip
+        },
+        shippingAddress: `${address}${city ? `, ${city}` : ''}${state ? `, ${state}` : ''}${zip ? ` - ${zip}` : ''}`,
+        items: cartItems.map((c) => {
+          const lineActualTotal = calculateBulkPrice(c.item, c.quantity, globalBulkDiscountsEnabled);
+          const unitPricePaid = c.quantity > 0 ? lineActualTotal / c.quantity : c.item.price;
+          
+          return {
             id: c.item.id,
             title: c.item.title || c.item.name || 'Aquatic Specimen',
             name: c.item.name,
-            price: c.item.price,
+            price: unitPricePaid, // Correctly record the actual price paid per unit
+            originalPrice: c.item.price,
             quantity: c.quantity,
             imageUrl: c.item.imageUrl || (c.item as any).image || '',
             size: c.selectedSize || c.size || c.item.selectedSize || c.item.size || undefined
-          })),
-          totalPrice: grandTotal,
-          totalAmount: grandTotal,
-          total: grandTotal,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        };
+          };
+        }),
+        totalPrice: grandTotal,
+        totalAmount: grandTotal,
+        total: grandTotal,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
 
-        // 1. Write to Firestore orders collection
-        try {
-          const docRef = doc(db, 'orders', generatedOrderId);
-          await setDoc(docRef, orderData);
-        } catch (fsErr) {
-          console.warn('Firestore doc write fallback via addDoc:', fsErr);
-          await addDoc(collection(db, 'orders'), orderData);
-        }
+      // 1. Write to Firestore orders collection
+      const docRef = doc(db, 'orders', generatedOrderId);
+      await setDoc(docRef, orderData);
 
-        // 2. Track analytics batch sales
-        recordOrderSalesBatch(
-          cartItems.map((c) => ({
-            id: c.item.id,
-            productId: c.item.id,
-            quantity: c.quantity || 1
-          }))
-        );
+      // 2. Track analytics
+      recordOrderSalesBatch(
+        cartItems.map((c) => ({
+          id: c.item.id,
+          productId: c.item.id,
+          quantity: c.quantity || 1
+        }))
+      );
 
-        // 3. Record coupon redemption
+      // 3. Record coupon redemption
+      if (appliedCoupon) {
         try {
           await recordCouponRedemption();
         } catch (couponErr) {
           console.warn('Coupon redemption error:', couponErr);
         }
-
-        setCompletedOrder(orderData);
-        setReceipt(response);
-        clearCart();
-      } else {
-        setReceipt(response);
       }
+
+      setCompletedOrder(orderData);
+      setReceipt({ success: true });
+      clearCart();
     } catch (err: any) {
-      setReceipt({ success: false, error: 'Internal payment gateway error.' });
+      console.error('Checkout Error:', err);
+      setReceipt({ success: false, error: 'Failed to process order. Please try again.' });
     } finally {
       setIsProcessing(false);
       setProcessingStatus('');
@@ -691,85 +682,30 @@ export default function CartPage() {
                     </div>
                   </div>
 
-                  {/* Payment Card Section */}
-                  <div className="space-y-3 pt-2">
-                    <h4 className="text-[10px] font-display uppercase tracking-widest text-slate-500 font-bold border-l-2 border-blue-600 pl-2">
-                      2. Payment Details
-                    </h4>
-
-                    <div className="space-y-1">
-                      <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold flex justify-between">
-                        <span>Card Number</span>
-                        <span className="text-slate-400 italic font-mono normal-case">16 digits</span>
-                      </label>
-                      <div className="relative">
-                        <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                        <input
-                          type="text"
-                          required
-                          value={cardNumber}
-                          onChange={(e) => setCardNumber(e.target.value.replace(/\D/g, '').substring(0, 16))}
-                          placeholder="4111 2222 3333 4444"
-                          className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 pl-10 pr-3 outline-none text-slate-800 transition-all font-mono"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-1">
-                        <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Expiration</label>
-                        <input
-                          type="text"
-                          required
-                          value={expiry}
-                          onChange={(e) => setExpiry(e.target.value.substring(0, 5))}
-                          placeholder="MM/YY"
-                          className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all font-mono"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Security Code</label>
-                        <input
-                          type="password"
-                          required
-                          value={cvc}
-                          onChange={(e) => setCvc(e.target.value.replace(/\D/g, '').substring(0, 4))}
-                          placeholder="CVC"
-                          className="w-full bg-white border border-slate-200 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20 rounded-xl py-2 px-3 outline-none text-slate-800 transition-all font-mono"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Error receipt state from previous attempt */}
-                  {receipt && !receipt.success && (
-                    <div className="bg-red-50 border border-red-100 rounded-xl p-3 flex items-start gap-2 text-red-600 font-medium">
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
-                      <div className="text-[10px]">
-                        <strong>Transaction Terminated:</strong> {receipt.error}
-                      </div>
-                    </div>
-                  )}
-
                   {/* Submit Button */}
-                  <AnimatedButton
-                    type="submit"
-                    disabled={isProcessing}
-                    variant="primary"
-                    className="w-full bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 shadow-[0_4px_12px_rgba(16,185,129,0.15)] py-3"
-                  >
-                    {isProcessing ? (
-                      <>
-                        <RefreshCw className="w-4 h-4 animate-spin text-white" />
-                        <span>{processingStatus || 'Securing Tunnel...'}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Lock className="w-3.5 h-3.5 text-white" />
-                        <span>Pay Now (₹{grandTotal.toFixed(2)})</span>
-                      </>
-                    )}
-                  </AnimatedButton>
+                  <div className="pt-2">
+                    <p className="text-[10px] text-slate-400 mb-3 text-center">
+                      Orders placed via this form require manual payment verification on WhatsApp.
+                    </p>
+                    <AnimatedButton
+                      type="submit"
+                      disabled={isProcessing}
+                      variant="primary"
+                      className="w-full bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 shadow-md py-3"
+                    >
+                      {isProcessing ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 animate-spin text-white" />
+                          <span>{processingStatus || 'Securing Tunnel...'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <ShoppingBag className="w-3.5 h-3.5 text-white" />
+                          <span>Confirm Order & Verify on WhatsApp</span>
+                        </>
+                      )}
+                    </AnimatedButton>
+                  </div>
                 </form>
               </motion.div>
             )}

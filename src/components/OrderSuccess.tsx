@@ -118,13 +118,15 @@ export const OrderSuccess: React.FC<OrderSuccessProps> = ({
             <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Ordered Specimen(s)</span>
             <div className="divide-y divide-slate-200/60 bg-white rounded-xl border border-slate-200/80 p-3">
               {items.map((item, idx) => {
+                const unitPrice = item.finalPrice !== undefined 
+                  ? Number(item.finalPrice) 
+                  : (item.offerPrice !== undefined && Number(item.offerPrice) > 0
+                      ? Number(item.offerPrice)
+                      : Number(item.price || 0));
+
                 const lineTotal = item.totalPrice !== undefined
                   ? Number(item.totalPrice)
-                  : (item.finalPrice !== undefined
-                      ? Number(item.finalPrice) * (item.quantity || 1)
-                      : (item.discount !== undefined
-                          ? Math.max(0, (item.price || 0) - Number(item.discount)) * (item.quantity || 1)
-                          : calculateBulkPrice(item as any, item.quantity || 1)));
+                  : unitPrice * (item.quantity || 1);
 
                 return (
                   <div key={idx} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between text-xs">
@@ -140,7 +142,7 @@ export const OrderSuccess: React.FC<OrderSuccessProps> = ({
                       <div>
                         <p className="font-semibold text-slate-800">{item.title || item.name}</p>
                         <p className="text-[10px] text-slate-400">
-                          Qty: {item.quantity}
+                          ₹{unitPrice.toFixed(2)} x {item.quantity}
                           {(() => {
                             const s = (item as any).size || (item as any).selectedSize;
                             const sStr = typeof s === 'object' && s !== null ? (s.size || s.name || s.label || '') : (s ? String(s) : '');
