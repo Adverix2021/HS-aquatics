@@ -146,68 +146,20 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
     setQuantity((prev) => Math.min(maxStock, Math.max(1, prev + delta)));
   };
 
-  const offerPriceNum = typeof productData.offerPrice === 'number'
-    ? productData.offerPrice
-    : (typeof productData.offerPrice === 'string' && (productData.offerPrice as string) !== '' && !isNaN(Number(productData.offerPrice)) ? Number(productData.offerPrice) : null);
+  const product = productData;
+  const originalPrice = Number(product?.price) || Number((product as any)?.originalPrice) || 0;
+  const offerPrice = Number(product?.offerPrice) || 0;
+  const bulkThreshold = Number(product?.bulkQuantity) || Number((product as any)?.bulkPricing?.quantity) || 0;
+  const discountAmount = Number(product?.discountAmount) || Number((product as any)?.bulkDiscountAmount) || 0;
+  const hasOffer = offerPrice > 0 && offerPrice < originalPrice;
+  const activePrice = hasOffer ? offerPrice : originalPrice;
 
-  const hasOfferPrice = offerPriceNum !== null && offerPriceNum > 0 && offerPriceNum < productData.price;
+  // Bulk Math Execution
+  const hasBulkDiscount = (Boolean(product?.hasBulkDiscount) || Boolean((product as any)?.bulkPricing)) && bulkThreshold > 0 && discountAmount > 0;
+  const bulkUnitPrice = activePrice - discountAmount;
+  const totalBulkPrice = bulkUnitPrice * bulkThreshold;
+  const totalSavings = (activePrice * bulkThreshold) - totalBulkPrice;
 
-  // Unified Bulk Offer Calculations (used synchronously by both the Green Tag and the Yellow Promo Box)
-  const bulkOfferData = React.useMemo(() => {
-    const activePrice = hasOfferPrice && offerPriceNum !== null ? offerPriceNum : productData.price;
-
-    // 1. Explicit bulkPricing object (e.g. { quantity: 12, price: 850 })
-    if (productData.bulkPricing && productData.bulkPricing.quantity > 0 && productData.bulkPricing.price > 0) {
-      const bulkQuantity = Number(productData.bulkPricing.quantity);
-      const finalBulkPrice = Number(productData.bulkPricing.price);
-      const baseUnitPrice = activePrice;
-      const totalBasePrice = baseUnitPrice * bulkQuantity;
-      const totalSavings = Math.max(0, totalBasePrice - finalBulkPrice);
-      const unitBulkPrice = finalBulkPrice / bulkQuantity;
-
-      return {
-        bulkQuantity,
-        finalBulkPrice,
-        unitBulkPrice,
-        baseUnitPrice,
-        totalBasePrice,
-        totalSavings,
-      };
-    }
-
-    // 2. Dynamic flat or percentage bulk discount
-    if (productData.hasBulkDiscount) {
-      const bulkQuantity = productData.bulkQuantity && Number(productData.bulkQuantity) > 0 ? Number(productData.bulkQuantity) : 12;
-      const baseUnitPrice = activePrice;
-      let flatDiscount = 0;
-
-      if (productData.discountAmount !== undefined && productData.discountAmount !== null && Number(productData.discountAmount) > 0) {
-        flatDiscount = Number(productData.discountAmount);
-      } else if (productData.bulkDiscountAmount !== undefined && productData.bulkDiscountAmount !== null && Number(productData.bulkDiscountAmount) > 0) {
-        flatDiscount = Number(productData.bulkDiscountAmount);
-      } else if (productData.bulkDiscountPercentage && Number(productData.bulkDiscountPercentage) > 0) {
-        flatDiscount = Math.round((baseUnitPrice * Number(productData.bulkDiscountPercentage)) / 100);
-      }
-
-      if (flatDiscount > 0) {
-        const unitBulkPrice = Math.max(0, baseUnitPrice - flatDiscount);
-        const finalBulkPrice = bulkQuantity * unitBulkPrice;
-        const totalBasePrice = baseUnitPrice * bulkQuantity;
-        const totalSavings = Math.max(0, totalBasePrice - finalBulkPrice);
-
-        return {
-          bulkQuantity,
-          finalBulkPrice,
-          unitBulkPrice,
-          baseUnitPrice,
-          totalBasePrice,
-          totalSavings,
-        };
-      }
-    }
-
-    return null;
-  }, [productData, hasOfferPrice, offerPriceNum]);
 
   const availableSizes: string[] = React.useMemo(() => {
     return parseAvailableSizes(productData.sizes, productData.category, productData.name);
@@ -232,7 +184,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
     const payloadItem: CatalogItem = {
       ...productData,
       selectedSize: selectedSize || undefined,
-      offerPrice: hasOfferPrice ? offerPriceNum : productData.offerPrice
+      offerPrice: hasOffer ? offerPrice : productData.offerPrice
     };
     onAddToCart(payloadItem, quantity);
   };
@@ -249,7 +201,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
     const payloadItem: CatalogItem = {
       ...productData,
       selectedSize: selectedSize || undefined,
-      offerPrice: hasOfferPrice ? offerPriceNum : productData.offerPrice
+      offerPrice: hasOffer ? offerPrice : productData.offerPrice
     };
     onAddToCart(payloadItem, quantity);
     setTimeout(() => {
@@ -443,36 +395,30 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
 
             {/* Pricing Section */}
             <div className="border-t border-b border-slate-100 py-5 mb-6 flex flex-col gap-2 bg-slate-50/30 p-4 rounded-xl">
-              {hasOfferPrice ? (
-                (() => {
-                  const discountAmountOff = Math.max(0, productData.price - (offerPriceNum as number));
-                  return (
-                    <div className="flex flex-col gap-1" id={`pdp-price-${productData.id}`}>
-                      <div className="flex items-center gap-3 flex-wrap">
-                        <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest">Special Price:</span>
-                        <span className="text-3xl font-serif font-bold text-blue-600">₹{offerPriceNum}</span>
-                        <span className="text-lg text-slate-400 line-through font-medium">₹{productData.price}</span>
-                        <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md font-mono">
-                          ₹{discountAmountOff} OFF
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })()
+              {hasOffer ? (
+                <div className="flex flex-col gap-1" id={`pdp-price-${productData._id || (productData as any).id}`}>
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest">Special Price:</span>
+                    <span className="text-3xl font-serif font-bold text-blue-600">₹{offerPrice}</span>
+                    <span className="text-lg text-slate-400 line-through font-medium">₹{originalPrice}</span>
+                    <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md font-mono">
+                      ₹{originalPrice - offerPrice} OFF
+                    </span>
+                  </div>
+                </div>
               ) : (
-                <div className="flex items-baseline gap-2" id={`pdp-price-${productData.id}`}>
-                  <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest">Single Unit:</span>
-                  <span className="text-3xl font-serif font-bold text-[#0F172A]">₹{productData.price}</span>
-                  <span className="text-xs text-slate-500 font-mono">INR</span>
+                <div className="flex items-baseline gap-2" id={`pdp-price-${productData._id || (productData as any).id}`}>
+                  <span className="text-[10px] font-display text-slate-400 uppercase tracking-widest">Price:</span>
+                  <span className="text-3xl font-serif font-bold text-[#0F172A]">₹{originalPrice}</span>
                 </div>
               )}
               
               {/* Bulk Pricing Display */}
-              {bulkOfferData && bulkOfferData.totalSavings > 0 && (
+              {hasBulkDiscount && (
                 <div className="mt-2 text-xs text-[#0A5F73] font-semibold flex items-center gap-2">
                   <Tag className="w-4 h-4 text-[#0A5F73]" />
                   <span>
-                    Bulk Offer: Get {bulkOfferData.bulkQuantity} pcs for just ₹{bulkOfferData.finalBulkPrice} (Save ₹{bulkOfferData.totalSavings}!)
+                    Bulk Offer: Get {bulkThreshold} pcs for just ₹{totalBulkPrice} (Save ₹{totalSavings}!)
                   </span>
                 </div>
               )}
@@ -575,19 +521,19 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                 </div>
 
                 {/* Unified Buy in Bulk Upsell Trigger Box */}
-                {bulkOfferData && bulkOfferData.totalSavings > 0 && (
+                {hasBulkDiscount && (
                   (() => {
-                    const isBulkActive = quantity >= bulkOfferData.bulkQuantity;
+                    const isBulkActive = quantity >= bulkThreshold;
                     const calculatedTotal = calculateBulkPrice(productData, quantity);
-                    const originalTotal = bulkOfferData.baseUnitPrice * quantity;
+                    const originalTotal = activePrice * quantity;
                     const currentSavings = isBulkActive 
-                      ? Math.max(bulkOfferData.totalSavings, originalTotal - calculatedTotal)
-                      : bulkOfferData.totalSavings;
+                      ? Math.max(totalSavings, originalTotal - calculatedTotal)
+                      : totalSavings;
 
                     return (
                       <button
                         type="button"
-                        onClick={() => setQuantity(bulkOfferData.bulkQuantity)}
+                        onClick={() => setQuantity(bulkThreshold)}
                         className={`w-full py-3 px-4 rounded-xl border-2 border-dashed font-bold text-xs sm:text-sm transition-all duration-200 cursor-pointer flex items-center justify-between gap-2 shadow-sm ${
                           isBulkActive
                             ? 'bg-emerald-100 border-emerald-500 text-emerald-900 ring-2 ring-emerald-500/20'
@@ -597,7 +543,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                         <div className="flex items-center gap-2">
                           <Sparkles className="w-4 h-4 text-amber-600 shrink-0 animate-pulse" />
                           <span>
-                            🔥 Buy {bulkOfferData.bulkQuantity}+ units for ₹{bulkOfferData.finalBulkPrice}
+                            🔥 Buy {bulkThreshold}+ units for ₹{totalBulkPrice}
                           </span>
                         </div>
                         {isBulkActive ? (
@@ -606,7 +552,7 @@ export default function ProductPage({ item, onBack, onAddToCart }: ProductPagePr
                           </span>
                         ) : (
                           <span className="text-[10px] bg-amber-200 text-amber-900 font-mono px-2 py-0.5 rounded-md font-bold">
-                            Save ₹{bulkOfferData.totalSavings}
+                            Save ₹{totalSavings}
                           </span>
                         )}
                       </button>
