@@ -66,7 +66,6 @@ app.use('/api/categories', categoryRoutes);
 // Explicitly mount order routes before Vite middleware
 app.use('/api/orders', orderRoutes);
 app.use('/api/admin/orders', orderRoutes);
-app.use('/api/admin/orders/status', orderRoutes);
 
 app.get('/api/admin/sales-analytics', getSalesAnalytics);
 

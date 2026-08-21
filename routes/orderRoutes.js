@@ -15,11 +15,13 @@ router.get('/', getOrders);
 router.get('/orders', getOrders);
 router.post('/', createOrder);
 
-// Order Status Update Routes - Support both PATCH and PUT
+// Order Status Update Routes - Support POST, PATCH and PUT
+router.post('/:id/status', updateOrderStatus);
 router.put('/:id/status', updateOrderStatus);
 router.patch('/:id/status', updateOrderStatus);
 
 // Support nested paths just in case
+router.post('/orders/:id/status', updateOrderStatus);
 router.put('/orders/:id/status', updateOrderStatus);
 router.patch('/orders/:id/status', updateOrderStatus);
 

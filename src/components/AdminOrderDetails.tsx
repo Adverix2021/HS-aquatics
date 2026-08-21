@@ -154,18 +154,28 @@ export const AdminOrderDetails: React.FC<AdminOrderDetailsProps> = ({ order, onO
   const handleStatusUpdate = async (newStatus: string) => {
     setUpdating(true);
     try {
-      try {
-        const ref = doc(db, 'orders', currentOrder.id);
-        await updateDoc(ref, { status: newStatus, updatedAt: new Date().toISOString() });
-      } catch (e) {
-        console.warn('Firestore update fallback API call', e);
-      }
-      await updateOrderStatus(currentOrder.id, newStatus);
+      // 1. Direct Firestore Update (Primary & Resilient)
+      const ref = doc(db, 'orders', currentOrder.id);
+      await updateDoc(ref, { 
+        status: newStatus, 
+        updatedAt: new Date().toISOString() 
+      });
+
+      // 2. Local State Update
       const updated = { ...currentOrder, status: newStatus };
       setCurrentOrder(updated);
       if (onOrderUpdated) onOrderUpdated(updated);
       showToastMsg(`Order stage updated to "${newStatus}"`);
+
+      // 3. Backend API Sync (Secondary / Non-blocking if 405/404)
+      try {
+        await updateOrderStatus(currentOrder.id, newStatus);
+      } catch (apiErr: any) {
+        console.warn('Backend status sync notice:', apiErr.message);
+        // We don't throw here because Firestore update succeeded
+      }
     } catch (err: any) {
+      console.error('Status Update Error:', err);
       alert(`Failed to update status: ${err.message}`);
     } finally {
       setUpdating(false);
