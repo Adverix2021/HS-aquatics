@@ -194,7 +194,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
       console.log(`[Firestore] Deleting document: products/${confirmDeleteId}`);
       await deleteDoc(doc(db, 'products', confirmDeleteId));
       
-      // Update local state instantly for zero-latency UI feedback
+      // Update local state only after successful deletion as requested
       setProducts((prev) => prev.filter((p) => p._id !== confirmDeleteId && (p as any).id !== confirmDeleteId));
       
       setConfirmDeleteId(null);
@@ -202,7 +202,10 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEditProduct, onAdd
       setTimeout(() => setToastMessage(null), 3000);
     } catch (err: any) {
       console.error('[Delete Error]:', err);
-      setDeleteError(err?.message || 'Permission denied or network error. Unable to delete from Firestore.');
+      const errorMsg = err?.message || 'Permission denied or network error. Unable to delete from Firestore.';
+      setDeleteError(errorMsg);
+      // Explicit window.alert for fatal deletion failures as requested
+      window.alert(`CRITICAL: Deletion Failed - ${errorMsg}`);
     } finally {
       setDeleting(false);
     }

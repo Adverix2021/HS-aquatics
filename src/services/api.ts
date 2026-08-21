@@ -412,68 +412,91 @@ export const subscribeProducts = (
     return () => {};
   }
 
-  try {
-    // Audit: Query the full collection without any truncating limit clauses to pull all active inventory
-    const colRef = collection(db, 'products');
-    return onSnapshot(
-      colRef,
-      (snapshot) => {
-        const rawDocs: any[] = snapshot.docs.map(d => ({ _id: d.id, id: d.id, ...d.data() }));
+  let rawDocs: any[] = [];
+  let deletedIds = new Set<string>();
 
-        // Map Firestore documents for rapid lookup
-        const fsMap = new Map<string, any>();
-        rawDocs.forEach(d => {
-          if (d.id) fsMap.set(d.id, d);
-          if (d._id) fsMap.set(d._id, d);
-          if (d.title) fsMap.set(String(d.title).toLowerCase(), d);
-          if (d.name) fsMap.set(String(d.name).toLowerCase(), d);
-        });
+  const processAndEmit = () => {
+    // Map Firestore documents for rapid lookup
+    const fsMap = new Map<string, any>();
+    rawDocs.forEach(d => {
+      if (d.id) fsMap.set(d.id, d);
+      if (d._id) fsMap.set(d._id, d);
+      if (d.title) fsMap.set(String(d.title).toLowerCase(), d);
+      if (d.name) fsMap.set(String(d.name).toLowerCase(), d);
+    });
 
-        // 1. Merge PROCESSED_CATALOG items with any live Firestore updates
-        const mergedList: any[] = [];
-        const processedIds = new Set<string>();
+    // 1. Merge PROCESSED_CATALOG items with any live Firestore updates
+    const mergedList: any[] = [];
+    const processedIds = new Set<string>();
 
-        PROCESSED_CATALOG.forEach(staticItem => {
-          const staticId = staticItem.id;
-          const match = fsMap.get(staticId) || fsMap.get(String(staticItem.name).toLowerCase());
-          if (match) {
-            processedIds.add(match.id || match._id);
-            if (!match._deleted && !match.isDeleted) {
-              mergedList.push({ ...staticItem, ...match });
-            }
-          } else {
-            mergedList.push(staticItem);
-          }
-        });
+    PROCESSED_CATALOG.forEach(staticItem => {
+      const staticId = staticItem.id;
+      const titleKey = String(staticItem.name).toLowerCase();
+      const sanitizedTitleKey = titleKey.replace(/[^a-z0-9]/g, '_');
+      
+      // Skip if marked as deleted in tracking collection (using both raw title and sanitized key)
+      if (deletedIds.has(staticId) || deletedIds.has(titleKey) || deletedIds.has(sanitizedTitleKey)) {
+        return;
+      }
 
-        // 2. Append newly added Firestore-only inventory items
-        rawDocs.forEach(doc => {
-          const docId = doc.id || doc._id;
-          if (docId && !processedIds.has(docId) && !doc._deleted && !doc.isDeleted) {
-            mergedList.push(doc);
-          }
-        });
-
-        // 3. Apply Data Normalization Layer & strict Junk Filter
-        const normalized = filterAndNormalizeProducts(mergedList.length > 0 ? mergedList : rawDocs);
-
-        if (normalized.length > 0) {
-          onData({ products: normalized, totalPages: 1, totalCount: normalized.length });
-        } else {
-          onData({ products: fallbackList, totalPages: 1, totalCount: fallbackList.length });
+      const match = fsMap.get(staticId) || fsMap.get(titleKey);
+      if (match) {
+        processedIds.add(match.id || match._id);
+        if (!match._deleted && !match.isDeleted) {
+          mergedList.push({ ...staticItem, ...match });
         }
+      } else {
+        mergedList.push(staticItem);
+      }
+    });
+
+    // 2. Append newly added Firestore-only inventory items
+    rawDocs.forEach(doc => {
+      const docId = doc.id || doc._id;
+      if (docId && !processedIds.has(docId) && !doc._deleted && !doc.isDeleted && !deletedIds.has(docId)) {
+        mergedList.push(doc);
+      }
+    });
+
+    // 3. Apply Data Normalization Layer & strict Junk Filter
+    const normalized = filterAndNormalizeProducts(mergedList.length > 0 ? mergedList : rawDocs);
+
+    if (normalized.length > 0) {
+      onData({ products: normalized, totalPages: 1, totalCount: normalized.length });
+    } else {
+      onData({ products: fallbackList, totalPages: 1, totalCount: fallbackList.length });
+    }
+  };
+
+  try {
+    // Audit: Query both products and deleted_products tracking for real-time consistency
+    const productsUnsub = onSnapshot(
+      collection(db, 'products'),
+      (snapshot) => {
+        rawDocs = snapshot.docs.map(d => ({ _id: d.id, id: d.id, ...d.data() }));
+        processAndEmit();
       },
       (error) => {
-        if (error?.message?.includes('resource-exhausted') || error?.code === 'resource-exhausted') {
-          firestoreQuotaExceeded = true;
-          console.warn('[API] Firestore quota exceeded in subscribeProducts. Falling back to PROCESSED_CATALOG.');
-        } else {
-          console.warn('[API] subscribeProducts onSnapshot notice:', error?.message || error);
-        }
-        onData({ products: fallbackList, totalPages: 1, totalCount: fallbackList.length });
+        if (error?.code === 'resource-exhausted') firestoreQuotaExceeded = true;
         if (onError) onError(error);
       }
     );
+
+    const deletedUnsub = onSnapshot(
+      collection(db, 'deleted_products'),
+      (snapshot) => {
+        deletedIds = new Set(snapshot.docs.map(d => d.id.toLowerCase()));
+        processAndEmit();
+      },
+      (error) => {
+        console.warn('[API] deleted_products sync notice:', error);
+      }
+    );
+
+    return () => {
+      productsUnsub();
+      deletedUnsub();
+    };
   } catch (err: any) {
     console.warn('[API] subscribeProducts exception:', err?.message || err);
     onData({ products: fallbackList, totalPages: 1, totalCount: fallbackList.length });
